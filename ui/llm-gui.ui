@@ -13,11 +13,11 @@
   </object>
   <object class="GtkApplicationWindow" id="main_window">
     <property name="title">LLM Control Center</property>
-    <property name="default-width">1600</property>
-    <property name="default-height">960</property>
+    <property name="default-width">1760</property>
+    <property name="default-height">1020</property>
     <property name="window-position">center</property>
-    <property name="width-request">1360</property>
-    <property name="height-request">820</property>
+    <property name="width-request">1100</property>
+    <property name="height-request">720</property>
     <child>
       <object class="GtkBox" id="root_box">
         <property name="visible">True</property>
@@ -31,7 +31,7 @@
           <object class="GtkPaned" id="main_hpaned">
             <property name="visible">True</property>
             <property name="orientation">horizontal</property>
-            <property name="position">740</property>
+            <property name="position">860</property>
             <property name="vexpand">True</property>
             <child>
               <object class="GtkBox" id="left_block">
@@ -412,9 +412,29 @@
                               </object>
                             </child>
                             <child>
-                              <object class="GtkSwitch" id="sw_webui">
+                              <object class="GtkStack" id="stk_webui">
                                 <property name="visible">True</property>
                                 <property name="valign">center</property>
+                                <property name="transition-type">crossfade</property>
+                                <child>
+                                  <object class="GtkSwitch" id="sw_webui">
+                                    <property name="visible">True</property>
+                                    <property name="valign">center</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">switch</property>
+                                  </packing>
+                                </child>
+                                <child>
+                                  <object class="GtkButton" id="btn_install_webui">
+                                    <property name="visible">True</property>
+                                    <property name="label">Install</property>
+                                    <property name="tooltip-text">Install webui service</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">install</property>
+                                  </packing>
+                                </child>
                               </object>
                             </child>
                           </object>
@@ -435,9 +455,29 @@
                               </object>
                             </child>
                             <child>
-                              <object class="GtkSwitch" id="sw_whisper">
+                              <object class="GtkStack" id="stk_whisper">
                                 <property name="visible">True</property>
                                 <property name="valign">center</property>
+                                <property name="transition-type">crossfade</property>
+                                <child>
+                                  <object class="GtkSwitch" id="sw_whisper">
+                                    <property name="visible">True</property>
+                                    <property name="valign">center</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">switch</property>
+                                  </packing>
+                                </child>
+                                <child>
+                                  <object class="GtkButton" id="btn_install_whisper">
+                                    <property name="visible">True</property>
+                                    <property name="label">Install</property>
+                                    <property name="tooltip-text">Install whisper service</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">install</property>
+                                  </packing>
+                                </child>
                               </object>
                             </child>
                           </object>
@@ -458,9 +498,29 @@
                               </object>
                             </child>
                             <child>
-                              <object class="GtkSwitch" id="sw_tts">
+                              <object class="GtkStack" id="stk_tts">
                                 <property name="visible">True</property>
                                 <property name="valign">center</property>
+                                <property name="transition-type">crossfade</property>
+                                <child>
+                                  <object class="GtkSwitch" id="sw_tts">
+                                    <property name="visible">True</property>
+                                    <property name="valign">center</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">switch</property>
+                                  </packing>
+                                </child>
+                                <child>
+                                  <object class="GtkButton" id="btn_install_tts">
+                                    <property name="visible">True</property>
+                                    <property name="label">Install</property>
+                                    <property name="tooltip-text">Install tts service</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">install</property>
+                                  </packing>
+                                </child>
                               </object>
                             </child>
                           </object>
@@ -481,9 +541,29 @@
                               </object>
                             </child>
                             <child>
-                              <object class="GtkSwitch" id="sw_searxng">
+                              <object class="GtkStack" id="stk_searxng">
                                 <property name="visible">True</property>
                                 <property name="valign">center</property>
+                                <property name="transition-type">crossfade</property>
+                                <child>
+                                  <object class="GtkSwitch" id="sw_searxng">
+                                    <property name="visible">True</property>
+                                    <property name="valign">center</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">switch</property>
+                                  </packing>
+                                </child>
+                                <child>
+                                  <object class="GtkButton" id="btn_install_searxng">
+                                    <property name="visible">True</property>
+                                    <property name="label">Install</property>
+                                    <property name="tooltip-text">Install searxng service</property>
+                                  </object>
+                                  <packing>
+                                    <property name="name">install</property>
+                                  </packing>
+                                </child>
                               </object>
                             </child>
                           </object>
