@@ -315,15 +315,15 @@
                     <property name="visible">True</property>
                     <property name="spacing">8</property>
                     <child>
-                      <object class="GtkButton" id="btn_start_single">
-                        <property name="visible">True</property>
-                        <property name="label">Start Model</property>
-                      </object>
-                    </child>
-                    <child>
                       <object class="GtkButton" id="btn_start_router">
                         <property name="visible">True</property>
                         <property name="label">Start Router</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="btn_start_single">
+                        <property name="visible">True</property>
+                        <property name="label">Start Model</property>
                       </object>
                     </child>
                     <child>

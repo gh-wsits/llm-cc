@@ -3,6 +3,7 @@
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 from pathlib import Path
 import shlex
@@ -10,6 +11,8 @@ import shutil
 import signal
 import socket
 import subprocess
+import threading
+import urllib.request
 import tomllib
 import webbrowser
 
@@ -156,7 +159,7 @@ class LLMControlCenter:
         self.log_views: dict[str, dict] = {}
 
         css = Gtk.CssProvider()
-        css.load_from_data(b"#log_view { font-family: monospace; font-size: 9pt; }\n#webui_link_btn { background-color: alpha(currentColor, 0.08); border-radius: 5px; padding: 2px 8px; }\n#webui_link_btn:hover { background-color: alpha(currentColor, 0.15); }")
+        css.load_from_data(b"#log_view { font-family: monospace; font-size: 9pt; }\nbutton.active-mode-btn { background-image: none; background-color: @success_color; color: #ffffff; font-weight: bold; }\nbutton.active-mode-btn:hover { opacity: 0.9; }")
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(),
             css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
@@ -449,8 +452,23 @@ class LLMControlCenter:
                 col.set_sizing(Gtk.TreeViewColumnSizing.AUTOSIZE)
             elif col_idx == 4:
                 col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
-                col.set_fixed_width(74)
-                col.set_min_width(64)
+                col.set_fixed_width(82)
+                col.set_min_width(68)
+                def _status_cell_data(_col, cell, model, it, _data=None):
+                    st = model[it][4] or ""
+                    ctx = self.models_tree.get_style_context()
+                    if st in ("Active", "Loaded"):
+                        ok, rgba = ctx.lookup_color("success_color")
+                        cell.set_property("foreground-rgba", rgba if ok else Gdk.RGBA(0.18, 0.56, 0.24, 1.0))
+                        cell.set_property("weight", Pango.Weight.BOLD)
+                    elif st.startswith("Loading"):
+                        ok, rgba = ctx.lookup_color("warning_color")
+                        cell.set_property("foreground-rgba", rgba if ok else Gdk.RGBA(0.90, 0.45, 0.05, 1.0))
+                        cell.set_property("weight", Pango.Weight.BOLD)
+                    else:
+                        cell.set_property("foreground-rgba", None)
+                        cell.set_property("weight", Pango.Weight.NORMAL)
+                col.set_cell_data_func(renderer, _status_cell_data)
             elif col_idx == 5:
                 col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
                 col.set_min_width(80)
@@ -539,14 +557,22 @@ class LLMControlCenter:
             tab_lbl = Gtk.Label(label=title)
             tab_lbl.set_tooltip_text(f"Show {title} log")
             notebook.append_page(sw, tab_lbl)
+            page_idx = notebook.page_num(sw)
             self.log_views[key] = {
                 "path": log_path,
                 "offset": 0,
                 "scrolled": sw,
                 "textview": tv,
                 "buffer": tv.get_buffer(),
+                "page_idx": page_idx,
             }
         notebook.show_all()
+
+    def _focus_log_tab(self, key: str):
+        info = self.log_views.get(key)
+        notebook: Gtk.Notebook | None = self.builder.get_object("log_notebook")
+        if info is not None and notebook is not None and "page_idx" in info:
+            notebook.set_current_page(info["page_idx"])
 
     def _connect_signals(self):
         self.models_tree.get_selection().connect("changed", self._on_model_selected)
@@ -554,7 +580,12 @@ class LLMControlCenter:
         btn_router = self.builder.get_object("btn_start_router")
         btn_router.set_tooltip_text("Start llama.cpp in multi-model router mode: loads and switches models on demand via API requests")
         btn_router.connect("clicked", self._on_start_router)
-        self.builder.get_object("btn_stop_llm").connect("clicked", self._on_stop_llm)
+        btn_stop = self.builder.get_object("btn_stop_llm")
+        btn_stop.connect("clicked", self._on_stop_llm)
+        stop_lbl = btn_stop.get_child()
+        if isinstance(stop_lbl, Gtk.Label):
+            stop_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            stop_lbl.set_max_width_chars(24)
         self.builder.get_object("btn_download_model").connect("clicked", self._on_open_download_dialog)
         self.builder.get_object("btn_delete_model").connect("clicked", self._on_delete_model)
         btn_ref = self.builder.get_object("btn_refresh")
@@ -647,7 +678,14 @@ class LLMControlCenter:
             total_size = sum(f.stat().st_size for f in entry.iterdir() if f.is_file() and f.suffix.lower() == ".gguf")
             conf = self._parse_model_conf(entry / "model.conf")
 
-            status = "Active" if (llm_running and active_mode == entry.name) else ("Router" if (llm_running and active_mode == "ROUTER") else "")
+            router_states = getattr(self, "_router_model_states", {})
+            if llm_running and active_mode == entry.name:
+                status = "Active"
+            elif llm_running and active_mode == "ROUTER":
+                r_st = router_states.get(entry.name, "")
+                status = "Loaded" if r_st == "loaded" else ("Loading…" if r_st == "loading" else "Router")
+            else:
+                status = ""
             it = self.models_store.append([
                 entry.name, format_bytes(total_size), conf["CTX_SIZE"],
                 "✔" if has_mmproj else "", status, conf["DESCRIPTION"] or entry.name,
@@ -848,6 +886,7 @@ class LLMControlCenter:
             return
         self.log_views["llama"]["offset"] = 0
         self.log_views["llama"]["buffer"].set_text("")
+        self._focus_log_tab("llama")
         if self._spawn_process(["llm-run", name], self.state_dir / "llama.pid", self.state_dir / "llama.log"):
             (self.state_dir / "active.txt").write_text(name, encoding="utf-8")
             self.set_status(f"Starting llama-server with model '{name}'...")
@@ -861,12 +900,15 @@ class LLMControlCenter:
             return
         self.log_views["llama"]["offset"] = 0
         self.log_views["llama"]["buffer"].set_text("")
+        self._focus_log_tab("llama")
         if self._spawn_process(["llm-router"], self.state_dir / "llama.pid", self.state_dir / "llama.log"):
             (self.state_dir / "active.txt").write_text("ROUTER", encoding="utf-8")
             self.set_status("Starting llama-server in multi-model router mode...")
             self.refresh_models()
 
     def _on_stop_llm(self, *_):
+        self._router_model_states = {}
+        self._focus_log_tab("llama")
         self._stop_process(self.state_dir / "llama.pid")
         (self.state_dir / "active.txt").unlink(missing_ok=True)
         self.set_status("Stopped llama-server.")
@@ -884,6 +926,7 @@ class LLMControlCenter:
             if key in self.log_views:
                 self.log_views[key]["offset"] = 0
                 self.log_views[key]["buffer"].set_text("")
+            self._focus_log_tab(key)
             extra_env = self._build_webui_env() if key == "webui" else None
             if self._spawn_process(svc["cmd"], svc["pid"], svc["log"], extra_env=extra_env):
                 self.set_status(f"Started {label} (port {svc['port']}).")
@@ -892,6 +935,7 @@ class LLMControlCenter:
                 switch.set_active(False)
                 self._syncing_switches = False
         else:
+            self._focus_log_tab(key)
             self._stop_process(svc["pid"])
             self.set_status(f"Stopped {label}.")
 
@@ -1124,6 +1168,43 @@ class LLMControlCenter:
                     lambda tv=info["textview"], b=buf: tv.scroll_to_iter(b.get_end_iter(), 0.0, False, 0.0, 1.0) and False
                 )
 
+    def _poll_router_models_async(self, port: int):
+        if getattr(self, "_router_poll_inflight", False):
+            return
+        self._router_poll_inflight = True
+
+        def worker():
+            new_states: dict[str, str] | None = None
+            try:
+                url = "http://127.0.0.1" + f":{port}/models"
+                with urllib.request.urlopen(url, timeout=2.0) as resp:
+                    payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+                parsed: dict[str, str] = {}
+                for item in payload.get("data", []):
+                    mid = item.get("id")
+                    st = (item.get("status") or {}).get("value", "")
+                    if mid:
+                        parsed[mid] = st
+                new_states = parsed
+            except Exception:
+                new_states = None
+
+            def apply_states():
+                self._router_poll_inflight = False
+                if new_states is None:
+                    return False
+                prev = getattr(self, "_router_model_states", {})
+                if new_states != prev:
+                    self._router_model_states = new_states
+                    for row in self.models_store:
+                        r_st = new_states.get(row[0], "")
+                        row[4] = "Loaded" if r_st == "loaded" else ("Loading…" if r_st == "loading" else "Router")
+                return False
+
+            GLib.idle_add(apply_states)
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def poll_status(self) -> bool:
         llm_pid = is_pid_running(self.state_dir / "llama.pid")
         active_file = self.state_dir / "active.txt"
@@ -1131,17 +1212,31 @@ class LLMControlCenter:
         port = int(self.llama_cfg.get("port", 8080))
 
         btn_stop = self.builder.get_object("btn_stop_llm")
+        btn_router = self.builder.get_object("btn_start_router")
+        btn_single = self.builder.get_object("btn_start_single")
+        btn_router.get_style_context().remove_class("active-mode-btn")
+        btn_single.get_style_context().remove_class("active-mode-btn")
+
         if llm_pid is not None:
             self.lbl_llm_status.set_text(f"LLM: Running ({active_name}) • :{port}")
-            btn_stop.set_label("Stop Router" if active_name == "ROUTER" else f"Stop {active_name}")
+            stop_txt = "Stop Router" if active_name == "ROUTER" else f"Stop {active_name}"
+            btn_stop.set_label(stop_txt)
+            btn_stop.set_tooltip_text(stop_txt)
             btn_stop.set_sensitive(True)
+            if active_name == "ROUTER":
+                btn_router.get_style_context().add_class("active-mode-btn")
+                self._poll_router_models_async(port)
+            else:
+                btn_single.get_style_context().add_class("active-mode-btn")
         elif is_port_in_use(port):
             self.lbl_llm_status.set_text(f"LLM: External process on :{port}")
             btn_stop.set_label("Stop Server")
+            btn_stop.set_tooltip_text("Stop Server")
             btn_stop.set_sensitive(False)
         else:
             self.lbl_llm_status.set_text("LLM: Stopped")
             btn_stop.set_label("Stop Server")
+            btn_stop.set_tooltip_text("Stop Server")
             btn_stop.set_sensitive(False)
 
         self._syncing_switches = True
@@ -1163,9 +1258,16 @@ class LLMControlCenter:
         self.mem_da.queue_draw()
 
         llm_running = llm_pid is not None
+        router_states = getattr(self, "_router_model_states", {})
         for row in self.models_store:
             mname = row[0]
-            new_st = "Active" if (llm_running and active_name == mname) else ("Router" if (llm_running and active_name == "ROUTER") else "")
+            if llm_running and active_name == mname:
+                new_st = "Active"
+            elif llm_running and active_name == "ROUTER":
+                r_st = router_states.get(mname, "")
+                new_st = "Loaded" if r_st == "loaded" else ("Loading…" if r_st == "loading" else "Router")
+            else:
+                new_st = ""
             if row[4] != new_st:
                 row[4] = new_st
         self._update_logs_incremental()
