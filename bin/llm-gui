@@ -643,28 +643,6 @@ class LLMControlCenter:
                 tabs.append((k, svc["label"].get_text(), svc["log"]))
         for key, title, log_path in tabs:
             self._add_log_tab(key, title, log_path)
-        return
-            sw = Gtk.ScrolledWindow()
-            sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-            tv = Gtk.TextView()
-            tv.set_editable(False)
-            tv.set_cursor_visible(False)
-            tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-            tv.set_name("log_view")
-            sw.add(tv)
-            tab_lbl = Gtk.Label(label=title)
-            tab_lbl.set_tooltip_text(f"Show {title} log")
-            notebook.append_page(sw, tab_lbl)
-            page_idx = notebook.page_num(sw)
-            self.log_views[key] = {
-                "path": log_path,
-                "offset": 0,
-                "scrolled": sw,
-                "textview": tv,
-                "buffer": tv.get_buffer(),
-                "page_idx": page_idx,
-            }
-        notebook.show_all()
 
     def _persist_general_bool(self, key: str, value: bool):
         val_str = "true" if value else "false"
