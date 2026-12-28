@@ -37,17 +37,35 @@ def load_config() -> dict:
         LAST_ERROR = f"Failed to parse {cfg_path}:\n{exc}"
         return {}
 
+SERVICE_CONFIG_PATHS: dict[str, tuple[str, str]] = {
+    "webui": ("ui", "open-webui"),
+    "whisper": ("stt", "whisper"),
+    "tts": ("tts", "piper"),
+    "searxng": ("search", "searxng"),
+}
+
+def get_service_section(key: str) -> str:
+    fn, tech = SERVICE_CONFIG_PATHS[key]
+    return f"services.{fn}.{tech}"
+
+def get_service_cfg(cfg: dict, key: str) -> dict:
+    fn, tech = SERVICE_CONFIG_PATHS[key]
+    return cfg.get("services", {}).get(fn, {}).get(tech, {})
+
+def has_service_cfg(cfg: dict, key: str) -> bool:
+    fn, tech = SERVICE_CONFIG_PATHS[key]
+    return tech in cfg.get("services", {}).get(fn, {})
+
 def expand(path_str: str) -> str:
     return os.path.expandvars(os.path.expanduser(str(path_str)))
 
 def export_shell_env(cfg: dict) -> str:
     gen = cfg.get("general", {})
     llama = cfg.get("llama", {})
-    svcs = cfg.get("services", {})
-    webui = svcs.get("webui", {})
-    whisper = svcs.get("whisper", {})
-    tts = svcs.get("tts", {})
-    searxng = svcs.get("searxng", {})
+    webui = get_service_cfg(cfg, "webui")
+    whisper = get_service_cfg(cfg, "whisper")
+    tts = get_service_cfg(cfg, "tts")
+    searxng = get_service_cfg(cfg, "searxng")
 
     env_map = {
         "LLM_MODELS_DIR": expand(gen.get("models_dir", "~/ai/models")),

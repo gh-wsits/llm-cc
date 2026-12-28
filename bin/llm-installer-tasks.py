@@ -39,7 +39,7 @@ def install_webui(runner, scfg: dict, use_uv: bool):
         bin_path = "~/.local/share/llm-gui/venvs/open-webui/bin/open-webui"
 
     runner.status("Updating config.toml...", 0.92)
-    common.upsert_toml_section("services.webui", {
+    common.upsert_toml_section(common.llm_config.get_service_section("webui"), {
         "enabled": "true",
         "label": common.toml_str(scfg.get("label", "Open WebUI")),
         "port": str(port),
@@ -82,7 +82,7 @@ def install_tts(runner, scfg: dict, use_uv: bool, selected_voices: list[dict], q
             voice_map[v["lang"]] = common.toml_str(fname)
 
     runner.status("Updating config.toml...", 0.94)
-    common.upsert_toml_section("services.tts", {
+    common.upsert_toml_section(common.llm_config.get_service_section("tts"), {
         "enabled": "true",
         "label": common.toml_str(scfg.get("label", "Piper Text-to-Speech")),
         "port": str(port),
@@ -92,7 +92,7 @@ def install_tts(runner, scfg: dict, use_uv: bool, selected_voices: list[dict], q
         "default_lang": common.toml_str(default_lang),
     })
     if voice_map:
-        common.upsert_toml_section("services.tts.voices", voice_map)
+        common.upsert_toml_section(f"{common.llm_config.get_service_section('tts')}.voices", voice_map)
 
 
 def _write_whisper_wrapper(wrapper_path: Path, py_bin: Path):
@@ -143,7 +143,7 @@ def install_whisper(runner, scfg: dict, use_uv: bool, model_key: str):
         runner.status(f"Downloading {m_info['ggml']}...", 0.35)
         url = "https://huggingface" + f".co/ggerganov/whisper.cpp/resolve/main/{m_info['ggml']}?download=true"
         runner.download_file(url, ggml_dest, m_info["ggml"])
-        common.upsert_toml_section("services.whisper", {
+        common.upsert_toml_section(common.llm_config.get_service_section("whisper"), {
             "enabled": "true", "label": common.toml_str(scfg.get("label", "Whisper Speech-to-Text")),
             "port": str(port), "binary": common.toml_str(native), "host": common.toml_str(host),
             "model": common.toml_str(f"~/ai/whisper-models/{m_info['ggml']}"), "language": common.toml_str(lang),
@@ -167,7 +167,7 @@ def install_whisper(runner, scfg: dict, use_uv: bool, model_key: str):
     marker.write_text(f"model={model_key}\n", encoding="utf-8")
 
     runner.status("Updating config.toml...", 0.94)
-    common.upsert_toml_section("services.whisper", {
+    common.upsert_toml_section(common.llm_config.get_service_section("whisper"), {
         "enabled": "true", "label": common.toml_str(scfg.get("label", "Whisper Speech-to-Text")),
         "port": str(port), "binary": common.toml_str("~/.local/bin/whisper-server"), "host": common.toml_str(host),
         "model": common.toml_str(f"~/ai/whisper-models/{marker.name}"), "language": common.toml_str(lang), "extra_args": common.toml_str(""),
@@ -221,7 +221,7 @@ def install_searxng(runner, scfg: dict, use_uv: bool):
     runner.log(f"\nGenerated {settings_path}\n")
 
     runner.status("Updating config.toml...", 0.95)
-    common.upsert_toml_section("services.searxng", {
+    common.upsert_toml_section(common.llm_config.get_service_section("searxng"), {
         "enabled": "true",
         "label": common.toml_str(scfg.get("label", "SearXNG Search")),
         "port": str(port),

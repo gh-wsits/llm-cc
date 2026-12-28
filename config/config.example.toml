@@ -21,13 +21,13 @@ default_cache_reuse = 256
 global_extra_args = "-fa on -ngl 99"
 router_models_max = 1
 
-[services.webui]
+[services.ui.open-webui]
 enabled = true
 label = "Open WebUI"
 port = 3000
 command = "open-webui serve --port 3000"
 
-[services.whisper]
+[services.stt.whisper]
 enabled = true
 label = "Whisper Speech-to-Text"
 port = 8081
@@ -37,7 +37,7 @@ model = "~/ai/whisper/ggml-large-v3-turbo.bin"
 language = "auto"
 extra_args = "-fa"
 
-[services.tts]
+[services.tts.piper]
 enabled = true
 label = "Piper Text-to-Speech"
 port = 8082
@@ -46,14 +46,14 @@ python_bin = "~/.local/share/uv/tools/piper-tts/bin/python"
 voices_dir = "~/ai/piper-voices"
 default_lang = "en"
 
-[services.tts.voices]
+[services.tts.piper.voices]
 de = "de_DE-thorsten-high.onnx"
 en = "en_US-lessac-medium.onnx"
 pl = "pl_PL-darkman-medium.onnx"
 fr = "fr_FR-siwis-medium.onnx"
 nl = "nl_NL-mls-medium.onnx"
 
-[services.searxng]
+[services.search.searxng]
 enabled = true
 label = "SearXNG Search"
 port = 8888

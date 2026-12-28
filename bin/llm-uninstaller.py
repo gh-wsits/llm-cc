@@ -108,7 +108,7 @@ def _collect_targets(key: str, scfg: dict, include_data: bool) -> tuple[list[Pat
 
 def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_uninstalled=None) -> bool:
     cfg = llm_config.load_config()
-    scfg = cfg.get("services", {}).get(service_key, {})
+    scfg = common.llm_config.get_service_cfg(cfg, service_key)
     title = f"Uninstall {TITLES.get(service_key, service_key)}"
 
     dlg = Gtk.Dialog(title=title, transient_for=parent, flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT)
@@ -141,7 +141,7 @@ def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_unin
             lines.append(f"• Run: {' '.join(c)}")
         for p in paths:
             lines.append(f"• Delete: {p}")
-        lines.append(f"• Remove [services.{service_key}] from ~/.config/llm-gui/config.toml")
+        lines.append(f"• Remove [{common.llm_config.get_service_section(service_key)}] from ~/.config/llm-gui/config.toml")
         buf.set_text("\n".join(lines))
 
     chk_data.connect("toggled", refresh_preview)
@@ -166,7 +166,7 @@ def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_unin
             shutil.rmtree(p, ignore_errors=True)
         else:
             p.unlink(missing_ok=True)
-    remove_toml_sections((f"services.{service_key}",))
+    remove_toml_sections((common.llm_config.get_service_section(service_key),))
     if callable(on_uninstalled):
         on_uninstalled(service_key)
     return True

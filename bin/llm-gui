@@ -289,11 +289,11 @@ class LLMControlCenter:
             cfg_file = Path.home() / ".config/llm-gui/config.toml"
             if cfg_file.exists():
                 raw_user = tomllib.loads(cfg_file.read_text(encoding="utf-8"))
-                if key not in raw_user.get("services", {}):
+                if not llm_config.has_service_cfg(raw_user, key):
                     return False
         except Exception:
             pass
-        scfg = self.services_cfg.get(key, {})
+        scfg = llm_config.get_service_cfg(self.cfg, key)
         if key == "webui":
             cmd = shlex.split(scfg.get("command", "open-webui serve --port 3000"))
             return bool(cmd) and (shutil.which(cmd[0]) is not None or Path(llm_config.expand(cmd[0])).exists())
@@ -316,7 +316,7 @@ class LLMControlCenter:
 
     def _apply_service_states(self):
         for key, svc in self.service_defs.items():
-            scfg = self.services_cfg.get(key, {})
+            scfg = llm_config.get_service_cfg(self.cfg, key)
             enabled = bool(scfg.get("enabled", True))
             svc["box"].set_visible(True)
             installed = self._is_service_installed(key)
@@ -353,7 +353,7 @@ class LLMControlCenter:
             btn_un = getattr(self, "_uninst_btns", {}).get(key)
             if btn_un is not None:
                 btn_un.set_tooltip_text(f"Uninstall {disp_name}")
-        webui_on = bool(self.services_cfg.get("webui", {}).get("enabled", True))
+        webui_on = bool(llm_config.get_service_cfg(self.cfg, "webui").get("enabled", True))
         btn_web = self.builder.get_object("btn_open_webui")
         btn_web.set_visible(True)
         btn_web.set_sensitive(webui_on)
@@ -481,9 +481,9 @@ class LLMControlCenter:
                 "switch": self.builder.get_object("sw_webui"),
                 "pid": self.state_dir / "webui.pid",
                 "log": self.state_dir / "webui.log",
-                "cmd": shlex.split(self.services_cfg.get("webui", {}).get("command", "open-webui serve --port 3000")),
+                "cmd": shlex.split(llm_config.get_service_cfg(self.cfg, "webui").get("command", "open-webui serve --port 3000")),
 
-                "port": int(self.services_cfg.get("webui", {}).get("port", 3000)),
+                "port": int(llm_config.get_service_cfg(self.cfg, "webui").get("port", 3000)),
             },
             "whisper": {
                 "box": self.builder.get_object("box_svc_whisper"),
@@ -492,7 +492,7 @@ class LLMControlCenter:
                 "pid": self.state_dir / "whisper.pid",
                 "log": self.state_dir / "whisper.log",
                 "cmd": ["whisper-run"],
-                "port": int(self.services_cfg.get("whisper", {}).get("port", 8081)),
+                "port": int(llm_config.get_service_cfg(self.cfg, "whisper").get("port", 8081)),
             },
             "tts": {
                 "box": self.builder.get_object("box_svc_tts"),
@@ -501,7 +501,7 @@ class LLMControlCenter:
                 "pid": self.state_dir / "tts.pid",
                 "log": self.state_dir / "tts.log",
                 "cmd": ["tts-run"],
-                "port": int(self.services_cfg.get("tts", {}).get("port", 8082)),
+                "port": int(llm_config.get_service_cfg(self.cfg, "tts").get("port", 8082)),
             },
             "searxng": {
                 "box": self.builder.get_object("box_svc_searxng"),
@@ -510,7 +510,7 @@ class LLMControlCenter:
                 "pid": self.state_dir / "searxng.pid",
                 "log": self.state_dir / "searxng.log",
                 "cmd": ["websearch-run"],
-                "port": int(self.services_cfg.get("searxng", {}).get("port", 8888)),
+                "port": int(llm_config.get_service_cfg(self.cfg, "searxng").get("port", 8888)),
             },
         }
         for key, svc in self.service_defs.items():
@@ -527,7 +527,7 @@ class LLMControlCenter:
         notebook: Gtk.Notebook = self.builder.get_object("log_notebook")
         tabs = [("llama", "llama-server", self.state_dir / "llama.log")]
         for key in ("tts", "whisper", "webui", "searxng"):
-            scfg = self.services_cfg.get(key, {})
+            scfg = llm_config.get_service_cfg(self.cfg, key)
             if scfg.get("enabled", True):
                 tabs.append((key, scfg.get("label", key.capitalize()), self.service_defs[key]["log"]))
 
@@ -675,7 +675,7 @@ class LLMControlCenter:
         self.window.set_title(gen.get("window_title", "LLM Control Center"))
         self.lbl_models_path.set_text(f"Models: {self.models_dir}")
         self.service_defs["webui"]["cmd"] = shlex.split(
-            self.services_cfg.get("webui", {}).get("command", "open-webui serve --port 3000")
+            llm_config.get_service_cfg(self.cfg, "webui").get("command", "open-webui serve --port 3000")
         )
         self._apply_service_states()
         self.refresh_models()
@@ -730,18 +730,18 @@ class LLMControlCenter:
             "OPENAI_API_KEY": "sk-local",
             "ENABLE_OLLAMA_API": "True" if is_port_in_use(11434) else "False",
         }
-        if self.services_cfg.get("tts", {}).get("enabled", True) and self._is_service_installed("tts"):
-            tts_port = int(self.services_cfg.get("tts", {}).get("port", 8082))
+        if llm_config.get_service_cfg(self.cfg, "tts").get("enabled", True) and self._is_service_installed("tts"):
+            tts_port = int(llm_config.get_service_cfg(self.cfg, "tts").get("port", 8082))
             env["AUDIO_TTS_ENGINE"] = "openai"
             env["AUDIO_TTS_OPENAI_API_BASE_URL"] = f"http://127.0.0.1:{tts_port}/v1"
             env["AUDIO_TTS_OPENAI_API_KEY"] = "sk-local"
-        if self.services_cfg.get("whisper", {}).get("enabled", True) and self._is_service_installed("whisper"):
-            w_port = int(self.services_cfg.get("whisper", {}).get("port", 8081))
+        if llm_config.get_service_cfg(self.cfg, "whisper").get("enabled", True) and self._is_service_installed("whisper"):
+            w_port = int(llm_config.get_service_cfg(self.cfg, "whisper").get("port", 8081))
             env["AUDIO_STT_ENGINE"] = "openai"
             env["AUDIO_STT_OPENAI_API_BASE_URL"] = f"http://127.0.0.1:{w_port}/v1"
             env["AUDIO_STT_OPENAI_API_KEY"] = "sk-local"
-        if self.services_cfg.get("searxng", {}).get("enabled", True) and self._is_service_installed("searxng"):
-            s_port = int(self.services_cfg.get("searxng", {}).get("port", 8888))
+        if llm_config.get_service_cfg(self.cfg, "searxng").get("enabled", True) and self._is_service_installed("searxng"):
+            s_port = int(llm_config.get_service_cfg(self.cfg, "searxng").get("port", 8888))
             q_url = f"http://localhost:{s_port}/search?q=<query>"
             env["ENABLE_WEB_SEARCH"] = "True"
             env["WEB_SEARCH_ENGINE"] = "searxng"
@@ -898,7 +898,7 @@ class LLMControlCenter:
             self.set_status(f"Stopped {label}.")
 
     def _on_open_browser(self, *_):
-        port = int(self.services_cfg.get("webui", {}).get("port", 3000))
+        port = int(llm_config.get_service_cfg(self.cfg, "webui").get("port", 3000))
         webbrowser.open("http://localhost(.)".replace("(.)", f":{port}"))
 
     def _on_open_config(self, *_):

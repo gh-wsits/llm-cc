@@ -2,11 +2,11 @@
 set -euo pipefail
 
 CFG_PATH="$(llm-config --path)"
-PYTHON_BIN="$(python3 -c 'import os, tomllib, sys; c=tomllib.load(open(sys.argv[1],"rb")); print(os.path.expanduser(c.get("services",{}).get("tts",{}).get("python_bin","~/.local/share/uv/tools/piper-tts/bin/python")))' "$CFG_PATH")"
+PYTHON_BIN="$(python3 -c 'import os, tomllib, sys; c=tomllib.load(open(sys.argv[1],"rb")); print(os.path.expanduser(c.get("services",{}).get("tts",{}).get("piper",{}).get("python_bin","~/.local/share/uv/tools/piper-tts/bin/python")))' "$CFG_PATH")"
 
 if [[ ! -x "$PYTHON_BIN" ]]; then
     echo "Error: Piper TTS Python environment not found at $PYTHON_BIN" >&2
-    echo "Update [services.tts].python_bin in ~/.config/llm-gui/config.toml" >&2
+    echo "Update [services.tts.piper].python_bin in ~/.config/llm-gui/config.toml" >&2
     exit 1
 fi
 
@@ -20,7 +20,7 @@ from lingua import IsoCode639_1, Language, LanguageDetectorBuilder
 import uvicorn
 
 with open(sys.argv[1], "rb") as f:
-    cfg = tomllib.load(f).get("services", {}).get("tts", {})
+    cfg = tomllib.load(f).get("services", {}).get("tts", {}).get("piper", {})
 
 host = cfg.get("host", "127.0.0.1")
 port = int(cfg.get("port", 8082))

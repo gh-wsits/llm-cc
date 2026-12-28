@@ -46,7 +46,7 @@ class ServiceInstallerDialog:
         self.service_key = service_key
         self.on_installed = on_installed
         self.cfg = llm_config.load_config()
-        self.scfg = self.cfg.get("services", {}).get(service_key, {})
+        self.scfg = common.llm_config.get_service_cfg(self.cfg, service_key)
 
         self._proc: subprocess.Popen | None = None
         self._cancel_requested = False
@@ -255,7 +255,7 @@ class ServiceInstallerDialog:
             port = int(self.scfg.get("port", 3000))
             loc = "~/.local/share/uv/tools/open-webui" if use_uv else "~/.local/share/llm-gui/venvs/open-webui"
             lines.append(f"• Install 'open-webui' into {loc}")
-            lines.append(f"• Configure [services.webui] in ~/.config/llm-gui/config.toml (port {port})")
+            lines.append(f"• Configure [services.ui.open-webui] in ~/.config/llm-gui/config.toml (port {port})")
 
         elif self.service_key == "tts":
             q = self.quality_combo.get_active_id() if self.quality_combo else "medium"
@@ -269,7 +269,7 @@ class ServiceInstallerDialog:
                 resolved_q, fname, _ = common.resolve_voice_artifact(v, q)
                 note = "" if resolved_q == q else f" (fallback: {resolved_q})"
                 lines.append(f"    - {fname}{note}")
-            lines.append("• Configure [services.tts] and [services.tts.voices] in config.toml")
+            lines.append("• Configure [services.tts.piper] and [services.tts.piper.voices] in config.toml")
 
         elif self.service_key == "whisper":
             mkey = self.whisper_model_combo.get_active_id() if self.whisper_model_combo else "large-v3-turbo"
@@ -278,13 +278,13 @@ class ServiceInstallerDialog:
             else:
                 lines.append("• Install 'faster-whisper' server wrapper into ~/.local/bin/whisper-server")
                 lines.append(f"• Download Whisper '{mkey}' weights into ~/ai/whisper-models/hf-cache")
-            lines.append("• Configure [services.whisper] in ~/.config/llm-gui/config.toml")
+            lines.append("• Configure [services.stt.whisper] in ~/.config/llm-gui/config.toml")
 
         elif self.service_key == "searxng":
             wdir = self.scfg.get("working_dir", "~/ai/searxng")
             lines.append(f"• Clone SearXNG into {wdir} and create {wdir}/.venv")
             lines.append(f"• Generate {wdir}/settings.yml with JSON search format & random secret_key")
-            lines.append("• Configure [services.searxng] in ~/.config/llm-gui/config.toml")
+            lines.append("• Configure [services.search.searxng] in ~/.config/llm-gui/config.toml")
 
         lines.append("\nAll changes stay strictly inside your home directory (no root/sudo required).")
         self.plan_buf.set_text("\n".join(lines))

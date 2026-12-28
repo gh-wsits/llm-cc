@@ -113,13 +113,13 @@ class LLMTray:
         svc_specs = [
             ("tts", "Piper Text-to-Speech", ["tts-run"], 8082),
             ("whisper", "Whisper Speech-to-Text", ["whisper-run"], 8081),
-            ("webui", "Open WebUI", shlex.split(services_cfg.get("webui", {}).get("command", "open-webui serve --port 3000")), 3000),
+            ("webui", "Open WebUI", shlex.split(llm_config.get_service_cfg(self.cfg, "webui").get("command", "open-webui serve --port 3000")), 3000),
             ("searxng", "SearXNG Search", ["websearch-run"], 8888),
         ]
 
         menu.append(Gtk.SeparatorMenuItem())
         for key, default_label, cmd, default_port in svc_specs:
-            scfg = services_cfg.get(key, {})
+            scfg = llm_config.get_service_cfg(self.cfg, key)
             enabled = bool(scfg.get("enabled", True))
             label = scfg.get("label", default_label)
             port = int(scfg.get("port", default_port))
