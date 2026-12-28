@@ -350,24 +350,81 @@
                   </object>
                 </child>
                 <child>
+                  <object class="GtkSeparator" id="sep_llm_mem">
+                    <property name="visible">True</property>
+                    <property name="margin-top">2</property>
+                    <property name="margin-bottom">2</property>
+                  </object>
+                </child>
+                <child>
                   <object class="GtkBox" id="mem_bars_box">
                     <property name="visible">True</property>
                     <property name="orientation">vertical</property>
                     <property name="spacing">4</property>
                     <property name="homogeneous">False</property>
                     <child>
+                      <object class="GtkBox" id="mem_header_box">
+                        <property name="visible">True</property>
+                        <property name="orientation">horizontal</property>
+                        <property name="spacing">8</property>
+                        <child>
+                          <object class="GtkLabel" id="lbl_mem_header">
+                            <property name="visible">True</property>
+                            <property name="label">System &amp; GPU Memory</property>
+                            <property name="xalign">0</property>
+                            <property name="hexpand">True</property>
+                            <attributes>
+                              <attribute name="weight" value="bold" />
+                            </attributes>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkCheckButton" id="chk_include_free_swap">
+                            <property name="visible">True</property>
+                            <property name="label">Include free Swap</property>
+                            <property name="halign">end</property>
+                            <property name="tooltip-text">Include unused swap space in the total memory bar scale</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
                       <object class="GtkDrawingArea" id="mem_drawing_area">
                         <property name="visible">True</property>
-                        <property name="height-request">22</property>
+                        <property name="height-request">20</property>
                       </object>
                     </child>
                     <child>
                       <object class="GtkBox" id="mem_legend_box">
                         <property name="visible">True</property>
                         <property name="orientation">horizontal</property>
-                        <property name="spacing">16</property>
+                        <property name="spacing">14</property>
                         <property name="valign">center</property>
-                        <property name="margin-top">2</property>
+                        <property name="margin-top">1</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="lbl_ctx_header">
+                        <property name="visible">True</property>
+                        <property name="label">Model &amp; KV Context</property>
+                        <property name="xalign">0</property>
+                        <property name="margin-top">4</property>
+                        <attributes>
+                          <attribute name="weight" value="bold" />
+                        </attributes>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkDrawingArea" id="ctx_drawing_area">
+                        <property name="visible">True</property>
+                        <property name="height-request">16</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="lbl_ctx_legend">
+                        <property name="visible">True</property>
+                        <property name="label">No model loaded</property>
+                        <property name="xalign">0</property>
                       </object>
                     </child>
                   </object>

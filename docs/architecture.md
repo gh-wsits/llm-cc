@@ -25,7 +25,8 @@
 Reads `/proc/meminfo` and `/sys/class/drm/card*/device/mem_info_gtt_*` on every tick:
 * **VRAM/GTT**: Subtracts dynamic AMD UMA/GTT allocations from `Active`/`AnonPages` so GPU memory is never counted twice.
 * **Reserve**: Hardware-reserved RAM (`MemTotal - GTT limit`) shown in dark grey.
-* **Swap**: Appears in orange/red as soon as active swap is used.
+* **Swap & Free Swap**: Shifts from amber to warning orange (`swap_warn_percent`) and critical red (`swap_crit_percent`) as an early OOM warning. Enabling **Include free Swap** extends the scale to `MemTotal + SwapTotal`.
+* **Model & KV Context Bar**: Permanent secondary bar below the system memory bar displaying the active model's VRAM breakdown (**Model Weights**, **Active KV Context Tokens** via `/slots`, and **Pre-allocated Free KV Cache**) and staying dimmed when no model is loaded.
 
 ## 5. Zero-Config Open WebUI Auto-Wiring
 When `llm-gui` starts Open WebUI, `_build_webui_env()` sets:

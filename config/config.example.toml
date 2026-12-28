@@ -6,6 +6,9 @@ window_title = "LLM Control Center"
 models_dir = "~/ai/models"
 state_dir = "~/.local/state/llm-ui"
 refresh_interval_ms = 800
+include_free_swap = false
+swap_warn_percent = 50
+swap_crit_percent = 80
 # Optional override for the action bar browser button (defaults to Open WebUI label & port):
 # browser_label = "Open WebUI"
 # browser_url = "http://localhost:3000"

@@ -12,6 +12,7 @@ import signal
 import socket
 import subprocess
 import threading
+import urllib.parse
 import urllib.request
 import tomllib
 import webbrowser
@@ -194,6 +195,16 @@ class LLMControlCenter:
         self.mem_stats = read_memory_stats()
         self.mem_da = self.builder.get_object("mem_drawing_area")
         self.mem_da.connect("draw", self._on_draw_memory)
+        self.ctx_da = self.builder.get_object("ctx_drawing_area")
+        self.ctx_da.connect("draw", self._on_draw_context)
+        self.lbl_ctx_legend = self.builder.get_object("lbl_ctx_legend")
+        self.lbl_ctx_header = self.builder.get_object("lbl_ctx_header")
+        self._ctx_info: dict | None = None
+        self._syncing_free_swap = True
+        chk_fswap = self.builder.get_object("chk_include_free_swap")
+        chk_fswap.set_active(bool(gen.get("include_free_swap", False)))
+        chk_fswap.connect("toggled", self._on_include_free_swap_toggled)
+        self._syncing_free_swap = False
         self._init_memory_legend()
         self._setup_window_geometry()
         self.refresh_models()
@@ -984,18 +995,65 @@ class LLMControlCenter:
             self._stop_process(tray_pid)
             self.set_status("Stopped system tray applet.")
 
+    def _on_include_free_swap_toggled(self, btn: Gtk.CheckButton):
+        if getattr(self, "_syncing_free_swap", False):
+            return
+        val = "true" if btn.get_active() else "false"
+        self.cfg.setdefault("general", {})["include_free_swap"] = btn.get_active()
+        try:
+            cfg_file = Path.home() / ".config/llm-gui/config.toml"
+            lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
+            out, in_gen, seen_gen, written = [], False, False, False
+            for line in lines:
+                s = line.strip()
+                if s.startswith("[") and s.endswith("]"):
+                    if in_gen and not written:
+                        out.append(f"include_free_swap = {val}")
+                        written = True
+                    in_gen = (s == "[general]")
+                    seen_gen = seen_gen or in_gen
+                    out.append(line)
+                    continue
+                if in_gen and s.startswith("include_free_swap") and "=" in s:
+                    out.append(f"include_free_swap = {val}")
+                    written = True
+                    continue
+                out.append(line)
+            if not written:
+                if not seen_gen:
+                    out.append("[general]")
+                out.append(f"include_free_swap = {val}")
+            cfg_file.write_text("\n".join(out) + "\n", encoding="utf-8")
+        except Exception:
+            pass
+        self._update_memory_legend()
+        self.mem_da.queue_draw()
+
+    def _swap_rgba(self, st: dict) -> tuple[float, float, float, float]:
+        gen = self.cfg.get("general", {})
+        warn_pct = float(gen.get("swap_warn_percent", 50))
+        crit_pct = float(gen.get("swap_crit_percent", 80))
+        pct = (st["swap_used"] / st["swap_total"] * 100.0) if st["swap_total"] > 0 else 0.0
+        if pct >= crit_pct:
+            return (0.90, 0.11, 0.14, 0.95)
+        if pct >= warn_pct:
+            return (0.96, 0.49, 0.00, 0.92)
+        return (0.85, 0.62, 0.12, 0.85)
+
     def _init_memory_legend(self):
         self.legend_items = {}
         leg_box = self.builder.get_object("mem_legend_box")
         specs = [
-            ("ram", (0.21, 0.52, 0.89, 0.90)),
-            ("gpu", (0.57, 0.25, 0.67, 0.90)),
-            ("free", (0.69, 0.69, 0.71, 0.65)),
-            ("reserve", (0.37, 0.36, 0.39, 0.75)),
-            ("swap", (0.90, 0.11, 0.14, 0.95)),
+            ("ram", (0.21, 0.52, 0.89, 0.90), "Active operating system and application RAM"),
+            ("gpu", (0.57, 0.25, 0.67, 0.90), "GPU memory (VRAM / dynamic AMD GTT allocation)"),
+            ("free", (0.69, 0.69, 0.71, 0.65), "Available fast physical memory before swapping"),
+            ("reserve", (0.37, 0.36, 0.39, 0.75), "OS-Reserved RAM: Hardware/UEFI UMA carveout (MemTotal vs. GTT limit) plus Linux kernel slab, page tables, driver buffers, and vm.min_free_kbytes"),
+            ("swap", (0.90, 0.11, 0.14, 0.95), f"Used swap space (Warn: {self.cfg.get('general', {}).get('swap_warn_percent', 50)}% • Critical: {self.cfg.get('general', {}).get('swap_crit_percent', 80)}% in config.toml)"),
+            ("free_swap", (0.95, 0.72, 0.35, 0.35), "Remaining unused swap capacity"),
         ]
-        for key, rgba in specs:
+        for key, rgba, tip in specs:
             item_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5, valign=Gtk.Align.CENTER)
+            item_box.set_tooltip_text(tip)
             swatch = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
             swatch.set_size_request(10, 10)
             swatch.connect("draw", self._draw_swatch, key)
@@ -1033,15 +1091,25 @@ class LLMControlCenter:
             self.legend_items["reserve"]["box"].set_visible(False)
 
         if st["swap_total"] > 0:
-            is_high = st["swap_used"] > 64 * 1024 * 1024
-            self.legend_items["swap"]["rgba"] = (0.90, 0.11, 0.14, 0.95) if is_high else (1.0, 0.47, 0.0, 0.85)
+            gen = self.cfg.get("general", {})
+            warn_pct = float(gen.get("swap_warn_percent", 50))
+            swap_pct = (st["swap_used"] / st["swap_total"]) * 100.0
+            self.legend_items["swap"]["rgba"] = self._swap_rgba(st)
             self.legend_items["swap"]["swatch"].queue_draw()
+            prefix = "⚠ " if swap_pct >= warn_pct else ""
             self.legend_items["swap"]["lbl"].set_markup(
-                f"Swap: <b>{format_bytes(st['swap_used'])}</b> / {format_bytes(st['swap_total'])}"
+                f"{prefix}Swap: <b>{format_bytes(st['swap_used'])}</b> / {format_bytes(st['swap_total'])} ({swap_pct:.0f}%)"
             )
             self.legend_items["swap"]["box"].set_visible(True)
+            free_swap = max(0, st["swap_total"] - st["swap_used"])
+            if bool(gen.get("include_free_swap", False)) and free_swap > 0:
+                self.legend_items["free_swap"]["lbl"].set_markup(f"Free Swap: <b>{format_bytes(free_swap)}</b>")
+                self.legend_items["free_swap"]["box"].set_visible(True)
+            else:
+                self.legend_items["free_swap"]["box"].set_visible(False)
         else:
             self.legend_items["swap"]["box"].set_visible(False)
+            self.legend_items["free_swap"]["box"].set_visible(False)
 
         tt_lines = [
             f"System RAM: {format_bytes(st['sys_ram_used'])}",
@@ -1053,6 +1121,122 @@ class LLMControlCenter:
         if st["swap_total"] > 0:
             tt_lines.append(f"Swap: {format_bytes(st['swap_used'])} / {format_bytes(st['swap_total'])}")
         self.mem_da.set_tooltip_text("\n".join(tt_lines))
+
+    def _on_draw_context(self, widget: Gtk.DrawingArea, cr):
+        w = widget.get_allocated_width()
+        h = widget.get_allocated_height()
+        if w <= 2 or h <= 2:
+            return False
+        info = getattr(self, "_ctx_info", None)
+        if not info:
+            cr.set_source_rgba(0.5, 0.5, 0.5, 0.10)
+            cr.rectangle(0, 0, w, h)
+            cr.fill()
+            return False
+
+        weights = max(0, int(info.get("weights_bytes", 0)))
+        gpu_used = max(weights, int(self.mem_stats.get("gpu_used", 0)))
+        kv_total = max(0, gpu_used - weights)
+        n_ctx = max(1, int(info.get("n_ctx", 1)))
+        used_tok = max(0, min(n_ctx, int(info.get("used_tokens", 0))))
+        kv_used = int(kv_total * (used_tok / n_ctx))
+        kv_free = max(0, kv_total - kv_used)
+        total = max(1, weights + kv_used + kv_free)
+
+        x = 0.0
+        for val, rgba in (
+            (weights, (0.57, 0.25, 0.67, 0.90)),  # Purple: Model weights
+            (kv_used, (0.16, 0.63, 0.60, 0.95)),  # Teal: Active KV context tokens
+            (kv_free, (0.57, 0.25, 0.67, 0.28)),  # Light purple: Pre-allocated free KV cache
+        ):
+            if val <= 0:
+                continue
+            seg_w = max(3.0, (val / total) * w) if val == kv_used else (val / total) * w
+            cr.set_source_rgba(*rgba)
+            cr.rectangle(x, 0, seg_w, h)
+            cr.fill()
+            x += seg_w
+        return False
+
+    def _update_context_bar(self):
+        info = getattr(self, "_ctx_info", None)
+        if not info:
+            self.lbl_ctx_header.set_sensitive(False)
+            self.lbl_ctx_legend.set_sensitive(False)
+            self.lbl_ctx_legend.set_text("No model loaded")
+            self.ctx_da.set_tooltip_text("Start a model or load one in Router mode to inspect VRAM breakdown (weights vs. KV cache) and context usage.")
+            self.ctx_da.queue_draw()
+            return
+
+        self.lbl_ctx_header.set_sensitive(True)
+        self.lbl_ctx_legend.set_sensitive(True)
+        mname = info["model"]
+        weights = info["weights_bytes"]
+        gpu_used = max(weights, int(self.mem_stats.get("gpu_used", 0)))
+        kv_total = max(0, gpu_used - weights)
+        used_tok = info["used_tokens"]
+        n_ctx = max(1, info["n_ctx"])
+        slots_cnt = info.get("slots_count", 1)
+        pct = (used_tok / n_ctx) * 100.0
+        kv_used = int(kv_total * (used_tok / n_ctx))
+        kv_free = max(0, kv_total - kv_used)
+        self.lbl_ctx_legend.set_markup(
+            f'<b>{GLib.markup_escape_text(mname)}</b> • '
+            f'<span foreground="#8e24aa">■</span> Weights: <b>{format_bytes(weights)}</b>  '
+            f'<span foreground="#00897b">■</span> Context Used: <b>{used_tok:,}</b> / {n_ctx:,} tok ({pct:.1f}%)  '
+            f'<span foreground="#9140ab" alpha="35%">■</span> Free KV Cache: <b>{format_bytes(kv_free)}</b>'
+        )
+        self.ctx_da.set_tooltip_text(
+            f"VRAM Breakdown for {mname}:\n"
+            f"• Model Weights: {format_bytes(weights)}\n"
+            f"• Active KV Context: {used_tok:,} / {n_ctx:,} tokens ({pct:.1f}%, ~{format_bytes(kv_used)})\n"
+            f"• Pre-allocated Free KV Cache: {format_bytes(kv_free)} across {slots_cnt} slot(s)"
+        )
+        self.ctx_da.queue_draw()
+
+    def _poll_model_context_async(self, port: int, model_name: str, is_router: bool):
+        if getattr(self, "_ctx_poll_inflight", False):
+            return
+        self._ctx_poll_inflight = True
+
+        def worker():
+            result = None
+            try:
+                q = f"?model={urllib.parse.quote(model_name)}" if is_router else ""
+                url = "http://127.0.0.1" + f":{port}/slots{q}"
+                with urllib.request.urlopen(url, timeout=1.5) as resp:
+                    slots = json.loads(resp.read().decode("utf-8", errors="replace"))
+                if isinstance(slots, list) and slots:
+                    n_ctx = max(int(s.get("n_ctx", 0)) for s in slots)
+                    used_tok = 0
+                    for s in slots:
+                        pt = int(s.get("n_prompt_tokens", 0))
+                        pc = int(s.get("n_prompt_tokens_cache", 0))
+                        nt_list = s.get("next_token") or []
+                        dec = sum(int(nt.get("n_decoded", 0)) for nt in nt_list if isinstance(nt, dict))
+                        used_tok = max(used_tok, max(pt, pc) + dec)
+                    mdir = self.models_dir / model_name
+                    weights = sum(f.stat().st_size for f in mdir.iterdir() if f.is_file() and f.suffix.lower() == ".gguf") if mdir.exists() else 0
+                    result = {
+                        "model": model_name,
+                        "weights_bytes": weights,
+                        "n_ctx": n_ctx,
+                        "used_tokens": used_tok,
+                        "slots_count": len(slots),
+                    }
+            except Exception:
+                result = None
+
+            def apply_ctx():
+                self._ctx_poll_inflight = False
+                if result is not None:
+                    self._ctx_info = result
+                    self._update_context_bar()
+                return False
+
+            GLib.idle_add(apply_ctx)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _on_draw_memory(self, widget: Gtk.DrawingArea, cr):
         st = self.mem_stats
@@ -1066,16 +1250,19 @@ class LLMControlCenter:
         cr.rectangle(0, 0, w, h)
         cr.fill()
 
+        inc_fswap = bool(self.cfg.get("general", {}).get("include_free_swap", False))
+        free_swap = max(0, st["swap_total"] - st["swap_used"]) if inc_fswap else 0
         if st["is_uma"]:
-            total = st["ram_total"] + st["swap_used"]
+            total = st["ram_total"] + st["swap_used"] + free_swap
             if total <= 0:
                 return False
             segments = [
-                (st["sys_ram_used"], (0.21, 0.52, 0.89, 0.90)),  # Blue: System RAM
-                (st["gpu_used"], (0.57, 0.25, 0.67, 0.90)),      # Purple: VRAM/GTT
-                (st["free_ram"], (0.69, 0.69, 0.71, 0.30)),      # Light Grey: Free RAM
-                (st["os_reserve"], (0.37, 0.36, 0.39, 0.55)),    # Dark Grey: OS Reserve
-                (st["swap_used"], (0.90, 0.11, 0.14, 0.95)),     # Red: Used Swap (OOM warning!)
+                (st["sys_ram_used"], (0.21, 0.52, 0.89, 0.90)),
+                (st["gpu_used"], (0.57, 0.25, 0.67, 0.90)),
+                (st["free_ram"], (0.69, 0.69, 0.71, 0.30)),
+                (st["os_reserve"], (0.37, 0.36, 0.39, 0.55)),
+                (st["swap_used"], self._swap_rgba(st)),
+                (free_swap, (0.95, 0.72, 0.35, 0.25)),
             ]
             x = 0.0
             for val, rgba in segments:
@@ -1256,6 +1443,19 @@ class LLMControlCenter:
         self.mem_stats = read_memory_stats()
         self._update_memory_legend()
         self.mem_da.queue_draw()
+        if llm_pid is not None:
+            if active_name == "ROUTER":
+                loaded_models = [m for m, st_val in getattr(self, "_router_model_states", {}).items() if st_val == "loaded"]
+                if loaded_models:
+                    self._poll_model_context_async(port, loaded_models[0], is_router=True)
+                else:
+                    self._ctx_info = None
+                    self._update_context_bar()
+            else:
+                self._poll_model_context_async(port, active_name, is_router=False)
+        else:
+            self._ctx_info = None
+            self._update_context_bar()
 
         llm_running = llm_pid is not None
         router_states = getattr(self, "_router_model_states", {})
