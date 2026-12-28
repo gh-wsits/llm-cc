@@ -98,6 +98,7 @@ On the right side of the window, you can start or stop four optional local AI se
 * **Whisper Speech-to-Text (`whisper-run`, default port `8081`):** Wraps `whisper.cpp` (`whisper-server`) for fast local voice transcription.
 * **Open WebUI (default port `3000`):** Web-based chat interface. Clicking the **Open WebUI** label opens `http://localhost:3000` in your default browser.
 * **SearXNG Search (`websearch-run`, default port `8888`):** Self-hosted meta-search engine for privacy-preserving web search / RAG in Open WebUI.
+* **Custom Services (`[services.custom.<id>]`):** Define any additional local background service in `config.toml` (`label`, `port`, `command`, `enabled`)—automatically added to the Companion Services grid, live log tabs, and `llm-tray` menu.
 * **Configure & Reload:**
   * **Configure** opens `~/.config/llm-gui/config.toml` in your default text editor.
   * **Reload** re-reads `config.toml` and refreshes the model list without restarting the application.
@@ -120,6 +121,16 @@ If you do not use one of the companion services, simply set `enabled = false` in
 ```toml
 [services.search.searxng]
 enabled = false
+```
+
+You can also register custom local services under `[services.custom.<id>]`:
+
+```toml
+[services.custom.my_service]
+enabled = true
+label = "My Local Service"
+port = 8090
+command = "~/ai/my-service/run.sh --port 8090"
 ```
 
 ---

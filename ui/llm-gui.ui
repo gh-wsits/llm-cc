@@ -16,7 +16,7 @@
     <property name="default-width">1760</property>
     <property name="default-height">1020</property>
     <property name="window-position">center</property>
-    <property name="width-request">1100</property>
+    <property name="width-request">440</property>
     <property name="height-request">720</property>
     <child>
       <object class="GtkBox" id="root_box">
@@ -601,10 +601,13 @@
                       </object>
                     </child>
                     <child>
-                      <object class="GtkBox" id="mem_legend_box">
+                      <object class="GtkFlowBox" id="mem_legend_box">
                         <property name="visible">True</property>
-                        <property name="orientation">horizontal</property>
-                        <property name="spacing">14</property>
+                        <property name="selection-mode">none</property>
+                        <property name="homogeneous">False</property>
+                        <property name="row-spacing">4</property>
+                        <property name="column-spacing">12</property>
+                        <property name="max-children-per-line">6</property>
                         <property name="valign">center</property>
                         <property name="margin-top">1</property>
                       </object>

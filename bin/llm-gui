@@ -133,6 +133,9 @@ def is_pid_running(pid_file: Path) -> int | None:
         return None
 
 
+def expand_cmd(s: str) -> str:
+    return os.path.expandvars(os.path.expanduser(s))
+
 def is_port_in_use(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.settimeout(0.15)
@@ -234,6 +237,8 @@ class LLMControlCenter:
 
 
     def _on_geometry_changed(self, *args):
+        if getattr(self, "_suppress_geom_save", False):
+            return False
         if getattr(self, "_geom_save_id", None):
             GLib.source_remove(self._geom_save_id)
         self._geom_save_id = GLib.timeout_add(500, self._save_window_geometry)
@@ -354,7 +359,9 @@ class LLMControlCenter:
             if "label" in scfg:
                 (svc["label"].set_label(str(scfg["label"])) if hasattr(svc["label"], "set_label") else svc["label"].set_text(str(scfg["label"])))
             if "port" in scfg:
-                svc["port"] = int(scfg["port"])
+                svc["port"] = int(scfg["port"] or 0)
+            if svc.get("custom") and "command" in scfg:
+                svc["cmd"] = shlex.split(expand_cmd(str(scfg["command"])))
             disp_name = svc["label"].get_label() if hasattr(svc["label"], "get_label") else svc["label"].get_text()
             svc_descs = {
                 "webui": f"Open WebUI – Browser chat interface for local LLMs (Port {svc['port']})",
@@ -566,22 +573,77 @@ class LLMControlCenter:
             dot.show()
             svc["dot"] = dot
             svc["switch"].connect("notify::active", self._on_service_switch, key)
+        self._sg_left = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self._sg_right = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self._sync_custom_services()
         self._apply_service_states()
-        sg_left = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        sg_left = self._sg_left
         sg_left.add_widget(self.builder.get_object("lbl_svc_tts"))
         sg_left.add_widget(self.builder.get_object("lbl_svc_searxng"))
-        sg_right = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        sg_right = self._sg_right
         sg_right.add_widget(self.builder.get_object("lbl_svc_whisper"))
         sg_right.add_widget(self.builder.get_object("lbl_svc_webui"))
 
+    def _sync_custom_services(self):
+        grid = self.builder.get_object("services_grid")
+        if grid is None:
+            return
+        customs = llm_config.get_custom_services(self.cfg)
+        for k, svc in list(self.service_defs.items()):
+            if svc.get("custom") and k not in customs:
+                svc["box"].set_visible(False)
+                svc["box"].set_sensitive(False)
+        for idx, (k, ci) in enumerate(customs.items()):
+            if k in self.service_defs:
+                svc = self.service_defs[k]
+                svc["cmd"] = shlex.split(expand_cmd(ci["command"]))
+                svc["port"] = ci["port"]
+                svc["label"].set_text(ci["label"])
+                svc["box"].set_visible(True)
+                continue
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
+            dot = Gtk.Label(label="○", valign=Gtk.Align.CENTER)
+            lbl = Gtk.Label(label=ci["label"], xalign=0.0)
+            sw = Gtk.Switch(valign=Gtk.Align.CENTER)
+            box.pack_start(dot, False, False, 0)
+            box.pack_start(lbl, False, False, 0)
+            box.pack_start(sw, False, False, 0)
+            box.show_all()
+            col, row = idx % 2, 2 + (idx // 2)
+            grid.attach(box, col, row, 1, 1)
+            (self._sg_left if col == 0 else self._sg_right).add_widget(lbl)
+            self.service_defs[k] = {
+                "box": box, "label": lbl, "switch": sw, "dot": dot,
+                "pid": self.state_dir / f"{k}.pid", "log": self.state_dir / f"{k}.log",
+                "cmd": shlex.split(expand_cmd(ci["command"])), "port": ci["port"], "custom": True,
+            }
+            sw.connect("notify::active", self._on_service_switch, k)
+            if hasattr(self, "log_views") and k not in self.log_views:
+                self._add_log_tab(k, ci["label"], self.service_defs[k]["log"])
+
+    def _add_log_tab(self, key: str, title: str, log_path: Path):
+        notebook = self.builder.get_object("log_notebook")
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        tv = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, name="log_view")
+        sw.add(tv)
+        tab_lbl = Gtk.Label(label=title)
+        tab_lbl.set_tooltip_text(f"Show {title} log")
+        notebook.append_page(sw, tab_lbl)
+        sw.show_all()
+        self.log_views[key] = {"path": log_path, "offset": 0, "scrolled": sw, "textview": tv, "buffer": tv.get_buffer(), "page_idx": notebook.page_num(sw), "tab_label": tab_lbl}
+
     def _setup_log_tabs(self):
-        notebook: Gtk.Notebook = self.builder.get_object("log_notebook")
         tabs = [("llama", "llama-server", self.state_dir / "llama.log")]
         for key in ("tts", "whisper", "searxng", "webui"):
             scfg = llm_config.get_service_cfg(self.cfg, key)
             tabs.append((key, scfg.get("label", key.capitalize()), self.service_defs[key]["log"]))
-
+        for k, svc in self.service_defs.items():
+            if svc.get("custom"):
+                tabs.append((k, svc["label"].get_text(), svc["log"]))
         for key, title, log_path in tabs:
+            self._add_log_tab(key, title, log_path)
+        return
             sw = Gtk.ScrolledWindow()
             sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
             tv = Gtk.TextView()
@@ -641,6 +703,7 @@ class LLMControlCenter:
         paned = self.builder.get_object("main_hpaned")
         if right_blk is None or btn_tog is None:
             return
+        self._suppress_geom_save = True
         was_collapsed = getattr(self, "_logs_collapsed", False)
         self._logs_collapsed = collapsed
         btn_tog.set_label("Show Logs ▸" if collapsed else "◂ Hide Logs")
@@ -648,31 +711,31 @@ class LLMControlCenter:
         if collapsed:
             if not was_collapsed and cur_w > 1100:
                 self._saved_full_width = cur_w
-            if not was_collapsed and paned is not None and paned.get_position() > 400:
-                self._saved_paned_pos = paned.get_position()
             alloc_w = left_blk.get_allocated_width() if left_blk is not None else 0
             if not was_collapsed and alloc_w > 400:
                 self._saved_paned_pos = alloc_w + 10
+            elif not was_collapsed and paned is not None and paned.get_position() > 400:
+                self._saved_paned_pos = paned.get_position()
             saved_pos = getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 820)))
             left_w = max(400, saved_pos - 10)
             if left_blk is not None:
                 left_blk.set_margin_end(0)
                 left_blk.set_size_request(left_w, -1)
-                if paned is not None:
-                    paned.set_size_request(left_w, -1)
+            if paned is not None:
+                paned.set_size_request(left_w, -1)
             right_blk.set_visible(False)
             self.lbl_models_path.set_visible(False)
-            def _shrink():
-                self.window.set_default_size(left_w + 24, cur_h)
-                self.window.resize(left_w + 24, cur_h)
-                return False
-            GLib.idle_add(_shrink)
+            target_w = left_w + 24
+            self.window.set_size_request(440, 720)
+            self.window.set_default_size(target_w, cur_h)
+            self.window.resize(target_w, cur_h)
         else:
+            self.window.set_size_request(1100, 720)
             if left_blk is not None:
                 left_blk.set_size_request(-1, -1)
-                if paned is not None:
-                    paned.set_size_request(-1, -1)
                 left_blk.set_margin_end(10)
+            if paned is not None:
+                paned.set_size_request(-1, -1)
             right_blk.set_visible(True)
             self.lbl_models_path.set_visible(True)
             full_w = getattr(self, "_saved_full_width", int(self.cfg.get("general", {}).get("window_width", 1760)))
@@ -682,6 +745,10 @@ class LLMControlCenter:
             self.window.resize(target_full, cur_h)
             if paned is not None:
                 paned.set_position(saved_pos)
+        def _release_suppress():
+            self._suppress_geom_save = False
+            return False
+        GLib.timeout_add(150, _release_suppress)
         if persist:
             self._persist_general_bool("logs_collapsed", collapsed)
 
@@ -836,6 +903,11 @@ class LLMControlCenter:
         self.service_defs["webui"]["cmd"] = shlex.split(
             llm_config.get_service_cfg(self.cfg, "webui").get("command", "open-webui serve --port 3000")
         )
+        self._sync_custom_services()
+        for k, ci in llm_config.get_custom_services(self.cfg).items():
+            if k in self.log_views and "tab_label" in self.log_views[k]:
+                self.log_views[k]["tab_label"].set_text(ci["label"])
+                self.log_views[k]["tab_label"].set_tooltip_text(f"Show {ci['label']} log")
         self._apply_service_states()
         self.refresh_models()
         if getattr(llm_config, "LAST_ERROR", None):
@@ -1043,7 +1115,7 @@ class LLMControlCenter:
         svc = self.service_defs[key]
         label = svc["label"].get_label() if hasattr(svc["label"], "get_label") else svc["label"].get_text()
         if switch.get_active():
-            if is_port_in_use(svc["port"]):
+            if svc["port"] > 0 and is_port_in_use(svc["port"]):
                 self.set_status(f"Warning: Port {svc['port']} ({label}) is already in use.")
                 return
             if key in self.log_views:
@@ -1180,8 +1252,11 @@ class LLMControlCenter:
             item_box.pack_start(swatch, False, False, 0)
             item_box.pack_start(lbl, False, False, 0)
             item_box.show_all()
-            leg_box.pack_start(item_box, False, False, 0)
-            self.legend_items[key] = {"box": item_box, "swatch": swatch, "lbl": lbl, "rgba": rgba}
+            leg_box.insert(item_box, -1)
+            fb_child = item_box.get_parent()
+            if fb_child is not None:
+                fb_child.set_can_focus(False)
+            self.legend_items[key] = {"box": fb_child or item_box, "swatch": swatch, "lbl": lbl, "rgba": rgba}
 
     def _draw_swatch(self, widget: Gtk.DrawingArea, cr, key: str):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
@@ -1554,7 +1629,7 @@ class LLMControlCenter:
                     dot.set_tooltip_text("Service disabled in config.toml")
                 continue
             pid_alive = is_pid_running(svc["pid"]) is not None
-            port_open = is_port_in_use(svc["port"])
+            port_open = is_port_in_use(svc["port"]) if svc["port"] > 0 else False
             was_active = svc["switch"].get_active()
             running = pid_alive or port_open
             if was_active != running:
@@ -1563,6 +1638,9 @@ class LLMControlCenter:
                 if port_open:
                     dot.set_markup('<span foreground="#2e7d32">●</span>')
                     dot.set_tooltip_text(f"Socket reachable on :{svc['port']}")
+                elif pid_alive and svc["port"] <= 0:
+                    dot.set_markup('<span foreground="#2e7d32">●</span>')
+                    dot.set_tooltip_text("Process running (no port check)")
                 elif pid_alive:
                     dot.set_markup('<span foreground="#ef6c00">●</span>')
                     dot.set_tooltip_text(f"Process running, waiting for socket on :{svc['port']}...")

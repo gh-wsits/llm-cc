@@ -10,6 +10,7 @@ Global settings live in `~/.config/llm-gui/config.toml` (copied from `config/con
 * **`[services.tts.piper]`**: `enabled`, `label`, `port` (`8082`), `host` (`127.0.0.1`), `python_bin` (`~/.local/share/uv/tools/piper-tts/bin/python`), `voices_dir` (`~/ai/piper-voices`), `default_lang` (`en`).
 * **`[services.tts.piper.voices]`**: Maps ISO 639-1 language codes (`de`, `en`, `fr`, `pl`, `nl`, `es`, `it`, `pt`, or any custom code) to `.onnx` voice filenames. `tts-run` loads all listed voices at startup and restricts `lingua-language-detector` to those exact languages for fast sentence-level switching.
 * **`[services.search.searxng]`**: `enabled`, `label`, `port` (`8888`), `working_dir` (`~/ai/searxng`), `python_bin` (`~/ai/searxng/.venv/bin/python`), `settings_path` (`~/ai/searxng/settings.yml`), `secret_key`.
+* **`[services.custom.<id>]`**: Dynamic user-defined companion services (`enabled`, `label`, `port`, `command`). Each entry appears automatically in the Companion Services grid (with TCP socket health indicator if `port > 0`, or process-only check if `port = 0`), gets its own log tab (`custom_<id>.log`), and is controllable from `llm-tray`.
 
 ## 2. Per-Model Configuration (`model.conf`)
 Shell-compatible variables placed inside each model folder:

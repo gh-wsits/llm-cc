@@ -45,16 +45,46 @@ SERVICE_CONFIG_PATHS: dict[str, tuple[str, str]] = {
 }
 
 def get_service_section(key: str) -> str:
+    if key.startswith("custom_"):
+        return f"services.custom.{key[7:]}"
     fn, tech = SERVICE_CONFIG_PATHS[key]
     return f"services.{fn}.{tech}"
 
 def get_service_cfg(cfg: dict, key: str) -> dict:
+    if key.startswith("custom_"):
+        raw = cfg.get("services", {}).get("custom", {}).get(key[7:], {})
+        return raw if isinstance(raw, dict) else {}
     fn, tech = SERVICE_CONFIG_PATHS[key]
     return cfg.get("services", {}).get(fn, {}).get(tech, {})
 
 def has_service_cfg(cfg: dict, key: str) -> bool:
+    if key.startswith("custom_"):
+        raw = cfg.get("services", {}).get("custom", {}).get(key[7:])
+        return isinstance(raw, dict) and bool(str(raw.get("command", "")).strip())
     fn, tech = SERVICE_CONFIG_PATHS[key]
     return tech in cfg.get("services", {}).get(fn, {})
+
+def get_custom_services(cfg: dict) -> dict[str, dict]:
+    custom_root = cfg.get("services", {}).get("custom", {})
+    if not isinstance(custom_root, dict):
+        return {}
+    out: dict[str, dict] = {}
+    for cid, raw in custom_root.items():
+        if not isinstance(raw, dict):
+            continue
+        cmd_str = str(raw.get("command", "")).strip()
+        if not cmd_str:
+            continue
+        key = f"custom_{cid}"
+        out[key] = {
+            "id": str(cid),
+            "key": key,
+            "label": str(raw.get("label") or cid),
+            "port": int(raw.get("port", 0) or 0),
+            "command": cmd_str,
+            "enabled": bool(raw.get("enabled", True)),
+        }
+    return out
 
 def expand(path_str: str) -> str:
     return os.path.expandvars(os.path.expanduser(str(path_str)))

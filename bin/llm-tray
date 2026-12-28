@@ -81,7 +81,7 @@ class LLMTray:
     def _toggle_service(self, key: str, cmd: list[str], port: int):
         pid_file = self.state_dir / f"{key}.pid"
         log_file = self.state_dir / f"{key}.log"
-        if is_pid_running(pid_file) is not None or is_port_in_use(port):
+        if is_pid_running(pid_file) is not None or (port > 0 and is_port_in_use(port)):
             self._stop(pid_file)
         else:
             self._spawn(cmd, pid_file, log_file)
@@ -117,13 +117,16 @@ class LLMTray:
             ("webui", "Open WebUI", shlex.split(llm_config.get_service_cfg(self.cfg, "webui").get("command", "open-webui serve --port 3000")), 3000),
         ]
 
+        for key, cinfo in llm_config.get_custom_services(self.cfg).items():
+            svc_specs.append((key, cinfo["label"], shlex.split(llm_config.expand(cinfo["command"])), cinfo["port"]))
+
         menu.append(Gtk.SeparatorMenuItem())
         for key, default_label, cmd, default_port in svc_specs:
             scfg = llm_config.get_service_cfg(self.cfg, key)
             enabled = bool(scfg.get("enabled", True))
             label = scfg.get("label", default_label)
-            port = int(scfg.get("port", default_port))
-            running = enabled and (is_pid_running(self.state_dir / f"{key}.pid") is not None or is_port_in_use(port))
+            port = int(scfg.get("port", default_port) or 0)
+            running = enabled and (is_pid_running(self.state_dir / f"{key}.pid") is not None or (port > 0 and is_port_in_use(port)))
             item = Gtk.CheckMenuItem(label=label)
             item.set_active(running)
             item.set_sensitive(enabled)
@@ -144,7 +147,8 @@ class LLMTray:
             active = []
             if is_pid_running(self.state_dir / "llama.pid") is not None:
                 active.append("llama-server")
-            for key, label in [("tts", "Piper Text-to-Speech"), ("whisper", "Whisper Speech-to-Text"), ("webui", "Open WebUI"), ("searxng", "SearXNG Search")]:
+            quit_svcs = [("tts", "Piper Text-to-Speech"), ("whisper", "Whisper Speech-to-Text"), ("webui", "Open WebUI"), ("searxng", "SearXNG Search")] + [(k, v["label"]) for k, v in llm_config.get_custom_services(self.cfg).items()]
+            for key, label in quit_svcs:
                 if is_pid_running(self.state_dir / f"{key}.pid") is not None:
                     active.append(label)
             if active:
@@ -163,7 +167,7 @@ class LLMTray:
                 resp = dlg.run()
                 dlg.destroy()
                 if resp == Gtk.ResponseType.YES:
-                    for name in ("llama", "tts", "whisper", "webui", "searxng"):
+                    for name in ["llama", "tts", "whisper", "webui", "searxng"] + list(llm_config.get_custom_services(self.cfg).keys()):
                         self._stop(self.state_dir / f"{name}.pid")
                     (self.state_dir / "active.txt").unlink(missing_ok=True)
                 elif resp != Gtk.ResponseType.NO:

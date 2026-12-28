@@ -68,3 +68,10 @@ working_dir = "~/ai/searxng"
 python_bin = "~/ai/searxng/.venv/bin/python"
 settings_path = "~/ai/searxng/settings.yml"
 secret_key = "change-me-to-a-random-secret-key"
+
+# Optional custom companion services (dynamically added to GUI, log tabs, and tray menu)
+# [services.custom.my_service]
+# enabled = true
+# label = "My Local Service"
+# port = 8090
+# command = "~/ai/my-service/run.sh --port 8090"
