@@ -193,9 +193,10 @@ class ServiceInstallerDialog:
         l_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         l_row.pack_start(Gtk.Label(label="Fallback Language:"), False, False, 0)
         self.default_lang_combo = Gtk.ComboBoxText()
-        self.default_lang_combo.append("de", "German (de)")
-        self.default_lang_combo.append("en", "English (en)")
-        self.default_lang_combo.set_active_id("de")
+        for code, label in common.LANGUAGE_LABELS.items():
+            self.default_lang_combo.append(code, label)
+        configured_default = str(self.scfg.get("default_lang", "de")).lower()
+        self.default_lang_combo.set_active_id(configured_default if configured_default in common.LANGUAGE_LABELS else "de")
         self.default_lang_combo.connect("changed", lambda *_: self._refresh_plan())
         l_row.pack_start(self.default_lang_combo, False, False, 0)
         vbox.pack_start(l_row, False, False, 0)

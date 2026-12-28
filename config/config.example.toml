@@ -46,6 +46,7 @@ python_bin = "~/.local/share/uv/tools/piper-tts/bin/python"
 voices_dir = "~/ai/piper-voices"
 default_lang = "en"
 
+# Add any ISO 639-1 language code and ONNX voice file; tts-run auto-detects all listed languages.
 [services.tts.piper.voices]
 de = "de_DE-thorsten-high.onnx"
 en = "en_US-lessac-medium.onnx"

@@ -30,7 +30,24 @@ PIPER_VOICE_CATALOG = [
     {"id": "en_lessac", "lang": "en", "label": "English (US) – Lessac (female)", "prefix": "en/en_US/lessac", "base": "en_US-lessac", "qualities": ["low", "medium", "high"], "default": True},
     {"id": "en_amy", "lang": "en", "label": "English (US) – Amy (female)", "prefix": "en/en_US/amy", "base": "en_US-amy", "qualities": ["low", "medium"], "default": False},
     {"id": "en_alba", "lang": "en", "label": "English (UK) – Alba (female)", "prefix": "en/en_GB/alba", "base": "en_GB-alba", "qualities": ["medium"], "default": False},
+    {"id": "pl_darkman", "lang": "pl", "label": "Polski – Darkman (male)", "prefix": "pl/pl_PL/darkman", "base": "pl_PL-darkman", "qualities": ["medium"], "default": False},
+    {"id": "fr_siwis", "lang": "fr", "label": "Français – Siwis (female)", "prefix": "fr/fr_FR/siwis", "base": "fr_FR-siwis", "qualities": ["low", "medium"], "default": False},
+    {"id": "nl_mls", "lang": "nl", "label": "Nederlands – MLS (mixed)", "prefix": "nl/nl_NL/mls", "base": "nl_NL-mls", "qualities": ["medium"], "default": False},
+    {"id": "es_davefx", "lang": "es", "label": "Español – DaveFX (male)", "prefix": "es/es_ES/davefx", "base": "es_ES-davefx", "qualities": ["medium"], "default": False},
+    {"id": "it_riccardo", "lang": "it", "label": "Italiano – Riccardo (male)", "prefix": "it/it_IT/riccardo", "base": "it_IT-riccardo", "qualities": ["x_low"], "default": False},
+    {"id": "pt_faber", "lang": "pt", "label": "Português (BR) – Faber (male)", "prefix": "pt/pt_BR/faber", "base": "pt_BR-faber", "qualities": ["medium"], "default": False},
 ]
+
+LANGUAGE_LABELS = {
+    "de": "Deutsch (de)",
+    "en": "English (en)",
+    "pl": "Polski (pl)",
+    "fr": "Français (fr)",
+    "nl": "Nederlands (nl)",
+    "es": "Español (es)",
+    "it": "Italiano (it)",
+    "pt": "Português (pt)",
+}
 
 QUALITY_INFO = {
     "low": ("Low (~18–28 MB)", "Fastest response & smallest footprint, slightly robotic tone."),
