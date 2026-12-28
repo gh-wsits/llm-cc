@@ -3,7 +3,7 @@
 `llm-cc` coordinates a GTK3 main window, a system tray applet, and POSIX CLI wrappers through `~/.local/state/llm-ui/`.
 
 ## 1. Component Map
-* **`bin/llm-gui`**: Single-instance GTK3 Control Center (`Gtk.Application`) managing models, `model.conf`, server control, companion services, live logs, and the segmented memory bar.
+* **`bin/llm-gui`**: Single-instance GTK3 Control Center (`Gtk.Application`) managing models, `model.conf`, server control, companion services with live TCP socket reachability indicators (green/orange/red), collapsible live logs, and the segmented memory & context bars.
 * **`bin/llm-tray`**: System tray icon (`Gtk.StatusIcon`) synchronized via `~/.local/state/llm-ui/` for toggling Router Mode and services in the background.
 * **`bin/llm-config`**: Shared TOML loader (`~/.config/llm-gui/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter.
 * **`bin/llm-run` & `bin/llm-router`**: Wrappers around `llama-server` for single-model mode and dynamic `--models-preset` multi-model routing.

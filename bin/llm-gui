@@ -347,16 +347,18 @@ class LLMControlCenter:
                 svc["port"] = int(scfg["port"])
             disp_name = svc["label"].get_label() if hasattr(svc["label"], "get_label") else svc["label"].get_text()
             svc_descs = {
-                "webui": f"Open WebUI – Browser chat interface for local LLMs (click to open, Port {svc['port']})",
+                "webui": f"Open WebUI – Browser chat interface for local LLMs (Port {svc['port']})",
                 "whisper": f"Whisper Speech-to-Text – Local audio transcription server (Port {svc['port']})",
                 "tts": f"Piper Text-to-Speech – Local voice synthesis server (Port {svc['port']})",
                 "searxng": f"SearXNG Search – Local privacy-respecting metasearch engine (Port {svc['port']})",
             }
-            svc["box"].set_tooltip_text(None)
             if enabled:
+                svc["box"].set_tooltip_text(None)
                 svc["label"].set_tooltip_text(svc_descs.get(key, f"{disp_name} (Port {svc['port']})"))
             else:
-                svc["label"].set_tooltip_text("Disabled in ~/.config/llm-gui/config.toml")
+                tip = "Disabled in ~/.config/llm-gui/config.toml (set enabled = true to enable)"
+                svc["box"].set_tooltip_text(tip)
+                svc["label"].set_tooltip_text(tip)
                 self._syncing_switches = True
                 svc["switch"].set_active(False)
                 self._syncing_switches = False
@@ -539,6 +541,12 @@ class LLMControlCenter:
             },
         }
         for key, svc in self.service_defs.items():
+            dot = Gtk.Label(label="○")
+            dot.set_valign(Gtk.Align.CENTER)
+            svc["box"].pack_start(dot, False, False, 0)
+            svc["box"].reorder_child(dot, 0)
+            dot.show()
+            svc["dot"] = dot
             svc["switch"].connect("notify::active", self._on_service_switch, key)
         self._apply_service_states()
         sg_left = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
@@ -553,8 +561,7 @@ class LLMControlCenter:
         tabs = [("llama", "llama-server", self.state_dir / "llama.log")]
         for key in ("tts", "whisper", "searxng", "webui"):
             scfg = llm_config.get_service_cfg(self.cfg, key)
-            if scfg.get("enabled", True):
-                tabs.append((key, scfg.get("label", key.capitalize()), self.service_defs[key]["log"]))
+            tabs.append((key, scfg.get("label", key.capitalize()), self.service_defs[key]["log"]))
 
         for key, title, log_path in tabs:
             sw = Gtk.ScrolledWindow()
@@ -579,7 +586,31 @@ class LLMControlCenter:
             }
         notebook.show_all()
 
+    def _set_logs_collapsed(self, collapsed: bool):
+        logs_box = self.builder.get_object("logs_box")
+        lbl_hdr = self.builder.get_object("lbl_logs_header")
+        btn_tog = self.builder.get_object("btn_toggle_logs")
+        paned = self.builder.get_object("main_hpaned")
+        if logs_box is None or btn_tog is None:
+            return
+        self._logs_collapsed = collapsed
+        logs_box.set_visible(not collapsed)
+        if lbl_hdr is not None:
+            lbl_hdr.set_visible(not collapsed)
+        btn_tog.set_label("◂ Show Logs" if collapsed else "Hide Logs ▸")
+        if paned is not None:
+            if collapsed:
+                self._saved_paned_pos = paned.get_position()
+                paned.set_position(max(400, self.window.get_size()[0] - 115))
+            else:
+                paned.set_position(getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 800))))
+
+    def _on_toggle_logs(self, *_):
+        self._set_logs_collapsed(not getattr(self, "_logs_collapsed", False))
+
     def _focus_log_tab(self, key: str):
+        if getattr(self, "_logs_collapsed", False):
+            self._set_logs_collapsed(False)
         info = self.log_views.get(key)
         notebook: Gtk.Notebook | None = self.builder.get_object("log_notebook")
         if info is not None and notebook is not None and "page_idx" in info:
@@ -616,6 +647,7 @@ class LLMControlCenter:
         btn_clr.set_label("Clear Log")
         btn_clr.set_tooltip_text("Truncate the active log file and clear the view")
         btn_clr.connect("clicked", self._on_clear_log)
+        self.builder.get_object("btn_toggle_logs").connect("clicked", self._on_toggle_logs)
         self._uninst_btns = {}
         for svc_key in ("tts", "whisper", "searxng", "webui"):
             btn_inst = self.builder.get_object(f"btn_install_{svc_key}")
@@ -962,8 +994,15 @@ class LLMControlCenter:
     def _update_browser_button(self):
         if getattr(self, "btn_open_browser", None) is not None:
             label, url = self._get_browser_target()
+            parsed = urllib.parse.urlparse(url)
+            b_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            reachable = is_port_in_use(b_port)
             self.btn_open_browser.set_label(label)
-            self.btn_open_browser.set_tooltip_text(f"Open {url} in default browser")
+            self.btn_open_browser.set_sensitive(reachable)
+            if reachable:
+                self.btn_open_browser.set_tooltip_text(f"Open {url} in default browser")
+            else:
+                self.btn_open_browser.set_tooltip_text(f"{url} is not reachable yet (start the service first)")
 
     def _on_open_browser(self, *_):
         _label, url = self._get_browser_target()
@@ -1428,17 +1467,38 @@ class LLMControlCenter:
 
         self._syncing_switches = True
         for key, svc in self.service_defs.items():
+            dot = svc.get("dot")
             if not svc["box"].get_sensitive():
+                if dot is not None:
+                    dot.set_markup('<span alpha="45%">○</span>')
+                    dot.set_tooltip_text("Service disabled in config.toml")
                 continue
-            running = is_pid_running(svc["pid"]) is not None or is_port_in_use(svc["port"])
-            if svc["switch"].get_active() != running:
+            pid_alive = is_pid_running(svc["pid"]) is not None
+            port_open = is_port_in_use(svc["port"])
+            was_active = svc["switch"].get_active()
+            running = pid_alive or port_open
+            if was_active != running:
                 svc["switch"].set_active(running)
+            if dot is not None:
+                if port_open:
+                    dot.set_markup('<span foreground="#2e7d32">●</span>')
+                    dot.set_tooltip_text(f"Socket reachable on :{svc['port']}")
+                elif pid_alive:
+                    dot.set_markup('<span foreground="#ef6c00">●</span>')
+                    dot.set_tooltip_text(f"Process running, waiting for socket on :{svc['port']}...")
+                elif was_active:
+                    dot.set_markup('<span foreground="#c62828">●</span>')
+                    dot.set_tooltip_text(f"Socket unreachable on :{svc['port']} (service exited)")
+                else:
+                    dot.set_markup('<span alpha="55%">○</span>')
+                    dot.set_tooltip_text(f"Stopped (Port {svc['port']})")
             disp_name = svc["label"].get_label() if hasattr(svc["label"], "get_label") else svc["label"].get_text()
             svc["switch"].set_tooltip_text(f"{'Deactivate' if running else 'Activate'} {disp_name}")
             ubtn = getattr(self, "_uninst_btns", {}).get(key)
             if ubtn is not None:
                 ubtn.set_sensitive(not running)
         self._syncing_switches = False
+        self._update_browser_button()
 
         self.mem_stats = read_memory_stats()
         self._update_memory_legend()
