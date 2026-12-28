@@ -39,6 +39,17 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 ---
 
+## Documentation
+
+For deeper technical details, configuration references, and diagnostics, see the guides in [`docs/`](docs/):
+
+* **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component overview, `~/.local/state/llm-ui/` coordination, process groups, AMD UMA/GTT memory accounting, and Open WebUI zero-config auto-wiring.
+* **[Configuration Reference (`config.toml` & `model.conf`)](docs/configuration.md)** — Complete reference for `[general]`, `[llama]`, `[services.<function>.<technology>]`, multilingual Piper voice mapping, and per-model parameters.
+* **[Companion Services, Installer & Uninstaller](docs/services-and-installer.md)** — `uv` vs. `venv` environments, OpenAI-compatible STT/TTS proxies (`whisper-run` & `tts-run`), SearXNG setup, and external binary safeguards.
+* **[Troubleshooting & Diagnostics](docs/troubleshooting.md)** — Parallel Ollama conflicts, Open WebUI persistence overrides, voice-call vs. chat language context, web search behavior, and KV-cache tuning.
+
+---
+
 ## User Guide
 
 ### 1. Models & Built-in Hugging Face Downloader
@@ -113,16 +124,6 @@ enabled = false
 
 ---
 
-## Documentation
-
-Detailed guides and configuration references are available in [`docs/`](docs/):
-
-* **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component map, `~/.local/state/llm-ui/` state files, process groups, AMD UMA/GTT memory math, and Open WebUI zero-config auto-wiring.
-* **[Configuration Reference (`config.toml` & `model.conf`)](docs/configuration.md)** — Complete reference for `[general]`, `[llama]`, `[services.<function>.<technology>]`, multilingual Piper voice mapping, and per-model parameters.
-* **[Companion Services, Installer & Uninstaller](docs/services-and-installer.md)** — `uv` vs. `venv` environments, OpenAI-compatible STT/TTS proxies (`whisper-run` & `tts-run`), SearXNG setup, and external binary safeguards.
-* **[Troubleshooting & Diagnostics](docs/troubleshooting.md)** — Parallel Ollama conflicts, Open WebUI persistence overrides, voice-call vs. chat language context, web search behavior, and KV-cache tuning.
-
----
 
 ## Command-Line Tools Overview
 
