@@ -11,7 +11,7 @@
       <column type="gchararray" />
     </columns>
   </object>
-  <object class="GtkApplicationWindow" id="main_window">
+  <object class="GtkWindow" id="main_window">
     <property name="title">LLM Control Center</property>
     <property name="default-width">1760</property>
     <property name="default-height">1020</property>
