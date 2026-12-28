@@ -31,7 +31,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
    *(Developers: use `./install.sh --dev` to symlink files instead of copying them.)*
 3. **Launch the app:** Ensure `~/.local/bin` is in your `PATH`, then open **LLM Control Center** from your application menu or run:
    ```bash
-   llm-gui
+   llm-cc
    ```
 4. **Download & start your first model:**
    * Click **Download Model**, enter a Hugging Face repository ID (e.g. `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`), click **Fetch Files**, select a `.gguf` file, and click **Download & Create Config**.
@@ -43,7 +43,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 For deeper technical details, configuration references, and diagnostics, see the guides in [`docs/`](docs/):
 
-* **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component overview, `~/.local/state/llm-ui/` coordination, process groups, AMD UMA/GTT memory accounting, and Open WebUI zero-config auto-wiring.
+* **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component overview, `~/.local/state/llm-cc/` coordination, process groups, AMD UMA/GTT memory accounting, and Open WebUI zero-config auto-wiring.
 * **[Configuration Reference (`config.toml` & `model.conf`)](docs/configuration.md)** — Complete reference for `[general]`, `[llama]`, `[services.<function>.<technology>]`, multilingual Piper voice mapping, and per-model parameters.
 * **[Companion Services, Installer & Uninstaller](docs/services-and-installer.md)** — `uv` vs. `venv` environments, OpenAI-compatible STT/TTS proxies (`whisper-run` & `tts-run`), SearXNG setup, and external binary safeguards.
 * **[Troubleshooting & Diagnostics](docs/troubleshooting.md)** — Parallel Ollama conflicts, Open WebUI persistence overrides, voice-call vs. chat language context, web search behavior, and KV-cache tuning.
@@ -54,7 +54,7 @@ For deeper technical details, configuration references, and diagnostics, see the
 
 ### 1. Models & Built-in Hugging Face Downloader
 
-* **Model Table:** Displays all model folders found in `models_dir` (default: `~/ai/models`), including their custom description, total file size on disk, configured context length, Vision support (`Yes` if an `*mmproj*.gguf` projector is present), and active runtime status.
+* **Model Table:** Displays all model folders found in `models_dir` (default: `~/ai/models/llm-cc`), including their custom description, total file size on disk, configured context length, Vision support (`Yes` if an `*mmproj*.gguf` projector is present), and active runtime status.
 * **Download Model:** Opens the integrated Hugging Face GGUF browser.
   * Sort files by **Select**, **GGUF File**, or numeric **Size** by clicking the column headers.
   * Selecting a split GGUF (e.g. `...-00001-of-00003.gguf`) automatically selects all matching parts; you can also add an `mmproj` Vision projector or uncheck individual parts to resume/reload specific files.
@@ -99,9 +99,11 @@ On the right side of the window, you can start or stop four optional local AI se
 * **Open WebUI (default port `3000`):** Web-based chat interface. Clicking the **Open WebUI** label opens `http://localhost:3000` in your default browser.
 * **SearXNG Search (`websearch-run`, default port `8888`):** Self-hosted meta-search engine for privacy-preserving web search / RAG in Open WebUI.
 * **Custom Services (`[services.custom.<id>]`):** Define any additional local background service in `config.toml` (`label`, `port`, `command`, `enabled`)—automatically added to the Companion Services grid, live log tabs, and `llm-tray` menu.
-* **Configure & Reload:**
-  * **Configure** opens `~/.config/llm-gui/config.toml` in your default text editor.
-  * **Reload** re-reads `config.toml` and refreshes the model list without restarting the application.
+* **⚙ Settings Menu:**
+  * **Options…** opens the multi-tab configuration dialog (General, Llama Server, Default Model Params, Companion Services, Custom Services) with built-in plausibility checks before saving.
+  * **Tray Icon** toggles the background system tray applet (`llm-tray`).
+  * **Reload Config & Models** re-reads `config.toml` and refreshes the model list without restarting.
+  * **Edit config.toml…** opens `~/.config/llm-cc/config.toml` directly in your default text editor.
 * **Live Logs:** Each component writes to its own tab (`llama-server`, `Open WebUI`, `Whisper Speech-to-Text`, `Piper Text-to-Speech`, `SearXNG Search`). Logs are read incrementally by byte offset and follow new output automatically—scrolling up pauses auto-follow until you scroll back down or click **Jump to Bottom**.
 
 ### 5. System Tray Applet (`llm-tray`) & Quit Safeguards
@@ -112,9 +114,9 @@ On the right side of the window, you can start or stop four optional local AI se
 
 ---
 
-## Configuration (`~/.config/llm-gui/config.toml`)
+## Configuration (`~/.config/llm-cc/config.toml`)
 
-On first launch, `config/config.example.toml` is copied to `~/.config/llm-gui/config.toml`. You can customize paths, ports, default sampling values, and global `llama-server` flags (such as `-fa on -ngl 99`).
+On first launch, `config/config.example.toml` is copied to `~/.config/llm-cc/config.toml`. You can customize paths, ports, default sampling values, and global `llama-server` flags (such as `-fa on -ngl 99`).
 
 If you do not use one of the companion services, simply set `enabled = false` in its section—its switch and log tab will remain visible in a disabled state without cluttering your workflow:
 
@@ -142,8 +144,8 @@ All components are modular and can also be invoked directly from the terminal or
 
 | Command | Purpose |
 | :--- | :--- |
-| `llm-gui` | Launches the main GTK3 Control Center window (single-instance). |
-| `llm-tray` | Launches the system tray applet synchronized via `~/.local/state/llm-ui`. |
+| `llm-cc` | Launches the main GTK3 Control Center window (single-instance). |
+| `llm-tray` | Launches the system tray applet synchronized via `~/.local/state/llm-cc`. |
 | `llm-run <model-name>` | Starts `llama-server` for a single model directory using its `model.conf`. |
 | `llm-router` | Generates a `--models-preset` INI file for all models and starts `llama-server` in router mode. |
 | `tts-run` | Starts the multi-language Piper TTS FastAPI server. |

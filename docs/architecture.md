@@ -1,16 +1,16 @@
 # System Architecture & Process Lifecycle
 
-`llm-cc` coordinates a GTK3 main window, a system tray applet, and POSIX CLI wrappers through `~/.local/state/llm-ui/`.
+`llm-cc` coordinates a GTK3 main window, a system tray applet, and POSIX CLI wrappers through `~/.local/state/llm-cc/`.
 
 ## 1. Component Map
-* **`bin/llm-gui`**: Single-instance GTK3 Control Center (`Gtk.Application`) managing models, `model.conf`, server control, companion services with live TCP socket reachability indicators (green/orange/red), collapsible live logs, and the segmented memory & context bars.
-* **`bin/llm-tray`**: System tray icon (`Gtk.StatusIcon`) synchronized via `~/.local/state/llm-ui/` for toggling Router Mode and services in the background.
-* **`bin/llm-config`**: Shared TOML loader (`~/.config/llm-gui/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter.
+* **`bin/llm-cc`**: Single-instance GTK3 Control Center (`Gtk.Application`) managing models, `model.conf`, server control, companion services with live TCP socket reachability indicators (green/orange/red), collapsible live logs, and the segmented memory & context bars.
+* **`bin/llm-tray`**: System tray icon (`Gtk.StatusIcon`) synchronized via `~/.local/state/llm-cc/` for toggling Router Mode and services in the background.
+* **`bin/llm-config`**: Shared TOML loader (`~/.config/llm-cc/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter.
 * **`bin/llm-run` & `bin/llm-router`**: Wrappers around `llama-server` for single-model mode and dynamic `--models-preset` multi-model routing.
 * **`bin/tts-run`, `bin/whisper-run`, `bin/websearch-run`**: Local service runners for Piper TTS, Whisper STT, and SearXNG.
 * **`bin/llm-downloader.py`, `bin/llm-installer*.py`, `bin/llm-uninstaller.py`**: Hugging Face GGUF downloader and companion service installer/uninstaller.
 
-## 2. State Directory (`~/.local/state/llm-ui/`)
+## 2. State Directory (`~/.local/state/llm-cc/`)
 * `gui.pid` / `tray.pid`: Track active UI and tray instances.
 * `llama.pid` / `llama.log` / `active.txt`: Track the active `llama-server` process group, log output, and model name (or `ROUTER`).
 * `webui.pid`, `whisper.pid`, `tts.pid`, `searxng.pid`, `custom_<id>.pid` (+ `*.log`): Track built-in and custom companion service process groups and logs.
@@ -29,7 +29,7 @@ Reads `/proc/meminfo` and `/sys/class/drm/card*/device/mem_info_gtt_*` on every 
 * **Model & KV Context Bar**: Permanent secondary bar below the system memory bar displaying the active model's VRAM breakdown (**Model Weights**, **Active KV Context Tokens** via `/slots`, and **Pre-allocated Free KV Cache**) and staying dimmed when no model is loaded.
 
 ## 5. Zero-Config Open WebUI Auto-Wiring
-When `llm-gui` starts Open WebUI, `_build_webui_env()` sets:
+When `llm-cc` starts Open WebUI, `_build_webui_env()` sets:
 * `ENABLE_PERSISTENT_CONFIG="False"` so `config.toml` ports always apply even when an existing `webui.db` is present (preserving chats and accounts).
 * `OPENAI_API_BASE_URL="http://127.0.0.1:<llama_port>/v1"`, `OPENAI_API_KEY="sk-local"`, and `ENABLE_OLLAMA_API` only if port `11434` is active.
 * `AUDIO_TTS_*`, `AUDIO_STT_*`, and `ENABLE_WEB_SEARCH` / `SEARXNG_QUERY_URL` / `BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL="True"` for installed and enabled services.

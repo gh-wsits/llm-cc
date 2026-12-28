@@ -1,4 +1,4 @@
-"""Hugging Face GGUF model downloader dialog for llm-gui."""
+"""Hugging Face GGUF model downloader dialog for llm-cc."""
 
 import json
 from pathlib import Path

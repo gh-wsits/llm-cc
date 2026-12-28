@@ -32,7 +32,7 @@ def _find_module_file(filename: str) -> str:
     local = Path(__file__).resolve().parent / filename
     if local.exists():
         return str(local)
-    return str(Path.home() / ".local/share/llm-gui" / filename)
+    return str(Path.home() / ".local/share/llm-cc" / filename)
 
 _dl_path = _find_module_file("llm-downloader.py")
 _dl_spec = importlib.util.spec_from_file_location("llm_downloader", _dl_path)
@@ -49,8 +49,13 @@ _uninst_spec = importlib.util.spec_from_file_location("llm_uninstaller", _uninst
 llm_uninstaller = importlib.util.module_from_spec(_uninst_spec)
 _uninst_spec.loader.exec_module(llm_uninstaller)
 
-_LOCAL_UI = Path(__file__).resolve().parent.parent / "ui/llm-gui.ui"
-UI_FILE = _LOCAL_UI if _LOCAL_UI.exists() else Path.home() / ".local/share/llm-gui/llm-gui.ui"
+_opt_path = _find_module_file("llm-options.py")
+_opt_spec = importlib.util.spec_from_file_location("llm_options", _opt_path)
+llm_options = importlib.util.module_from_spec(_opt_spec)
+_opt_spec.loader.exec_module(llm_options)
+
+_LOCAL_UI = Path(__file__).resolve().parent.parent / "ui/llm-cc.ui"
+UI_FILE = _LOCAL_UI if _LOCAL_UI.exists() else Path.home() / ".local/share/llm-cc/llm-cc.ui"
 
 
 def format_bytes(num_bytes: int) -> str:
@@ -144,7 +149,7 @@ def is_port_in_use(port: int) -> bool:
 
 _LOGO_CANDIDATES = [
     Path(__file__).resolve().parent.parent / "docs/logo.svg",
-    Path.home() / ".local/share/llm-gui/logo.svg",
+    Path.home() / ".local/share/llm-cc/logo.svg",
 ]
 _LOGO_PATH = next((str(p) for p in _LOGO_CANDIDATES if p.exists()), None)
 
@@ -152,8 +157,8 @@ class LLMControlCenter:
     def __init__(self):
         self.cfg = llm_config.load_config()
         gen = self.cfg.get("general", {})
-        self.models_dir = Path(llm_config.expand(gen.get("models_dir", "~/ai/models")))
-        self.state_dir = Path(llm_config.expand(gen.get("state_dir", "~/.local/state/llm-ui")))
+        self.models_dir = Path(llm_config.expand(gen.get("models_dir", "~/ai/models/llm-cc")))
+        self.state_dir = Path(llm_config.expand(gen.get("state_dir", "~/.local/state/llm-cc")))
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.refresh_ms = int(gen.get("refresh_interval_ms", 800))
 
@@ -170,7 +175,7 @@ class LLMControlCenter:
         )
         self.builder = Gtk.Builder.new_from_file(str(UI_FILE))
         self.window: Gtk.Window = self.builder.get_object("main_window")
-        self.window.set_title(gen.get("window_title", "LLM Control Center"))
+        self.window.set_title("LLM Control Center")
         if _LOGO_PATH:
             self.window.set_icon_from_file(_LOGO_PATH)
         self.gui_pid_file = self.state_dir / "gui.pid"
@@ -255,7 +260,7 @@ class LLMControlCenter:
             else:
                 w = cur_w
                 pos = paned.get_position() if paned is not None else 860
-            cfg_file = Path.home() / ".config/llm-gui/config.toml"
+            cfg_file = Path.home() / ".config/llm-cc/config.toml"
             cfg_file.parent.mkdir(parents=True, exist_ok=True)
             lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
             updates = {
@@ -316,7 +321,7 @@ class LLMControlCenter:
 
     def _is_service_installed(self, key: str) -> bool:
         try:
-            cfg_file = Path.home() / ".config/llm-gui/config.toml"
+            cfg_file = Path.home() / ".config/llm-cc/config.toml"
             if cfg_file.exists():
                 raw_user = tomllib.loads(cfg_file.read_text(encoding="utf-8"))
                 if not llm_config.has_service_cfg(raw_user, key):
@@ -373,7 +378,7 @@ class LLMControlCenter:
                 svc["box"].set_tooltip_text(None)
                 svc["label"].set_tooltip_text(svc_descs.get(key, f"{disp_name} (Port {svc['port']})"))
             else:
-                tip = "Disabled in ~/.config/llm-gui/config.toml (set enabled = true to enable)"
+                tip = "Service disabled — enable under Settings > Options > Companion Services"
                 svc["box"].set_tooltip_text(tip)
                 svc["label"].set_tooltip_text(tip)
                 self._syncing_switches = True
@@ -648,7 +653,7 @@ class LLMControlCenter:
         val_str = "true" if value else "false"
         self.cfg.setdefault("general", {})[key] = value
         try:
-            cfg_file = Path.home() / ".config/llm-gui/config.toml"
+            cfg_file = Path.home() / ".config/llm-cc/config.toml"
             lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
             out, in_gen, seen_gen, written = [], False, False, False
             for line in lines:
@@ -755,18 +760,14 @@ class LLMControlCenter:
             stop_lbl.set_max_width_chars(24)
         self.builder.get_object("btn_download_model").connect("clicked", self._on_open_download_dialog)
         self.builder.get_object("btn_delete_model").connect("clicked", self._on_delete_model)
-        btn_ref = self.builder.get_object("btn_refresh")
-        btn_ref.set_label("Reload")
-        btn_ref.set_tooltip_text("Reload config.toml and rescan the models directory")
-        btn_ref.connect("clicked", self._on_refresh)
         self.builder.get_object("btn_save_conf").connect("clicked", self._on_save_conf)
         self.btn_open_browser = self.builder.get_object("btn_open_browser")
+        self.btn_open_browser.set_image(Gtk.Image.new_from_icon_name("web-browser-symbolic", Gtk.IconSize.BUTTON))
+        self.btn_open_browser.set_always_show_image(True)
         self.btn_open_browser.connect("clicked", self._on_open_browser)
         self._update_browser_button()
-        self.builder.get_object("btn_open_config").connect("clicked", self._on_open_config)
         self._syncing_tray = False
-        chk_tray = self.builder.get_object("chk_tray_icon")
-        chk_tray.connect("toggled", self._on_tray_toggled)
+        self._setup_options_menu()
         self.builder.get_object("btn_log_bottom").connect("clicked", self._on_jump_bottom)
         btn_clr = self.builder.get_object("btn_log_clear")
         btn_clr.set_label("Clear Log")
@@ -873,10 +874,10 @@ class LLMControlCenter:
             return
         self.cfg = new_cfg
         gen = self.cfg.get("general", {})
-        self.models_dir = Path(llm_config.expand(gen.get("models_dir", "~/ai/models")))
+        self.models_dir = Path(llm_config.expand(gen.get("models_dir", "~/ai/models/llm-cc")))
         self.llama_cfg = self.cfg.get("llama", {})
         self.services_cfg = self.cfg.get("services", {})
-        self.window.set_title(gen.get("window_title", "LLM Control Center"))
+        self.window.set_title("LLM Control Center")
         self.lbl_models_path.set_text(f"Models: {self.models_dir}")
         self.service_defs["webui"]["cmd"] = shlex.split(
             llm_config.get_service_cfg(self.cfg, "webui").get("command", "open-webui serve --port 3000")
@@ -1138,6 +1139,47 @@ class LLMControlCenter:
         _label, url = self._get_browser_target()
         webbrowser.open(url)
 
+    def _setup_options_menu(self):
+        btn_opt = self.builder.get_object("btn_options")
+        if btn_opt is None:
+            return
+        menu = Gtk.Menu()
+
+        mi_settings = Gtk.MenuItem(label="Options…")
+        mi_settings.connect("activate", self._on_open_options)
+        menu.append(mi_settings)
+
+        self.mi_tray_icon = Gtk.CheckMenuItem(label="Tray Icon")
+        self.mi_tray_icon.set_active(self._is_tray_running())
+        self.mi_tray_icon.connect("toggled", self._on_tray_toggled)
+        menu.append(self.mi_tray_icon)
+
+        menu.append(Gtk.SeparatorMenuItem())
+
+        mi_reload = Gtk.MenuItem(label="Reload Config & Models")
+        mi_reload.connect("activate", self._on_refresh)
+        menu.append(mi_reload)
+
+        mi_edit = Gtk.MenuItem(label="Edit config.toml…")
+        mi_edit.connect("activate", self._on_open_config)
+        menu.append(mi_edit)
+
+        menu.show_all()
+        btn_opt.set_popup(menu)
+        btn_opt.connect("clicked", self._sync_options_menu_state)
+
+    def _sync_options_menu_state(self, *_):
+        if hasattr(self, "mi_tray_icon"):
+            self._syncing_tray = True
+            self.mi_tray_icon.set_active(self._is_tray_running())
+            self._syncing_tray = False
+
+    def _on_open_options(self, *_):
+        def _after_save():
+            self._on_refresh()
+            self.set_status("Saved options to config.toml and reloaded configuration.")
+        llm_options.open_options_dialog(self.window, self.cfg, on_saved=_after_save)
+
     def _on_open_config(self, *_):
         cfg_path = llm_config.ensure_config()
         subprocess.Popen(["xdg-open", str(cfg_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1145,11 +1187,11 @@ class LLMControlCenter:
     def _is_tray_running(self) -> bool:
         return is_pid_running(self.state_dir / "tray.pid") is not None
 
-    def _on_tray_toggled(self, btn: Gtk.CheckButton):
+    def _on_tray_toggled(self, item: Gtk.CheckMenuItem):
         if self._syncing_tray:
             return
         tray_pid = self.state_dir / "tray.pid"
-        if btn.get_active():
+        if item.get_active():
             if not self._is_tray_running():
                 if shutil.which("llm-tray"):
                     proc = subprocess.Popen(["llm-tray"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
@@ -1157,7 +1199,7 @@ class LLMControlCenter:
                     self.set_status("Started system tray applet.")
                 else:
                     self._syncing_tray = True
-                    btn.set_active(False)
+                    item.set_active(False)
                     self._syncing_tray = False
                     self.set_status("Error: 'llm-tray' not found in PATH.")
         else:
@@ -1170,7 +1212,7 @@ class LLMControlCenter:
         val = "true" if btn.get_active() else "false"
         self.cfg.setdefault("general", {})["include_free_swap"] = btn.get_active()
         try:
-            cfg_file = Path.home() / ".config/llm-gui/config.toml"
+            cfg_file = Path.home() / ".config/llm-cc/config.toml"
             lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
             out, in_gen, seen_gen, written = [], False, False, False
             for line in lines:
@@ -1671,7 +1713,7 @@ class LLMControlCenter:
 
 def main():
     cfg = llm_config.load_config()
-    state_dir = Path(llm_config.expand(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-ui")))
+    state_dir = Path(llm_config.expand(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc")))
     existing_pid = is_pid_running(state_dir / "gui.pid")
     if existing_pid is not None:
         try:

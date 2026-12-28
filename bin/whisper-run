@@ -5,7 +5,7 @@ eval "$(llm-config --export-env)"
 
 if [[ ! -f "$LLM_WHISPER_MODEL" ]]; then
     echo "Error: Whisper model not found at $LLM_WHISPER_MODEL" >&2
-    echo "Update [services.stt.whisper].model in ~/.config/llm-gui/config.toml" >&2
+    echo "Update [services.stt.whisper].model in ~/.config/llm-cc/config.toml" >&2
     exit 1
 fi
 

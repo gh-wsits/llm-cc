@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Transparent interactive GTK3 installer for llm-gui companion services."""
+"""Transparent interactive GTK3 installer for llm-cc companion services."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from gi.repository import GLib, Gtk, Pango
 def _load_mod(name: str, filename: str):
     p = Path(__file__).resolve().parent / filename
     if not p.exists():
-        p = Path.home() / '.local/share/llm-gui' / filename
+        p = Path.home() / '.local/share/llm-cc' / filename
     spec = importlib.util.spec_from_file_location(name, p)
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
@@ -139,7 +139,7 @@ class ServiceInstallerDialog:
                 None, "Install 'uv' to ~/.local/bin/uv (Recommended, fast & isolated)"
             )
             self.radio_use_venv = Gtk.RadioButton.new_with_label_from_widget(
-                self.radio_use_uv, "Use built-in 'python3 -m venv' in ~/.local/share/llm-gui/venvs"
+                self.radio_use_uv, "Use built-in 'python3 -m venv' in ~/.local/share/llm-cc/venvs"
             )
             self.radio_use_uv.set_active(True)
             self.radio_use_uv.connect("toggled", lambda *_: self._refresh_plan())
@@ -254,16 +254,16 @@ class ServiceInstallerDialog:
 
         if self.service_key == "webui":
             port = int(self.scfg.get("port", 3000))
-            loc = "~/.local/share/uv/tools/open-webui" if use_uv else "~/.local/share/llm-gui/venvs/open-webui"
+            loc = "~/.local/share/uv/tools/open-webui" if use_uv else "~/.local/share/llm-cc/venvs/open-webui"
             lines.append(f"• Install 'open-webui' into {loc}")
-            lines.append(f"• Configure [services.ui.open-webui] in ~/.config/llm-gui/config.toml (port {port})")
+            lines.append(f"• Configure [services.ui.open-webui] in ~/.config/llm-cc/config.toml (port {port})")
 
         elif self.service_key == "tts":
             q = self.quality_combo.get_active_id() if self.quality_combo else "medium"
             if self.lbl_quality_hint and q in common.QUALITY_INFO:
                 self.lbl_quality_hint.set_markup(f"<i>{GLib.markup_escape_text(common.QUALITY_INFO[q][1])}</i>")
             sel = self._selected_voices()
-            loc = "~/.local/share/uv/tools/piper-tts" if use_uv else "~/.local/share/llm-gui/venvs/piper-tts"
+            loc = "~/.local/share/uv/tools/piper-tts" if use_uv else "~/.local/share/llm-cc/venvs/piper-tts"
             lines.append(f"• Install Piper TTS + local API dependencies into {loc}")
             lines.append(f"• Download {len(sel)} voice(s) into {self.scfg.get('voices_dir', '~/ai/piper-voices')}:")
             for v in sel:
@@ -279,13 +279,13 @@ class ServiceInstallerDialog:
             else:
                 lines.append("• Install 'faster-whisper' server wrapper into ~/.local/bin/whisper-server")
                 lines.append(f"• Download Whisper '{mkey}' weights into ~/ai/whisper-models/hf-cache")
-            lines.append("• Configure [services.stt.whisper] in ~/.config/llm-gui/config.toml")
+            lines.append("• Configure [services.stt.whisper] in ~/.config/llm-cc/config.toml")
 
         elif self.service_key == "searxng":
             wdir = self.scfg.get("working_dir", "~/ai/searxng")
             lines.append(f"• Clone SearXNG into {wdir} and create {wdir}/.venv")
             lines.append(f"• Generate {wdir}/settings.yml with JSON search format & random secret_key")
-            lines.append("• Configure [services.search.searxng] in ~/.config/llm-gui/config.toml")
+            lines.append("• Configure [services.search.searxng] in ~/.config/llm-cc/config.toml")
 
         lines.append("\nAll changes stay strictly inside your home directory (no root/sudo required).")
         self.plan_buf.set_text("\n".join(lines))

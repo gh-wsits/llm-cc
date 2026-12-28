@@ -1,10 +1,9 @@
-# llm-gui configuration file
-# Automatically copied to ~/.config/llm-gui/config.toml on first run.
+# llm-cc configuration file
+# Automatically copied to ~/.config/llm-cc/config.toml on first run.
 
 [general]
-window_title = "LLM Control Center"
-models_dir = "~/ai/models"
-state_dir = "~/.local/state/llm-ui"
+models_dir = "~/ai/models/llm-cc"
+state_dir = "~/.local/state/llm-cc"
 refresh_interval_ms = 800
 include_free_swap = false
 swap_warn_percent = 50
@@ -17,7 +16,7 @@ swap_crit_percent = 80
 binary = "llama-server"
 host = "0.0.0.0"
 port = 8080
-alias = "local-coder"
+alias = "llm-cc"
 default_ctx_size = 32768
 default_temp = 0.7
 default_top_p = 0.9

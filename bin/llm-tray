@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System tray applet synchronized with llm-gui state and config.toml."""
+"""System tray applet synchronized with llm-cc state and config.toml."""
 
 import importlib.machinery
 import importlib.util
@@ -39,7 +39,7 @@ def is_port_in_use(port: int) -> bool:
 
 _LOGO_CANDIDATES = [
     Path(__file__).resolve().parent.parent / "docs/logo.svg",
-    Path.home() / ".local/share/llm-gui/logo.svg",
+    Path.home() / ".local/share/llm-cc/logo.svg",
 ]
 _LOGO_PATH = next((str(p) for p in _LOGO_CANDIDATES if p.exists()), None)
 
@@ -47,7 +47,7 @@ class LLMTray:
     def __init__(self):
         self.cfg = llm_config.load_config()
         gen = self.cfg.get("general", {})
-        self.state_dir = Path(llm_config.expand(gen.get("state_dir", "~/.local/state/llm-ui")))
+        self.state_dir = Path(llm_config.expand(gen.get("state_dir", "~/.local/state/llm-cc")))
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.pid_file = self.state_dir / "tray.pid"
         self.pid_file.write_text(str(os.getpid()), encoding="utf-8")
@@ -55,7 +55,7 @@ class LLMTray:
         self.icon = Gtk.StatusIcon()
         self.icon.set_from_file(_LOGO_PATH) if _LOGO_PATH else self.icon.set_from_icon_name("applications-science")
         self.icon.set_tooltip_text("LLM Control Center")
-        self.icon.connect("activate", lambda *_: subprocess.Popen(["llm-gui"], start_new_session=True))
+        self.icon.connect("activate", lambda *_: subprocess.Popen(["llm-cc"], start_new_session=True))
         self.icon.connect("popup-menu", self._on_popup_menu)
 
         self._update_tooltip()
@@ -78,6 +78,32 @@ class LLMTray:
                 pass
         pid_file.unlink(missing_ok=True)
 
+    def _is_service_installed(self, key: str) -> bool:
+        if key.startswith("custom_"):
+            return llm_config.has_service_cfg(self.cfg, key)
+        if not llm_config.has_service_cfg(self.cfg, key):
+            return False
+        scfg = llm_config.get_service_cfg(self.cfg, key)
+        if key == "webui":
+            cmd = shlex.split(scfg.get("command", "open-webui serve --port 3000"))
+            return bool(cmd) and (shutil.which(cmd[0]) is not None or Path(llm_config.expand(cmd[0])).exists())
+        if key == "whisper":
+            binary = scfg.get("binary", "whisper-server")
+            has_bin = shutil.which(binary) is not None or Path(llm_config.expand(binary)).exists()
+            model_path = Path(llm_config.expand(scfg.get("model", "~/ai/whisper/ggml-large-v3-turbo.bin")))
+            return has_bin and model_path.exists()
+        if key == "tts":
+            py_bin = Path(llm_config.expand(scfg.get("python_bin", "~/.local/share/uv/tools/piper-tts/bin/python")))
+            voices_dir = Path(llm_config.expand(scfg.get("voices_dir", "~/ai/piper-voices")))
+            has_voice = voices_dir.exists() and any(voices_dir.glob("*.onnx"))
+            return py_bin.exists() and has_voice
+        if key == "searxng":
+            py_bin = Path(llm_config.expand(scfg.get("python_bin", "~/ai/searxng/.venv/bin/python")))
+            s_dir = Path(llm_config.expand(scfg.get("working_dir", "~/ai/searxng")))
+            s_yml = Path(llm_config.expand(scfg.get("settings_path", str(s_dir / "settings.yml"))))
+            return py_bin.exists() and s_dir.exists() and s_yml.exists()
+        return True
+
     def _toggle_service(self, key: str, cmd: list[str], port: int):
         pid_file = self.state_dir / f"{key}.pid"
         log_file = self.state_dir / f"{key}.log"
@@ -94,7 +120,7 @@ class LLMTray:
         menu = Gtk.Menu()
 
         item_open = Gtk.MenuItem(label="Open LLM Control Center")
-        item_open.connect("activate", lambda *_: subprocess.Popen(["llm-gui"], start_new_session=True))
+        item_open.connect("activate", lambda *_: subprocess.Popen(["llm-cc"], start_new_session=True))
         menu.append(item_open)
         menu.append(Gtk.SeparatorMenuItem())
 
@@ -123,8 +149,10 @@ class LLMTray:
         menu.append(Gtk.SeparatorMenuItem())
         for key, default_label, cmd, default_port in svc_specs:
             scfg = llm_config.get_service_cfg(self.cfg, key)
-            enabled = bool(scfg.get("enabled", True))
-            label = scfg.get("label", default_label)
+            installed = self._is_service_installed(key)
+            enabled = bool(scfg.get("enabled", True)) and installed
+            base_label = scfg.get("label", default_label)
+            label = base_label if installed else f"{base_label} (Not installed)"
             port = int(scfg.get("port", default_port) or 0)
             running = enabled and (is_pid_running(self.state_dir / f"{key}.pid") is not None or (port > 0 and is_port_in_use(port)))
             item = Gtk.CheckMenuItem(label=label)

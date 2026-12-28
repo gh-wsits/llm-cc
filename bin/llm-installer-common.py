@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared catalogs and config helpers for llm-gui service installers."""
+"""Shared catalogs and config helpers for llm-cc service installers."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def detect_native_whisper(scfg: dict) -> str | None:
     cand = shutil.which(configured) or (expanded if Path(expanded).exists() else None)
     if cand and Path(cand).exists():
         try:
-            if b"llm-gui-faster-whisper-wrapper" not in Path(cand).read_bytes()[:128]:
+            if b"llm-cc-faster-whisper-wrapper" not in Path(cand).read_bytes()[:128]:
                 return cand
         except OSError:
             return cand

@@ -1,10 +1,10 @@
 # Companion Services, In-App Installer & Uninstaller
 
-All four companion services can be installed, configured, started, stopped, and uninstalled directly from the **Companion Services** panel in `llm-gui`.
+All four companion services can be installed, configured, started, stopped, and uninstalled directly from the **Companion Services** panel in `llm-cc`.
 
 ## 1. Python Environments (`uv` vs. `venv`)
 * **Preferred (`uv`)**: Uses `uv tool install --force --upgrade` for `open-webui` and `piper-tts` (overwriting stale shims in `~/.local/bin`). If `uv` is not installed yet, the installer offers to install it to `~/.local/bin/uv`.
-* **Fallback (`venv`)**: Creates isolated virtual environments under `~/.local/share/llm-gui/venvs/<service>`.
+* **Fallback (`venv`)**: Creates isolated virtual environments under `~/.local/share/llm-cc/venvs/<service>`.
 
 ## 2. Service Details & OpenAI-Compatible Wrappers
 * **Open WebUI (`services.ui.open-webui`)**: Launched via `open-webui serve --port <port>`. User data and chats live in `~/.local/share/open-webui/`.
@@ -14,5 +14,5 @@ All four companion services can be installed, configured, started, stopped, and 
 
 ## 3. Ownership & External Installation Safeguards
 * **Running-Service Protection**: Install and uninstall actions are blocked while the service is running or its port is occupied.
-* **External/System Binaries Untouched**: The uninstaller only deletes environments and wrappers created by `llm-gui` (`~/.local/share/uv/tools/...`, `~/.local/share/llm-gui/venvs/...`, `~/.local/bin/whisper-server` with `# llm-gui-faster-whisper-wrapper`, or `~/ai/searxng`). System-wide installations remain untouched; uninstalling removes the `[services.<function>.<technology>]` section from `config.toml`.
+* **External/System Binaries Untouched**: The uninstaller only deletes environments and wrappers created by `llm-cc` (`~/.local/share/uv/tools/...`, `~/.local/share/llm-cc/venvs/...`, `~/.local/bin/whisper-server` with `# llm-cc-faster-whisper-wrapper`, or `~/ai/searxng`). System-wide installations remain untouched; uninstalling removes the `[services.<function>.<technology>]` section from `config.toml`.
 * **Context-Aware Data Deletion**: An optional, service-specific checkbox in the uninstall dialog lets users delete downloaded voices, Whisper models, the SearXNG checkout, or Open WebUI's user database.

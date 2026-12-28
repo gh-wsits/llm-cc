@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Transparent interactive GTK3 uninstaller for llm-gui companion services."""
+"""Transparent interactive GTK3 uninstaller for llm-cc companion services."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from gi.repository import GLib, Gtk
 def _load_common():
     p = Path(__file__).resolve().parent / "llm-installer-common.py"
     if not p.exists():
-        p = Path.home() / ".local/share/llm-gui/llm-installer-common.py"
+        p = Path.home() / ".local/share/llm-cc/llm-installer-common.py"
     spec = importlib.util.spec_from_file_location("llm_installer_common", p)
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
@@ -62,7 +62,7 @@ def _collect_targets(key: str, scfg: dict, include_data: bool) -> tuple[list[Pat
 
     if key == "webui":
         uv_dir = Path.home() / ".local/share/uv/tools/open-webui"
-        venv_dir = Path.home() / ".local/share/llm-gui/venvs/open-webui"
+        venv_dir = Path.home() / ".local/share/llm-cc/venvs/open-webui"
         if uv_bin and uv_dir.exists():
             cmds.append([uv_bin, "tool", "uninstall", "open-webui"])
         elif uv_dir.exists():
@@ -79,7 +79,7 @@ def _collect_targets(key: str, scfg: dict, include_data: bool) -> tuple[list[Pat
 
     elif key == "tts":
         uv_dir = Path.home() / ".local/share/uv/tools/piper-tts"
-        venv_dir = Path.home() / ".local/share/llm-gui/venvs/piper-tts"
+        venv_dir = Path.home() / ".local/share/llm-cc/venvs/piper-tts"
         if uv_bin and uv_dir.exists():
             cmds.append([uv_bin, "tool", "uninstall", "piper-tts"])
         elif uv_dir.exists():
@@ -95,13 +95,13 @@ def _collect_targets(key: str, scfg: dict, include_data: bool) -> tuple[list[Pat
                 paths.append(vdir)
 
     elif key == "whisper":
-        venv_dir = Path.home() / ".local/share/llm-gui/venvs/whisper"
+        venv_dir = Path.home() / ".local/share/llm-cc/venvs/whisper"
         wrapper = Path.home() / ".local/bin/whisper-server"
         if venv_dir.exists():
             paths.append(venv_dir)
         if wrapper.exists():
             try:
-                if b"llm-gui-faster-whisper-wrapper" in wrapper.read_bytes()[:128]:
+                if b"llm-cc-faster-whisper-wrapper" in wrapper.read_bytes()[:128]:
                     paths.append(wrapper)
             except OSError:
                 pass
@@ -154,12 +154,12 @@ def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_unin
             lines.append(f"• Delete: {p}")
         managed_paths, _ = _collect_targets(service_key, scfg, include_data=False)
         if not cmds and not managed_paths:
-            lines.append("• Keep external/system-wide installation untouched (only llm-gui config will be removed)")
+            lines.append("• Keep external/system-wide installation untouched (only llm-cc config will be removed)")
         sec = common.llm_config.get_service_section(service_key)
         if service_key == "tts":
-            lines.append(f"• Remove [{sec}] and [{sec}.voices] from ~/.config/llm-gui/config.toml")
+            lines.append(f"• Remove [{sec}] and [{sec}.voices] from ~/.config/llm-cc/config.toml")
         else:
-            lines.append(f"• Remove [{sec}] from ~/.config/llm-gui/config.toml")
+            lines.append(f"• Remove [{sec}] from ~/.config/llm-cc/config.toml")
         buf.set_text("\n".join(lines))
 
     chk_data.connect("toggled", refresh_preview)

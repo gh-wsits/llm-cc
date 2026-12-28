@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared configuration loader for llm-gui and its CLI wrappers."""
+"""Shared configuration loader for llm-cc and its CLI wrappers."""
 
 from pathlib import Path
 import os
@@ -8,11 +8,11 @@ import shutil
 import sys
 import tomllib
 
-CONFIG_DIR = Path.home() / ".config/llm-gui"
+CONFIG_DIR = Path.home() / ".config/llm-cc"
 CONFIG_FILE = CONFIG_DIR / "config.toml"
 
 _REPO_EXAMPLE = Path(__file__).resolve().parent.parent / "config/config.example.toml"
-_SHARE_EXAMPLE = Path.home() / ".local/share/llm-gui/config.example.toml"
+_SHARE_EXAMPLE = Path.home() / ".local/share/llm-cc/config.example.toml"
 EXAMPLE_FILE = _REPO_EXAMPLE if _REPO_EXAMPLE.exists() else _SHARE_EXAMPLE
 
 LAST_ERROR: str | None = None
@@ -98,12 +98,12 @@ def export_shell_env(cfg: dict) -> str:
     searxng = get_service_cfg(cfg, "searxng")
 
     env_map = {
-        "LLM_MODELS_DIR": expand(gen.get("models_dir", "~/ai/models")),
-        "LLM_STATE_DIR": expand(gen.get("state_dir", "~/.local/state/llm-ui")),
+        "LLM_MODELS_DIR": expand(gen.get("models_dir", "~/ai/models/llm-cc")),
+        "LLM_STATE_DIR": expand(gen.get("state_dir", "~/.local/state/llm-cc")),
         "LLM_SERVER_BIN": expand(llama.get("binary", "llama-server")),
         "LLM_HOST": str(llama.get("host", "0.0.0.0")),
         "LLM_PORT": str(llama.get("port", 8080)),
-        "LLM_ALIAS": str(llama.get("alias", "local-coder")),
+        "LLM_ALIAS": str(llama.get("alias", "llm-cc")),
         "LLM_DEF_CTX": str(llama.get("default_ctx_size", 32768)),
         "LLM_DEF_TEMP": str(llama.get("default_temp", 0.7)),
         "LLM_DEF_TOP_P": str(llama.get("default_top_p", 0.9)),

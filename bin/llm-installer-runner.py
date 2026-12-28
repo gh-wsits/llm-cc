@@ -14,7 +14,7 @@ import urllib.request
 def load_common():
     p = Path(__file__).resolve().parent / "llm-installer-common.py"
     if not p.exists():
-        p = Path.home() / ".local/share/llm-gui/llm-installer-common.py"
+        p = Path.home() / ".local/share/llm-cc/llm-installer-common.py"
     spec = importlib.util.spec_from_file_location("llm_installer_common", p)
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
@@ -65,7 +65,7 @@ class InstallRunner:
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_suffix(dest.suffix + ".part")
         self.log(f"\nDownloading {label} -> {dest}\n")
-        req = urllib.request.Request(url, headers={"User-Agent": "llm-gui-installer/1.3"})
+        req = urllib.request.Request(url, headers={"User-Agent": "llm-cc-installer/1.3"})
         with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:
             total = int(resp.headers.get("Content-Length", 0))
             done, next_pct = 0, 10
