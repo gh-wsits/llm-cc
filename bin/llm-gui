@@ -183,10 +183,14 @@ class LLMControlCenter:
         self.lbl_models_path: Gtk.Label = self.builder.get_object("lbl_models_path")
         self.lbl_models_path.set_text(f"Models: {self.models_dir}")
 
-        for fr_id in ("frame_conf", "frame_services"):
+        for fr_id in ("exp_model_conf", "frame_services"):
             lw = self.builder.get_object(fr_id).get_label_widget()
             if lw:
                 lw.set_markup(f"<b>{lw.get_text()}</b>")
+        exp_conf = self.builder.get_object("exp_model_conf")
+        if exp_conf is not None:
+            exp_conf.set_expanded(bool(gen.get("model_conf_expanded", False)))
+            exp_conf.connect("notify::expanded", lambda e, _: self._persist_general_bool("model_conf_expanded", e.get_expanded()))
         self._setup_tree_columns()
         self._setup_services()
         self._setup_log_tabs()
@@ -228,6 +232,7 @@ class LLMControlCenter:
         if remember:
             self.window.connect("configure-event", self._on_geometry_changed)
 
+
     def _on_geometry_changed(self, *args):
         if getattr(self, "_geom_save_id", None):
             GLib.source_remove(self._geom_save_id)
@@ -237,9 +242,14 @@ class LLMControlCenter:
     def _save_window_geometry(self):
         self._geom_save_id = None
         try:
-            w, h = self.window.get_size()
+            cur_w, h = self.window.get_size()
             paned = self.builder.get_object("main_hpaned")
-            pos = paned.get_position() if paned is not None else 860
+            if getattr(self, "_logs_collapsed", False):
+                w = getattr(self, "_saved_full_width", int(self.cfg.get("general", {}).get("window_width", 1760)))
+                pos = getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 820)))
+            else:
+                w = cur_w
+                pos = paned.get_position() if paned is not None else 860
             cfg_file = Path.home() / ".config/llm-gui/config.toml"
             cfg_file.parent.mkdir(parents=True, exist_ok=True)
             lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
@@ -426,11 +436,19 @@ class LLMControlCenter:
                     + "\n• ".join(active)
                 )
                 dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+                if shutil.which("llm-tray"):
+                    btn_tray = dlg.add_button("Move to Tray", Gtk.ResponseType.APPLY)
+                    btn_tray.get_style_context().add_class("suggested-action")
                 dlg.add_button("Keep Running & Quit", Gtk.ResponseType.NO)
                 btn_stop = dlg.add_button("Stop All & Quit", Gtk.ResponseType.YES)
                 btn_stop.get_style_context().add_class("destructive-action")
                 resp = dlg.run()
                 dlg.destroy()
+                if resp == Gtk.ResponseType.APPLY:
+                    if not self._is_tray_running() and shutil.which("llm-tray"):
+                        proc = subprocess.Popen(["llm-tray"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+                        (self.state_dir / "tray.pid").write_text(str(proc.pid), encoding="utf-8")
+                    return False
                 if resp == Gtk.ResponseType.YES:
                     self._stop_all_managed()
                 elif resp != Gtk.ResponseType.NO:
@@ -586,24 +604,86 @@ class LLMControlCenter:
             }
         notebook.show_all()
 
-    def _set_logs_collapsed(self, collapsed: bool):
-        logs_box = self.builder.get_object("logs_box")
-        lbl_hdr = self.builder.get_object("lbl_logs_header")
+    def _persist_general_bool(self, key: str, value: bool):
+        val_str = "true" if value else "false"
+        self.cfg.setdefault("general", {})[key] = value
+        try:
+            cfg_file = Path.home() / ".config/llm-gui/config.toml"
+            lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
+            out, in_gen, seen_gen, written = [], False, False, False
+            for line in lines:
+                s = line.strip()
+                if s.startswith("[") and s.endswith("]"):
+                    if in_gen and not written:
+                        out.append(f"{key} = {val_str}")
+                        written = True
+                    in_gen = (s == "[general]")
+                    seen_gen = seen_gen or in_gen
+                    out.append(line)
+                    continue
+                if in_gen and s.startswith(key) and "=" in s:
+                    out.append(f"{key} = {val_str}")
+                    written = True
+                    continue
+                out.append(line)
+            if not written:
+                if not seen_gen:
+                    out.append("[general]")
+                out.append(f"{key} = {val_str}")
+            cfg_file.write_text("\n".join(out) + "\n", encoding="utf-8")
+        except Exception:
+            pass
+
+    def _set_logs_collapsed(self, collapsed: bool, persist: bool = True):
+        left_blk = self.builder.get_object("left_block")
+        right_blk = self.builder.get_object("right_block")
         btn_tog = self.builder.get_object("btn_toggle_logs")
         paned = self.builder.get_object("main_hpaned")
-        if logs_box is None or btn_tog is None:
+        if right_blk is None or btn_tog is None:
             return
+        was_collapsed = getattr(self, "_logs_collapsed", False)
         self._logs_collapsed = collapsed
-        logs_box.set_visible(not collapsed)
-        if lbl_hdr is not None:
-            lbl_hdr.set_visible(not collapsed)
-        btn_tog.set_label("◂ Show Logs" if collapsed else "Hide Logs ▸")
-        if paned is not None:
-            if collapsed:
+        btn_tog.set_label("Show Logs ▸" if collapsed else "◂ Hide Logs")
+        cur_w, cur_h = self.window.get_size()
+        if collapsed:
+            if not was_collapsed and cur_w > 1100:
+                self._saved_full_width = cur_w
+            if not was_collapsed and paned is not None and paned.get_position() > 400:
                 self._saved_paned_pos = paned.get_position()
-                paned.set_position(max(400, self.window.get_size()[0] - 115))
-            else:
-                paned.set_position(getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 800))))
+            alloc_w = left_blk.get_allocated_width() if left_blk is not None else 0
+            if not was_collapsed and alloc_w > 400:
+                self._saved_paned_pos = alloc_w + 10
+            saved_pos = getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 820)))
+            left_w = max(400, saved_pos - 10)
+            if left_blk is not None:
+                left_blk.set_margin_end(0)
+                left_blk.set_size_request(left_w, -1)
+                if paned is not None:
+                    paned.set_size_request(left_w, -1)
+            right_blk.set_visible(False)
+            self.lbl_models_path.set_visible(False)
+            def _shrink():
+                self.window.set_default_size(left_w + 24, cur_h)
+                self.window.resize(left_w + 24, cur_h)
+                return False
+            GLib.idle_add(_shrink)
+        else:
+            if left_blk is not None:
+                left_blk.set_size_request(-1, -1)
+                if paned is not None:
+                    paned.set_size_request(-1, -1)
+                left_blk.set_margin_end(10)
+            right_blk.set_visible(True)
+            self.lbl_models_path.set_visible(True)
+            full_w = getattr(self, "_saved_full_width", int(self.cfg.get("general", {}).get("window_width", 1760)))
+            saved_pos = getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 820)))
+            target_full = max(full_w, saved_pos + 380)
+            self.window.set_default_size(target_full, cur_h)
+            self.window.resize(target_full, cur_h)
+            if paned is not None:
+                paned.set_position(saved_pos)
+        if persist:
+            self._persist_general_bool("logs_collapsed", collapsed)
 
     def _on_toggle_logs(self, *_):
         self._set_logs_collapsed(not getattr(self, "_logs_collapsed", False))
@@ -1545,6 +1625,11 @@ def main():
             pass
     app = LLMControlCenter()
     app.window.show_all()
+    if bool(app.cfg.get("general", {}).get("logs_collapsed", False)):
+        gen = app.cfg.get("general", {})
+        app._saved_full_width = int(gen.get("window_width", 1760))
+        app._saved_paned_pos = int(gen.get("paned_position", 820))
+        GLib.idle_add(lambda: app._set_logs_collapsed(True, persist=False) and False)
     app.poll_status()
     app._apply_service_states()
     app._check_config_error()

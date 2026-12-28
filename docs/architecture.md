@@ -19,7 +19,7 @@
 ## 3. Process Groups, Port Checks & Quit Safeguards
 * **Process Groups**: Services are spawned with `start_new_session=True` and stopped via `os.killpg(os.getpgid(pid), signal.SIGTERM)` so child workers never remain orphaned.
 * **Port Conflict Guard**: Before starting any service, `is_port_in_use(port)` checks `127.0.0.1:<port>` to prevent duplicate launches.
-* **Quit Protection**: Closing the last active monitor (main window without tray, or quitting tray with window closed) while services are running prompts for **Stop All & Quit**, **Keep Running & Quit**, or **Cancel**.
+* **Quit Protection**: Closing the last active monitor (main window without tray, or quitting tray with window closed) while services are running prompts for **Move to Tray** (launches `llm-tray` and closes the window), **Stop All & Quit**, **Keep Running & Quit**, or **Cancel**.
 
 ## 4. Segmented Memory & Swap Bar
 Reads `/proc/meminfo` and `/sys/class/drm/card*/device/mem_info_gtt_*` on every tick:
