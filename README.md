@@ -107,9 +107,20 @@ On first launch, `config/config.example.toml` is copied to `~/.config/llm-gui/co
 If you do not use one of the companion services, simply set `enabled = false` in its section—its switch and log tab will remain visible in a disabled state without cluttering your workflow:
 
 ```toml
-[services.searxng]
+[services.search.searxng]
 enabled = false
 ```
+
+---
+
+## Documentation
+
+Detailed guides and configuration references are available in [`docs/`](docs/):
+
+* **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component map, `~/.local/state/llm-ui/` state files, process groups, AMD UMA/GTT memory math, and Open WebUI zero-config auto-wiring.
+* **[Configuration Reference (`config.toml` & `model.conf`)](docs/configuration.md)** — Complete reference for `[general]`, `[llama]`, `[services.<function>.<technology>]`, multilingual Piper voice mapping, and per-model parameters.
+* **[Companion Services, Installer & Uninstaller](docs/services-and-installer.md)** — `uv` vs. `venv` environments, OpenAI-compatible STT/TTS proxies (`whisper-run` & `tts-run`), SearXNG setup, and external binary safeguards.
+* **[Troubleshooting & Diagnostics](docs/troubleshooting.md)** — Parallel Ollama conflicts, Open WebUI persistence overrides, voice-call vs. chat language context, web search behavior, and KV-cache tuning.
 
 ---
 

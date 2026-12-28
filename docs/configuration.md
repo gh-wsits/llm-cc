@@ -1,0 +1,19 @@
+# Configuration Reference
+
+Global settings live in `~/.config/llm-gui/config.toml` (copied from `config/config.example.toml` on first launch). Per-model overrides live in `<models_dir>/<model-name>/model.conf`.
+
+## 1. Global Sections (`config.toml`)
+* **`[general]`**: `window_title`, `models_dir` (`~/ai/models`), `state_dir` (`~/.local/state/llm-ui`), `refresh_interval_ms` (`800`), plus saved `window_width`, `window_height`, and `paned_position`.
+* **`[llama]`**: `binary` (`llama-server`), `host` (`0.0.0.0`), `port` (`8080`), `alias` (`local-coder`), `default_ctx_size` (`32768`), `default_temp`, `default_top_p`, `default_top_k`, `default_min_p`, `default_cache_reuse` (`256`), `global_extra_args` (`-fa on -ngl 99`), and `router_models_max` (`1`).
+* **`[services.ui.open-webui]`**: `enabled`, `label`, `port` (`3000`), `command` (`open-webui serve --port 3000`).
+* **`[services.stt.whisper]`**: `enabled`, `label`, `port` (`8081`), `binary` (`whisper-server`), `host` (`0.0.0.0`), `model` (`~/ai/whisper/ggml-large-v3-turbo.bin`), `language` (`auto`), `extra_args` (`-fa`).
+* **`[services.tts.piper]`**: `enabled`, `label`, `port` (`8082`), `host` (`127.0.0.1`), `python_bin` (`~/.local/share/uv/tools/piper-tts/bin/python`), `voices_dir` (`~/ai/piper-voices`), `default_lang` (`en`).
+* **`[services.tts.piper.voices]`**: Maps ISO 639-1 language codes (`de`, `en`, `fr`, `pl`, `nl`, `es`, `it`, `pt`, or any custom code) to `.onnx` voice filenames. `tts-run` loads all listed voices at startup and restricts `lingua-language-detector` to those exact languages for fast sentence-level switching.
+* **`[services.search.searxng]`**: `enabled`, `label`, `port` (`8888`), `working_dir` (`~/ai/searxng`), `python_bin` (`~/ai/searxng/.venv/bin/python`), `settings_path` (`~/ai/searxng/settings.yml`), `secret_key`.
+
+## 2. Per-Model Configuration (`model.conf`)
+Shell-compatible variables placed inside each model folder:
+* `DESCRIPTION`: Friendly label shown in the model table.
+* `CTX_SIZE`, `CACHE_REUSE`, `TEMP`, `TOP_P`, `TOP_K`, `MIN_P`: Override `[llama]` defaults for that model.
+* `EXTRA_ARGS`: Model-specific flags passed by `llm-run` (e.g., `--reasoning-budget 0` or `--image-max-tokens 2048`).
+* **Vision Projectors**: Any `*mmproj*.gguf` file in the model folder is automatically passed via `--mmproj` in both single-model and router modes.
