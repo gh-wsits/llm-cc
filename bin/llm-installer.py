@@ -69,6 +69,7 @@ class ServiceInstallerDialog:
         self.dialog = Gtk.Dialog(
             title=title, transient_for=self.parent,
             flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
+            use_header_bar=True,
         )
         self.dialog.set_default_size(740, 620)
         self.dialog.connect("delete-event", self._on_delete_event)
@@ -91,19 +92,14 @@ class ServiceInstallerDialog:
         self.stack.add_named(self._build_progress_page(), "progress")
         self.stack.set_visible_child_name("review")
 
-        self.btn_cancel = Gtk.Button(label="Cancel")
+        self.btn_cancel = self.dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
         self.btn_cancel.connect("clicked", self._on_cancel_clicked)
-        self.btn_start = Gtk.Button(label="Start Installation")
+        self.btn_start = self.dialog.add_button("Start Installation", Gtk.ResponseType.APPLY)
         self.btn_start.get_style_context().add_class("suggested-action")
         self.btn_start.connect("clicked", self._on_start_clicked)
-        self.btn_close = Gtk.Button(label="Close")
+        self.btn_close = self.dialog.add_button("Close", Gtk.ResponseType.OK)
         self.btn_close.set_no_show_all(True)
         self.btn_close.connect("clicked", lambda *_: self.dialog.response(Gtk.ResponseType.OK))
-
-        actions = self.dialog.get_action_area()
-        actions.set_spacing(8)
-        for b in (self.btn_cancel, self.btn_start, self.btn_close):
-            actions.pack_end(b, False, False, 0)
         self._refresh_plan()
 
     def _framed_box(self, title_markup: str) -> tuple[Gtk.Frame, Gtk.Box]:
@@ -373,7 +369,13 @@ class ServiceInstallerDialog:
     def run(self) -> bool:
         self.dialog.show_all()
         self.btn_close.hide()
-        self.dialog.run()
+        while True:
+            resp = self.dialog.run()
+            if resp == Gtk.ResponseType.APPLY:
+                continue
+            if resp == Gtk.ResponseType.CANCEL and self._running:
+                continue
+            break
         self.dialog.destroy()
         return self._succeeded
 

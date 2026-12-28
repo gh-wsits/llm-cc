@@ -175,6 +175,25 @@ class LLMControlCenter:
         )
         self.builder = Gtk.Builder.new_from_file(str(UI_FILE))
         self.window: Gtk.Window = self.builder.get_object("main_window")
+        hb = Gtk.HeaderBar()
+        hb.set_title("LLM Control Center")
+        hb.set_subtitle("Local llama.cpp & Companion Services")
+        hb.set_show_close_button(True)
+
+        self.btn_options = Gtk.MenuButton()
+        opt_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        opt_box.pack_start(Gtk.Image.new_from_icon_name("emblem-system-symbolic", Gtk.IconSize.BUTTON), False, False, 0)
+        opt_box.pack_start(Gtk.Label(label="Settings"), False, False, 0)
+        self.btn_options.add(opt_box)
+        self.btn_options.set_tooltip_text("Application options, settings dialog, tray icon, and configuration")
+        hb.pack_start(self.btn_options)
+
+        self.btn_toggle_logs = Gtk.Button(label="◂ Hide Logs")
+        self.btn_toggle_logs.set_tooltip_text("Collapse or expand the right-hand Logs panel")
+        hb.pack_end(self.btn_toggle_logs)
+
+        hb.show_all()
+        self.window.set_titlebar(hb)
         self.window.set_title("LLM Control Center")
         if _LOGO_PATH:
             self.window.set_icon_from_file(_LOGO_PATH)
@@ -405,7 +424,7 @@ class LLMControlCenter:
             )
             dlg = Gtk.MessageDialog(
                 transient_for=self.window,
-                flags=0,
+                flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
                 message_type=Gtk.MessageType.ERROR,
                 buttons=Gtk.ButtonsType.OK,
                 text="Configuration Error (config.toml)",
@@ -438,7 +457,7 @@ class LLMControlCenter:
             if active:
                 dlg = Gtk.MessageDialog(
                     transient_for=self.window,
-                    flags=0,
+                    flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
                     message_type=Gtk.MessageType.WARNING,
                     buttons=Gtk.ButtonsType.NONE,
                     text="Services Still Running",
@@ -682,7 +701,7 @@ class LLMControlCenter:
     def _set_logs_collapsed(self, collapsed: bool, persist: bool = True):
         left_blk = self.builder.get_object("left_block")
         right_blk = self.builder.get_object("right_block")
-        btn_tog = self.builder.get_object("btn_toggle_logs")
+        btn_tog = self.btn_toggle_logs
         paned = self.builder.get_object("main_hpaned")
         if right_blk is None or btn_tog is None:
             return
@@ -773,7 +792,7 @@ class LLMControlCenter:
         btn_clr.set_label("Clear Log")
         btn_clr.set_tooltip_text("Truncate the active log file and clear the view")
         btn_clr.connect("clicked", self._on_clear_log)
-        self.builder.get_object("btn_toggle_logs").connect("clicked", self._on_toggle_logs)
+        self.btn_toggle_logs.connect("clicked", self._on_toggle_logs)
         self._uninst_btns = {}
         for svc_key in ("tts", "whisper", "searxng", "webui"):
             btn_inst = self.builder.get_object(f"btn_install_{svc_key}")
@@ -1003,7 +1022,7 @@ class LLMControlCenter:
             if act in (name, "ROUTER"):
                 warn = Gtk.MessageDialog(
                     transient_for=self.window,
-                    flags=0,
+                    flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
                     message_type=Gtk.MessageType.INFO,
                     buttons=Gtk.ButtonsType.OK,
                     text="Model Currently In Use",
@@ -1016,7 +1035,7 @@ class LLMControlCenter:
         total_sz = sum(f.stat().st_size for f in model_dir.rglob("*") if f.is_file())
         dlg = Gtk.MessageDialog(
             transient_for=self.window,
-            flags=0,
+            flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
             message_type=Gtk.MessageType.WARNING,
             buttons=Gtk.ButtonsType.NONE,
             text=f"Delete Model '{name}'?",
@@ -1140,7 +1159,7 @@ class LLMControlCenter:
         webbrowser.open(url)
 
     def _setup_options_menu(self):
-        btn_opt = self.builder.get_object("btn_options")
+        btn_opt = self.btn_options
         if btn_opt is None:
             return
         menu = Gtk.Menu()

@@ -181,7 +181,7 @@ class LLMTray:
                     active.append(label)
             if active:
                 dlg = Gtk.MessageDialog(
-                    flags=0,
+                    flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
                     message_type=Gtk.MessageType.WARNING,
                     buttons=Gtk.ButtonsType.NONE,
                     text="Services Still Running",

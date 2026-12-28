@@ -22,7 +22,7 @@ def _fmt_bytes(n: int) -> str:
 
 class ModelDownloadDialog(Gtk.Dialog):
     def __init__(self, parent_win: Gtk.Window, models_dir: Path, llama_cfg: dict, on_complete):
-        super().__init__(title="Download Model from Hugging Face", transient_for=parent_win, flags=0)
+        super().__init__(title="Download Model from Hugging Face", transient_for=parent_win, flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT, use_header_bar=True)
         self.set_default_size(720, 480)
         self.models_dir = models_dir
         self.llama_cfg = llama_cfg

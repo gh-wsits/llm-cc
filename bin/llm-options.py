@@ -36,6 +36,7 @@ class LLMOptionsDialog:
             title="LLM Control Center — Options",
             transient_for=parent,
             flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
+            use_header_bar=True,
         )
         self.dlg.set_default_size(760, 600)
         self.dlg.add_button("Validate", Gtk.ResponseType.APPLY)
@@ -572,7 +573,7 @@ class LLMOptionsDialog:
                     self._show_notice(Gtk.MessageType.ERROR, "Cannot save due to errors:\n• " + "\n• ".join(errors))
                     continue
                 if warnings:
-                    wdlg = Gtk.MessageDialog(transient_for=self.dlg, flags=0, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.YES_NO, text="Plausibility Warnings")
+                    wdlg = Gtk.MessageDialog(transient_for=self.dlg, flags=Gtk.DialogFlags.MODAL, use_header_bar=True, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.YES_NO, text="Plausibility Warnings")
                     wdlg.format_secondary_text("The following warnings were detected:\n\n• " + "\n• ".join(warnings) + "\n\nSave configuration anyway?")
                     wresp = wdlg.run()
                     wdlg.destroy()
