@@ -32,6 +32,13 @@ TITLES = {
     "searxng": "SearXNG Search",
 }
 
+DATA_CHECKBOX_LABELS = {
+    "webui": "Also delete Open WebUI user data & chat database (~/.local/share/open-webui)",
+    "tts": "Also delete downloaded Piper voice files",
+    "whisper": "Also delete downloaded Whisper models (~/ai/whisper-models)",
+    "searxng": "Also delete SearXNG repository & settings directory",
+}
+
 def remove_toml_sections(prefixes: tuple[str, ...]):
     cfg_file = llm_config.ensure_config()
     lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
@@ -65,6 +72,10 @@ def _collect_targets(key: str, scfg: dict, include_data: bool) -> tuple[list[Pat
         shim = Path.home() / ".local/bin/open-webui"
         if shim.is_symlink() and not shim.exists():
             paths.append(shim)
+        if include_data:
+            data_dir = Path.home() / ".local/share/open-webui"
+            if data_dir.exists():
+                paths.append(data_dir)
 
     elif key == "tts":
         uv_dir = Path.home() / ".local/share/uv/tools/piper-tts"
@@ -123,9 +134,9 @@ def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_unin
     hdr.set_xalign(0.0)
     box.pack_start(hdr, False, False, 0)
 
-    chk_data = Gtk.CheckButton(label="Also delete downloaded models, voices, or search data directories")
+    chk_data = Gtk.CheckButton(label=DATA_CHECKBOX_LABELS.get(service_key, "Also delete service data directory"))
     chk_data.set_active(False)
-    if service_key in ("tts", "whisper", "searxng"):
+    if service_key in DATA_CHECKBOX_LABELS:
         box.pack_start(chk_data, False, False, 0)
 
     scroll = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN)
@@ -141,7 +152,14 @@ def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_unin
             lines.append(f"• Run: {' '.join(c)}")
         for p in paths:
             lines.append(f"• Delete: {p}")
-        lines.append(f"• Remove [{common.llm_config.get_service_section(service_key)}] from ~/.config/llm-gui/config.toml")
+        managed_paths, _ = _collect_targets(service_key, scfg, include_data=False)
+        if not cmds and not managed_paths:
+            lines.append("• Keep external/system-wide installation untouched (only llm-gui config will be removed)")
+        sec = common.llm_config.get_service_section(service_key)
+        if service_key == "tts":
+            lines.append(f"• Remove [{sec}] and [{sec}.voices] from ~/.config/llm-gui/config.toml")
+        else:
+            lines.append(f"• Remove [{sec}] from ~/.config/llm-gui/config.toml")
         buf.set_text("\n".join(lines))
 
     chk_data.connect("toggled", refresh_preview)
