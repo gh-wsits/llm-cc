@@ -403,12 +403,10 @@
                             <property name="visible">True</property>
                             <property name="spacing">18</property>
                             <child>
-                              <object class="GtkButton" id="btn_open_webui">
+                              <object class="GtkLabel" id="lbl_svc_webui">
                                 <property name="visible">True</property>
                                 <property name="label">Open WebUI</property>
-                                <property name="relief">none</property>
-                                <property name="halign">start</property>
-                                <property name="name">webui_link_btn</property>
+                                <property name="xalign">0</property>
                               </object>
                             </child>
                             <child>
@@ -439,7 +437,7 @@
                             </child>
                           </object>
                           <packing>
-                            <property name="left-attach">0</property>
+                            <property name="left-attach">1</property>
                             <property name="top-attach">1</property>
                           </packing>
                         </child>
@@ -568,7 +566,7 @@
                             </child>
                           </object>
                           <packing>
-                            <property name="left-attach">1</property>
+                            <property name="left-attach">0</property>
                             <property name="top-attach">1</property>
                           </packing>
                         </child>
@@ -601,6 +599,12 @@
                       <object class="GtkButton" id="btn_refresh">
                         <property name="visible">True</property>
                         <property name="label">Reload</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="btn_open_browser">
+                        <property name="visible">True</property>
+                        <property name="label">Open WebUI</property>
                       </object>
                     </child>
                   </object>

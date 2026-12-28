@@ -272,6 +272,7 @@ class LLMControlCenter:
             self.llama_cfg = self.cfg.get("llama", {})
             self.services_cfg = self.cfg.get("services", {})
             self._apply_service_states()
+        self._update_browser_button()
 
         llm_installer.open_installer_dialog(self.window, service_key, on_installed=_after_install)
 
@@ -353,12 +354,7 @@ class LLMControlCenter:
             btn_un = getattr(self, "_uninst_btns", {}).get(key)
             if btn_un is not None:
                 btn_un.set_tooltip_text(f"Uninstall {disp_name}")
-        webui_on = bool(llm_config.get_service_cfg(self.cfg, "webui").get("enabled", True))
-        btn_web = self.builder.get_object("btn_open_webui")
-        btn_web.set_visible(True)
-        btn_web.set_sensitive(webui_on)
-        webui_port = self.service_defs["webui"]["port"]
-        btn_web.set_tooltip_text(f"Open WebUI in default browser (Port {webui_port})" if webui_on else "Disabled in ~/.config/llm-gui/config.toml")
+
 
     def _check_config_error(self, on_reload: bool = False):
         err = getattr(llm_config, "LAST_ERROR", None)
@@ -477,7 +473,7 @@ class LLMControlCenter:
         self.service_defs = {
             "webui": {
                 "box": self.builder.get_object("box_svc_webui"),
-                "label": self.builder.get_object("btn_open_webui"),
+                "label": self.builder.get_object("lbl_svc_webui"),
                 "switch": self.builder.get_object("sw_webui"),
                 "pid": self.state_dir / "webui.pid",
                 "log": self.state_dir / "webui.log",
@@ -518,15 +514,15 @@ class LLMControlCenter:
         self._apply_service_states()
         sg_left = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         sg_left.add_widget(self.builder.get_object("lbl_svc_tts"))
-        sg_left.add_widget(self.builder.get_object("btn_open_webui"))
+        sg_left.add_widget(self.builder.get_object("lbl_svc_searxng"))
         sg_right = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         sg_right.add_widget(self.builder.get_object("lbl_svc_whisper"))
-        sg_right.add_widget(self.builder.get_object("lbl_svc_searxng"))
+        sg_right.add_widget(self.builder.get_object("lbl_svc_webui"))
 
     def _setup_log_tabs(self):
         notebook: Gtk.Notebook = self.builder.get_object("log_notebook")
         tabs = [("llama", "llama-server", self.state_dir / "llama.log")]
-        for key in ("tts", "whisper", "webui", "searxng"):
+        for key in ("tts", "whisper", "searxng", "webui"):
             scfg = llm_config.get_service_cfg(self.cfg, key)
             if scfg.get("enabled", True):
                 tabs.append((key, scfg.get("label", key.capitalize()), self.service_defs[key]["log"]))
@@ -566,7 +562,9 @@ class LLMControlCenter:
         btn_ref.set_tooltip_text("Reload config.toml and rescan the models directory")
         btn_ref.connect("clicked", self._on_refresh)
         self.builder.get_object("btn_save_conf").connect("clicked", self._on_save_conf)
-        self.builder.get_object("btn_open_webui").connect("clicked", self._on_open_browser)
+        self.btn_open_browser = self.builder.get_object("btn_open_browser")
+        self.btn_open_browser.connect("clicked", self._on_open_browser)
+        self._update_browser_button()
         self.builder.get_object("btn_open_config").connect("clicked", self._on_open_config)
         self._syncing_tray = False
         chk_tray = self.builder.get_object("chk_tray_icon")
@@ -577,7 +575,7 @@ class LLMControlCenter:
         btn_clr.set_tooltip_text("Truncate the active log file and clear the view")
         btn_clr.connect("clicked", self._on_clear_log)
         self._uninst_btns = {}
-        for svc_key in ("webui", "whisper", "tts", "searxng"):
+        for svc_key in ("tts", "whisper", "searxng", "webui"):
             btn_inst = self.builder.get_object(f"btn_install_{svc_key}")
             if btn_inst is not None:
                 btn_inst.connect("clicked", self._on_install_service, svc_key)
@@ -897,9 +895,24 @@ class LLMControlCenter:
             self._stop_process(svc["pid"])
             self.set_status(f"Stopped {label}.")
 
+    def _get_browser_target(self) -> tuple[str, str]:
+        gen = self.cfg.get("general", {})
+        wcfg = llm_config.get_service_cfg(self.cfg, "webui")
+        port = int(wcfg.get("port", 3000))
+        default_url = "http://localhost(.)".replace("(.)", f":{port}")
+        url = str(gen.get("browser_url", "")).strip() or default_url
+        label = str(gen.get("browser_label", "")).strip() or str(wcfg.get("label", "Open WebUI"))
+        return label, url
+
+    def _update_browser_button(self):
+        if getattr(self, "btn_open_browser", None) is not None:
+            label, url = self._get_browser_target()
+            self.btn_open_browser.set_label(label)
+            self.btn_open_browser.set_tooltip_text(f"Open {url} in default browser")
+
     def _on_open_browser(self, *_):
-        port = int(llm_config.get_service_cfg(self.cfg, "webui").get("port", 3000))
-        webbrowser.open("http://localhost(.)".replace("(.)", f":{port}"))
+        _label, url = self._get_browser_target()
+        webbrowser.open(url)
 
     def _on_open_config(self, *_):
         cfg_path = llm_config.ensure_config()
