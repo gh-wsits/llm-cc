@@ -14,8 +14,8 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 | **Per-Model Config (`model.conf`)** | Expandable editor for per-model context window (`CTX_SIZE`), sampling (`TEMP`, `TOP_P`, `TOP_K`, `MIN_P`), prompt cache reuse, and custom `llama-server` flags. |
 | **System Memory Bar** | Separates **RAM** (blue), **VRAM/GTT** (purple, without double-counting AMD Unified Memory), **Free** memory, **OS Reserve**, and **Swap** (amber/orange/red early OOM warning). |
 | **Model & KV Context Bar** | Breaks down loaded model weights, active KV context tokens (`/slots`), and pre-allocated KV cache. |
-| **Right Panel — Companion Services** | Toggle **Piper TTS**, **Whisper STT**, **Open WebUI**, **SearXNG**, and custom services with stopped/starting/ready/error indicators—plus a **Launch** button for web UIs once reachable. |
-| **Multi-Row Live Logs** | Incremental log streaming in automatically wrapping tabs so narrowing the window never clips controls. |
+| **Left Panel — Companion Services** | Install, toggle, or uninstall **Open WebUI**, **Whisper STT**, **Piper TTS**, **SearXNG**, and custom services with live status dots—plus a **Launch** button for web UIs once reachable. |
+| **Right Panel — Multi-Row Live Logs** | Incremental log streaming in automatically wrapping tabs so narrowing the window never clips controls. |
 
 ---
 

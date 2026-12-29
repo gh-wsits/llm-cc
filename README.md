@@ -107,20 +107,17 @@ Each model folder stores its own shell-compatible `model.conf` file. Selecting a
 
 ### 4. Companion Services & Live Logs
 
-On the right side of the window, you can start or stop four optional local AI services independently. Hovering over any service label reveals its configured TCP port:
+In the lower section of the left control panel, you can install, start, stop, or uninstall local companion AI services independently—each with a live TCP/process status dot (stopped, starting, ready, or error) and port tooltip:
 
-* **Piper Text-to-Speech (`tts-run`, default port `8082`):** Local FastAPI OpenAI-compatible `/v1/audio/speech` server powered by Piper ONNX voices. Uses `lingua-language-detector` to automatically switch voices sentence-by-sentence when responses mix languages (e.g. English and German).
-* **Whisper Speech-to-Text (`whisper-run`, default port `8081`):** Wraps `whisper.cpp` (`whisper-server`) for fast local voice transcription.
-* **Open WebUI (default port `3000`):** Web-based chat interface. Clicking the **Open WebUI** label opens `http://localhost:3000` in your default browser.
+* **Open WebUI (default port `3000`):** Web-based chat interface automatically wired to `llama-server` and active companion services. Provides a **Launch** button next to its switch once the port is reachable.
+* **Whisper Speech-to-Text (`whisper-run`, default port `8081`):** OpenAI-compatible `/v1/audio/transcriptions` proxy around `whisper-server` (or an auto-installed `faster-whisper` wrapper).
+* **Piper Text-to-Speech (`tts-run`, default port `8082`):** Local FastAPI OpenAI-compatible `/v1/audio/speech` server powered by Piper ONNX voices, using `lingua-language-detector` to switch voices sentence-by-sentence when responses mix languages.
 * **SearXNG Search (`websearch-run`, default port `8888`):** Self-hosted meta-search engine for privacy-preserving web search / RAG in Open WebUI.
-* **ComfyUI Image Generation (optional, default port `8188`):** Local node-based image generation backend, installable on demand via the **Optional Services…** dialog and automatically wired into Open WebUI (`IMAGE_GENERATION_ENGINE=comfyui`).
-* **Custom Services (`[services.custom.<id>]`):** Define any additional local background service in `config.toml` (`label`, `port`, `command`, `enabled`)—automatically added to the Companion Services grid, live log tabs, and `llm-tray` menu.
-* **⚙ Settings Menu:**
-  * **Options…** opens the multi-tab configuration dialog (General, Llama Server, Default Model Params, Companion Services, Custom Services) with built-in plausibility checks before saving.
-  * **Tray Icon** toggles the background system tray applet (`llm-tray`).
-  * **Reload Config & Models** re-reads `config.toml` and refreshes the model list without restarting.
-  * **Edit config.toml…** opens `~/.config/llm-cc/config.toml` directly in your default text editor.
-* **Live Logs:** Each component writes to its own tab (`llama-server`, `Open WebUI`, `Whisper Speech-to-Text`, `Piper Text-to-Speech`, `SearXNG Search`). Logs are read incrementally by byte offset and follow new output automatically—scrolling up pauses auto-follow until you scroll back down or click **Jump to Bottom**.
+* **Custom Services & Presets (`[services.custom.<id>]`):** Add pre-configured templates for **ComfyUI**, **Automatic1111 WebUI**, **InvokeAI**, **LiteLLM Proxy**, or **MCP OpenAPI Proxy** (or any custom command) via **⚙ Settings → Options… → Custom Services → Add Preset…**—complete with optional **Launch** URL buttons, log tabs, and `llm-tray` integration.
+* **In-App Installer & Uninstaller:** Uninstalled built-in services show an **Install** button for one-click `uv`/`venv` setup; installed services show a trash icon next to their switch for clean removal.
+* **Right Panel — Live Logs & Settings Toolbar:**
+  * Each active component writes to its own tab (`llama-server`, `Open WebUI`, `Whisper Speech-to-Text`, `Piper Text-to-Speech`, `SearXNG Search`, and `custom_<id>`), read incrementally by byte offset with auto-follow and **Jump to Bottom**.
+  * The toolbar above the log tabs provides **Tray Icon**, **Clear Log**, **Jump to Bottom**, **Hide/Show Logs**, and the **⚙ Settings** menu (**Options…**, **Reload Config & Models**, **Edit config.toml…**).
 
 ### 5. System Tray Applet (`llm-tray`) & Quit Safeguards
 
