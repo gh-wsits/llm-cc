@@ -100,7 +100,7 @@ Each model folder stores its own shell-compatible `model.conf` file. Selecting a
 * **Stop `<Model>` / Stop Router:** Cleanly terminates the running `llama-server` process group.
 * **Segmented Memory & Swap Bar:**
   * **RAM (Blue):** Active operating system & application memory.
-  * **VRAM/GTT (Purple):** GPU memory usage. On AMD Unified Memory (UMA / Strix Halo) systems, dynamic GTT allocations are separated from System RAM so memory is never counted twice.
+  * **VRAM / VRAM+GTT (Purple):** GPU memory usage (read via DRM sysfs for AMD/Intel or `nvidia-smi` for NVIDIA). On discrete and multi-GPU setups, total VRAM across all detected GPUs is shown in its own dedicated right-hand bar segment; on AMD Unified Memory (UMA / Strix Halo) systems, dynamic GTT allocations are separated from System RAM so memory is never counted twice.
   * **Free (Light Grey):** Remaining fast physical memory available before the kernel starts swapping.
   * **Reserve (Dark Grey):** Hardware/OS-reserved RAM (`MemTotal - GTT limit`) kept aside so your desktop stays responsive.
   * **Swap (Orange/Red):** Appears dynamically in the bar as soon as active swap is used—serving as an early visual warning before an Out-Of-Memory (OOM) kill occurs.

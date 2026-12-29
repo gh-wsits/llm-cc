@@ -46,10 +46,10 @@
 
 ### 4. Segmented Memory & Swap Bar
 
-Reads `/proc/meminfo` and `/sys/class/drm/card*/device/mem_info_gtt_*` on every UI tick:
+Reads `/proc/meminfo` along with GPU VRAM counters from `/sys/class/drm/card*/device/mem_info_vram_*` / `mem_info_gtt_*` (AMD `amdgpu`, Intel `xe`/`i915`) or `nvidia-smi` (proprietary NVIDIA driver fallback) on every UI tick:
 
-* **VRAM / GTT:** Subtracts dynamic AMD UMA/GTT allocations from `Active` / `AnonPages` so GPU memory is never counted twice.
-* **Reserve:** Hardware-reserved RAM (`MemTotal - GTT limit`) shown in dark grey.
+* **Unified Memory (AMD UMA / Strix Halo):** Subtracts dynamic GTT allocations from System RAM so shared memory is never counted twice, and displays hardware/OS-reserved RAM (`MemTotal - GTT limit`) in dark grey.
+* **Discrete & Multi-GPU Systems (NVIDIA / AMD / Intel Arc):** Aggregates VRAM across all detected GPUs and renders a split bar with System RAM + Swap on the left and total dedicated GPU VRAM on the right.
 * **Swap & Free Swap:** Shifts from amber to warning orange (`swap_warn_percent`) and critical red (`swap_crit_percent`) as an early OOM warning. Enabling **Include free Swap** extends the scale to `MemTotal + SwapTotal`.
 * **Model & KV Context Bar:** Permanent secondary bar below the system memory bar displaying the active model's VRAM breakdown (**Model Weights**, **Active KV Context Tokens** via `/slots`, and **Pre-allocated Free KV Cache**) and staying dimmed when no model is loaded.
 
