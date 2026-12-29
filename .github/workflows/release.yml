@@ -14,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: |
           sudo apt-get update && sudo apt-get install -y rpm
           curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
@@ -28,7 +28,7 @@ jobs:
       - run: |
           python3 packaging/build-packages.py "${{ steps.v.outputs.ver }}"
           cp packaging/arch/PKGBUILD dist/PKGBUILD
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.v.outputs.tag }}
           files: |
