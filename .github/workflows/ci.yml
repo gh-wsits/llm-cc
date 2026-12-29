@@ -45,12 +45,25 @@ jobs:
           assert builder.get_object("main_window") is not None, "main_window missing in ui/llm-cc.ui"
           print("OK: ui/llm-cc.ui loaded cleanly")
 
-          # 2. Test llm-config & install.sh in an isolated temporary HOME
+          # 2. Test llm-config, telemetry & install.sh in an isolated temporary HOME
           with tempfile.TemporaryDirectory() as tmp:
               env = dict(os.environ, HOME=tmp, PATH=f"{tmp}/.local/bin:" + os.environ.get("PATH", ""))
               subprocess.run(["./install.sh"], check=True, env=env)
               assert (Path(tmp) / ".local/bin/llm-cc").exists()
+              assert (Path(tmp) / ".local/share/llm-cc/llm-telemetry.py").exists()
               assert (Path(tmp) / ".config/llm-cc/config.toml").exists()
+              # Verify installed binary can import all split modules from ~/.local/share/llm-cc
+              subprocess.run([
+                  "python3", "-c",
+                  "import importlib.machinery, importlib.util, pathlib; "
+                  "p = pathlib.Path.home() / '.local/bin/llm-cc'; "
+                  "loader = importlib.machinery.SourceFileLoader('llm_cc_installed', str(p)); "
+                  "spec = importlib.util.spec_from_file_location('llm_cc_installed', str(p), loader=loader); "
+                  "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); "
+                  "assert m.format_bytes(1536) == '1.5 KB'; "
+                  "st = m.read_memory_stats(); assert 'ram_total' in st; "
+                  "print('OK: installed llm-cc and all mixins loaded cleanly')"
+              ], check=True, env=env)
               subprocess.run(["./install.sh", "--uninstall", "--purge"], check=True, env=env)
               assert not (Path(tmp) / ".local/bin/llm-cc").exists()
               print("OK: install.sh install & purge verified")

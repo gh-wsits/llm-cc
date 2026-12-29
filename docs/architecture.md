@@ -8,7 +8,12 @@
 
 | Binary / Module | Role & Responsibilities |
 | :--- | :--- |
-| `bin/llm-cc` | Single-instance GTK3 Control Center (`Gtk.Application`) managing models, `model.conf`, server control, companion services (green/orange/red TCP health indicators), collapsible live logs, and segmented memory & context bars |
+| `bin/llm-cc` | Single-instance GTK3 Control Center core window, tray toggle, options/about dialogs, quit safeguards, and status polling loop |
+
+| `bin/llm-telemetry.py` | Memory/VRAM/AMD-GTT accounting (`read_memory_stats`), Cairo segmented bars, and async `/slots` + `/models` context polling (`TelemetryMixin`) |
+| `bin/llm-logs.py` | Multi-row live log tabs, dynamic tab reflow, and incremental byte-offset log reader (`LogsMixin`) |
+| `bin/llm-services-ui.py` | Companion services grid, custom service presets, Open WebUI auto-wiring, and install/uninstall callbacks (`ServicesUIMixin`) |
+| `bin/llm-models-ui.py` | Model table, `model.conf` editor, and `llama-server` single/router mode controls (`ModelsUIMixin`) |
 | `bin/llm-tray` | System tray icon (`Gtk.StatusIcon`) synchronized via `~/.local/state/llm-cc/` for toggling Router Mode and services in the background |
 | `bin/llm-config` | Shared TOML loader (`~/.config/llm-cc/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter |
 | `bin/llm-run` & `bin/llm-router` | Wrappers around `llama-server` for single-model mode and dynamic `--models-preset` multi-model routing |
