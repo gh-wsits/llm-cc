@@ -172,6 +172,8 @@ All components are modular and can also be invoked directly from the terminal or
 
 ## Contributing & Looking for Maintainers
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup (`./install.sh --dev`) and pull request guidelines.
+
 `llm-cc` was created out of practical daily need—built iteratively in human–AI pair-programming with Gemini to bridge `llama.cpp` and local companion tools under a clean Linux desktop interface.
 
 **We are actively looking for co-maintainers and contributors** to help shape the next steps of the project! Whether you enjoy Python, GTK3, Linux packaging (`.deb`, `.rpm`, Flatpak, AUR), Wayland/X11 desktop integration, or testing across NVIDIA/AMD/Intel hardware, your help is very welcome:
