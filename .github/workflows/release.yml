@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.0.0)'
+        description: 'Release tag (e.g. v2.1.0)'
         required: true
-        default: 'v2.0.0'
+        default: 'v2.1.0'
 permissions:
   contents: write
 jobs:
@@ -15,9 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
       - run: |
           sudo apt-get update && sudo apt-get install -y rpm
-          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
+          curl -fsSL "https://github.com" -o /tmp/appimagetool
           chmod +x /tmp/appimagetool
           sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
       - id: v
@@ -27,7 +29,54 @@ jobs:
           echo "ver=${T#v}" >> "$GITHUB_OUTPUT"
       - run: |
           python3 packaging/build-packages.py "${{ steps.v.outputs.ver }}"
-          cp packaging/arch/PKGBUILD dist/PKGBUILD
+      - name: Update PKGBUILD & .SRCINFO with release tarball SHA256
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          VER: ${{ steps.v.outputs.ver }}
+        run: |
+          python3 - <<'EOF'
+          import hashlib, os, re, time, urllib.request
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          ver = os.environ["VER"]
+          url = f"https://github.com{tag}.tar.gz"
+          raw = b""
+          for attempt in range(1, 7):
+              try:
+                  with urllib.request.urlopen(url, timeout=30) as resp:
+                      raw = resp.read()
+                  if raw:
+                      break
+              except Exception:
+                  if attempt == 6:
+                      raise
+                  time.sleep(3)
+          sha = hashlib.sha256(raw).hexdigest()
+          print(f"Computed SHA256 for {tag}: {sha}")
+
+          pkgbuild = Path("packaging/arch/PKGBUILD")
+          pb_txt = pkgbuild.read_text(encoding="utf-8")
+          pb_txt = re.sub(r"^pkgver=.*$", f"pkgver={ver}", pb_txt, flags=re.M)
+          pb_txt = re.sub(r"^sha256sums=\('[0-9a-fA-F]+'\)$", f"sha256sums=('{sha}')", pb_txt, flags=re.M)
+          pkgbuild.write_text(pb_txt, encoding="utf-8")
+
+          srcinfo = Path("packaging/arch/.SRCINFO")
+          si_txt = srcinfo.read_text(encoding="utf-8")
+          si_txt = re.sub(r"^(\s*pkgver\s*=\s*).*$", rf"\g<1>{ver}", si_txt, flags=re.M)
+          si_txt = re.sub(r"(archive/refs/tags/v)[^\s]+(\.tar\.gz)", rf"\g<1>{ver}\g<2>", si_txt)
+          si_txt = re.sub(r"^(\s*sha256sums\s*=\s*)[0-9a-fA-F]+$", rf"\g<1>{sha}", si_txt, flags=re.M)
+          srcinfo.write_text(si_txt, encoding="utf-8")
+
+          Path("dist/PKGBUILD").write_text(pb_txt, encoding="utf-8")
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add packaging/arch/PKGBUILD packaging/arch/.SRCINFO
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update PKGBUILD & .SRCINFO sha256 for ${{ steps.v.outputs.tag }} [skip ci]"
+            git push origin HEAD:main
+          fi
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.v.outputs.tag }}
