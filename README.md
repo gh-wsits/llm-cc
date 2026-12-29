@@ -23,7 +23,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 1. **Install `llama.cpp`:** Make sure `llama-server` is installed and available in your `PATH` (or set its full path in `config.toml`).
 2. **Install `llm-cc`:**
-   * **Pre-built packages (GitHub Releases):** Download the `.deb` (Debian/Ubuntu/Mint), `.rpm` (Fedora/RHEL/openSUSE), or `PKGBUILD` (Arch Linux) from the [Releases](https://github.com/gh-wsits/llm-cc/releases) page:
+   * **Pre-built packages ([GitHub Releases](https://github.com/gh-wsits/llm-cc/releases)):** Download the `.deb` (Debian/Ubuntu/Mint), `.rpm` (Fedora/RHEL/openSUSE), portable `.AppImage` (any distro), or `PKGBUILD` (Arch Linux):
      ```bash
      # Debian / Ubuntu / Linux Mint
      sudo apt install ./llm-cc_*_all.deb
@@ -31,16 +31,19 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
      # Fedora / openSUSE / RHEL
      sudo dnf install ./llm-cc-*-1.noarch.rpm
 
-     # Arch Linux (from packaging/arch/)
-     cd packaging/arch && makepkg -si
+     # Universal AppImage (any x86_64 Linux distro)
+     chmod +x ./LLM_Control_Center-*-x86_64.AppImage
+     ./LLM_Control_Center-*-x86_64.AppImage
+
+     # Arch Linux (with downloaded PKGBUILD)
+     makepkg -si
      ```
    * **Or install from source:**
-   ```bash
-   git clone https://github.com/gh-wsits/llm-cc.git
-   cd llm-cc
-   ./install.sh
-   ```
-   *(Developers: use `./install.sh --dev` to symlink files instead of copying them.)*
+     ```bash
+     git clone https://github.com/gh-wsits/llm-cc.git
+     cd llm-cc
+     ./install.sh   # or ./install.sh --dev for symlinks
+     ```
 3. **Launch the app:** Ensure `~/.local/bin` is in your `PATH`, then open **LLM Control Center** from your application menu or run:
    ```bash
    llm-cc
@@ -166,19 +169,34 @@ All components are modular and can also be invoked directly from the terminal or
 
 ## Troubleshooting & FAQ
 
-* **Why is VRAM usage higher than the `.gguf` file size on disk?**
-  The `.gguf` file size only reflects the compressed model weights. At runtime, `llama-server` also allocates the **KV cache** for your configured `CTX_SIZE`, compute scratch buffers, and (for Vision models) the `mmproj` image encoder. Tip: adding `-ctk q8_0 -ctv q8_0` to `EXTRA_ARGS` (or `global_extra_args`) cuts KV-cache memory roughly in half with minimal quality impact.
-* **What happens if I load a model that exceeds my free physical RAM/VRAM?**
-  On Linux systems with Unified Memory (such as AMD Strix Halo), the kernel will start paging memory into **Swap** (indicated in orange/red on the memory bar), which slows token generation dramatically. If both physical RAM and Swap are exhausted, the Linux OOM killer will terminate `llama-server` (`Killed` in the log tab). Keep an eye on the **Free** segment before launching large models or high context sizes.
-* **Why do some models (such as Gemma 3) answer from training data even when Web Search is enabled in Open WebUI?**
-  Starting with **Open WebUI v0.14+**, web search is executed via **Native Function Calling** (the built-in `search_web` tool) rather than legacy prompt-injected search queries. Models whose GGUF chat template in `llama.cpp` does not support native OpenAI-style tool calls (such as **Gemma 3**) will not invoke `search_web` and will answer from training weights instead. For reliable web search and tool use, select a model with native tool-calling support (such as **Qwen 3**, **Llama 3.1/3.3**, **Mistral/Devstral**, or **GPT-OSS**) and keep `--jinja` enabled in `llama-server` (included in `llm-cc`'s default flags). See [Troubleshooting & Diagnostics](docs/troubleshooting.md#4-web-search-is-toggled-on-but-answers-come-from-training-data) for verification steps.
-* **Dependencies for Companion Services:**
-  * [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`)
-  * [Open WebUI](https://github.com/open-webui/open-webui)
-  * [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp) (`whisper-server`)
-  * [Piper TTS](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`, `fastapi`, `uvicorn`, `lingua-language-detector`)
-  * [SearXNG](https://github.com/searxng/searxng)
-  * [ComfyUI](https://github.com) *(optional image generation service)*
+> [!IMPORTANT]
+> `llm-cc` is a launcher and wrapper—for application bugs, model behavior, or tool-specific CLI flags/parameters, please consult the respective upstream projects (see [Troubleshooting & Diagnostics](docs/troubleshooting.md)).
+
+<details>
+<summary><strong>Why is VRAM usage higher than the .gguf file size on disk?</strong></summary>
+<br>
+The `.gguf` file size only reflects the compressed model weights. At runtime, `llama-server` also allocates the **KV cache** for your configured `CTX_SIZE`, compute scratch buffers, and (for Vision models) the `mmproj` image encoder. Tip: adding `-ctk q8_0 -ctv q8_0` to `EXTRA_ARGS` (or `global_extra_args`) cuts KV-cache memory roughly in half with minimal quality impact.
+</details>
+<details>
+<summary><strong>What happens if I load a model that exceeds my free physical RAM/VRAM?</strong></summary>
+<br>
+On Linux systems with Unified Memory (such as AMD Strix Halo), the kernel will start paging memory into **Swap** (indicated in orange/red on the memory bar), which slows token generation dramatically. If both physical RAM and Swap are exhausted, the Linux OOM killer will terminate `llama-server` (`Killed` in the log tab). Keep an eye on the **Free** segment before launching large models or high context sizes.
+</details>
+<details>
+<summary><strong>Why do some models (such as Gemma 3) answer from training data even when Web Search is enabled in Open WebUI?</strong></summary>
+<br>
+Starting with **Open WebUI v0.14+**, web search is executed via **Native Function Calling** (the built-in `search_web` tool) rather than legacy prompt-injected search queries. Models whose GGUF chat template in `llama.cpp` does not support native OpenAI-style tool calls (such as **Gemma 3**) will not invoke `search_web` and will answer from training weights instead. For reliable web search and tool use, select a model with native tool-calling support (such as **Qwen 3**, **Llama 3.1/3.3**, **Mistral/Devstral**, or **GPT-OSS**) and keep `--jinja` enabled in `llama-server` (included in `llm-cc`'s default flags). See [Troubleshooting & Diagnostics](docs/troubleshooting.md#4-web-search-is-toggled-on-but-answers-come-from-training-data) for verification steps.
+</details>
+### Upstream Dependencies
+
+| Component | Upstream Project | Notes |
+| :--- | :--- | :--- |
+| **Inference Engine** | [`llama.cpp`](https://github.com/ggml-org/llama.cpp) | `llama-server` binary |
+| **Chat Interface** | [Open WebUI](https://github.com/open-webui/open-webui) | Browser UI (`port 3000`) |
+| **Speech-to-Text** | [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp) | `whisper-server` or `faster-whisper` wrapper |
+| **Text-to-Speech** | [Piper TTS](https://github.com/OHF-Voice/piper1-gpl) | `piper-tts`, `fastapi`, `uvicorn`, `lingua-language-detector` |
+| **Web Search** | [SearXNG](https://github.com/searxng/searxng) | Self-hosted meta-search engine |
+| **Image Generation** | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | Optional backend wired into Open WebUI |
 
 ---
 
