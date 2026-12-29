@@ -519,15 +519,19 @@ class LLMControlCenter:
         grid = self.builder.get_object("services_grid")
         if grid is None:
             return
-        customs = llm_config.get_custom_services(self.cfg)
+        all_customs = llm_config.get_custom_services(self.cfg)
+        customs = {k: ci for k, ci in all_customs.items() if ci.get("enabled", True)}
         for k, svc in list(self.service_defs.items()):
             if svc.get("custom") and k not in customs:
                 svc["box"].set_visible(False)
                 svc["box"].set_sensitive(False)
+                if svc["box"].get_parent() is grid:
+                    grid.remove(svc["box"])
                 if hasattr(self, "log_views") and k in self.log_views and "tab_btn" in self.log_views[k]:
                     self.log_views[k]["tab_btn"].set_visible(False)
                     self._reflow_log_tabs()
         for idx, (k, ci) in enumerate(customs.items()):
+            col, row = idx % 2, 2 + (idx // 2)
             if k in self.service_defs:
                 svc = self.service_defs[k]
                 svc["cmd"] = shlex.split(expand_cmd(ci["command"]))
@@ -536,7 +540,11 @@ class LLMControlCenter:
                 svc["label"].set_text(ci["label"])
                 if "launch_btn" in svc:
                     svc["launch_btn"].set_visible(bool(svc["url"]))
+                if svc["box"].get_parent() is grid:
+                    grid.remove(svc["box"])
+                grid.attach(svc["box"], col, row, 1, 1)
                 svc["box"].set_visible(True)
+                svc["box"].set_sensitive(True)
                 if hasattr(self, "log_views") and k in self.log_views:
                     lv = self.log_views[k]
                     if "tab_btn" in lv:
@@ -1440,9 +1448,14 @@ class LLMControlCenter:
         self.lbl_ctx_header.set_sensitive(True)
         self.lbl_ctx_legend.set_sensitive(True)
         mname = info["model"]
-        weights = info["weights_bytes"]
-        gpu_used = max(weights, int(self.mem_stats.get("gpu_used", 0)))
-        kv_total = max(0, gpu_used - weights)
+        rmem = getattr(self, "_router_model_mem", {})
+        if mname in rmem and rmem[mname]["weights"] > 0:
+            weights = rmem[mname]["weights"]
+            kv_total = max(0, rmem[mname]["context"] + rmem[mname]["compute"])
+        else:
+            weights = info["weights_bytes"]
+            gpu_used = max(weights, int(self.mem_stats.get("gpu_used", 0)))
+            kv_total = max(0, gpu_used - weights)
         used_tok = info["used_tokens"]
         n_ctx = max(1, info["n_ctx"])
         slots_cnt = info.get("slots_count", 1)
@@ -1460,6 +1473,7 @@ class LLMControlCenter:
             f"• Model Weights: {format_bytes(weights)}\n"
             f"• Active KV Context: {used_tok:,} / {n_ctx:,} tokens ({pct:.1f}%, ~{format_bytes(kv_used)})\n"
             f"• Pre-allocated Free KV Cache: {format_bytes(kv_free)} across {slots_cnt} slot(s)"
+            + (("\n• /models Buffers (" + mname + "): Weights " + format_bytes(rmem[mname]["weights"]) + ", Context " + format_bytes(rmem[mname]["context"]) + ", Compute " + format_bytes(rmem[mname]["compute"])) if mname in rmem else "") + (("\n• All Loaded Router Models (" + str(len([k for k, v in rmem.items() if v.get("effective")])) + "):\n" + "\n".join(f"  - {k}: Weights {format_bytes(v['weights'])}, Context {format_bytes(v['context'])}, Compute {format_bytes(v['compute'])}" for k, v in rmem.items() if v.get("effective"))) if len([k for k, v in rmem.items() if v.get("effective")]) > 1 else "")
         )
         self.ctx_da.queue_draw()
 
@@ -1632,25 +1646,47 @@ class LLMControlCenter:
                 with urllib.request.urlopen(url, timeout=2.0) as resp:
                     payload = json.loads(resp.read().decode("utf-8", errors="replace"))
                 parsed: dict[str, str] = {}
+                new_mem: dict[str, dict[str, int]] = {}
                 for item in payload.get("data", []):
                     mid = item.get("id")
-                    st = (item.get("status") or {}).get("value", "")
+                    st_obj = item.get("status") or {}
+                    st = st_obj.get("value", "") if isinstance(st_obj, dict) else ""
                     if mid:
                         parsed[mid] = st
+                        mem_obj = item.get("memory") or (st_obj.get("memory") if isinstance(st_obj, dict) else None)
+                        if isinstance(mem_obj, dict) and mem_obj.get("status") == "measured":
+                            bucket = mem_obj.get("effective") or mem_obj.get("max") or mem_obj.get("min")
+                            devs = bucket.get("devices", []) if isinstance(bucket, dict) else []
+                            gpu_devs = [d for d in devs if isinstance(d, dict) and d.get("kind") == "device"]
+                            use_devs = gpu_devs or [d for d in devs if isinstance(d, dict)]
+                            wb = sum(int(d.get("model", 0) or 0) for d in use_devs)
+                            cb = sum(int(d.get("context", 0) or 0) for d in use_devs)
+                            compb = sum(int(d.get("compute", 0) or 0) for d in use_devs)
+                            totb = wb + cb + compb
+                            if totb > 0:
+                                new_mem[mid] = {
+                                    "weights": wb,
+                                    "context": cb,
+                                    "compute": compb,
+                                    "total": totb,
+                                    "effective": mem_obj.get("effective") is not None,
+                                }
                 new_states = parsed
             except Exception:
-                new_states = None
+                new_states, new_mem = None, {}
 
             def apply_states():
                 self._router_poll_inflight = False
                 if new_states is None:
                     return False
-                prev = getattr(self, "_router_model_states", {})
-                if new_states != prev:
+                if new_states != getattr(self, "_router_model_states", {}):
                     self._router_model_states = new_states
                     for row in self.models_store:
                         r_st = new_states.get(row[0], "")
                         row[4] = "Loaded" if r_st == "loaded" else ("Loading…" if r_st == "loading" else "Router")
+                if new_mem != getattr(self, "_router_model_mem", {}):
+                    self._router_model_mem = new_mem
+                    self._update_context_bar()
                 return False
 
             GLib.idle_add(apply_states)
@@ -1745,7 +1781,9 @@ class LLMControlCenter:
             if active_name == "ROUTER":
                 loaded = [m for m, st_val in getattr(self, "_router_model_states", {}).items() if st_val == "loaded"]
                 if loaded:
-                    self._poll_model_context_async(port, loaded[0], is_router=True)
+                    sel_m = self._get_selected_model_name()
+                    target_m = sel_m if (sel_m and sel_m in loaded) else loaded[-1]
+                    self._poll_model_context_async(port, target_m, is_router=True)
                 else:
                     self._ctx_info = None
                     self._update_context_bar()

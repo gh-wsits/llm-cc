@@ -265,6 +265,7 @@ def export_shell_env(cfg: dict) -> str:
         "LLM_DEF_CACHE_REUSE": str(llama.get("default_cache_reuse", 256)),
         "LLM_GLOBAL_EXTRA_ARGS": str(llama.get("global_extra_args", "-fa on -ngl 99")),
         "LLM_ROUTER_MAX": str(llama.get("router_models_max", 1)),
+        "LLM_ROUTER_MEM_MARGIN": str(llama.get("router_memory_margin_mib", 0)),
         "LLM_WEBUI_ENABLED": "1" if webui.get("enabled", True) else "0",
         "LLM_WEBUI_PORT": str(webui.get("port", 3000)),
         "LLM_WEBUI_CMD": str(webui.get("command", "open-webui serve --port 3000")),

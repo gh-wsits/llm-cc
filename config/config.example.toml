@@ -25,6 +25,7 @@ default_min_p = 0.05
 default_cache_reuse = 256
 global_extra_args = "-fa on -ngl 99"
 router_models_max = 1
+router_memory_margin_mib = 0
 
 [services.ui.open-webui]
 enabled = true

@@ -61,6 +61,10 @@ CMD=(
     --port "$LLM_PORT"
 )
 
+if [[ "${LLM_ROUTER_MEM_MARGIN:-0}" -gt 0 ]] 2>/dev/null; then
+    CMD+=(--models-memory-margin "$LLM_ROUTER_MEM_MARGIN")
+fi
+
 if [[ -n "$LLM_GLOBAL_EXTRA_ARGS" ]]; then
     # shellcheck disable=SC2206
     CMD+=($LLM_GLOBAL_EXTRA_ARGS)

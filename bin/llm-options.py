@@ -179,6 +179,9 @@ class LLMOptionsDialog:
         self.spn_router_max = Gtk.SpinButton.new_with_range(1, 32, 1)
         self.spn_router_max.set_value(int(ll.get("router_models_max", 1)))
         r = self._add_row(g, r, "Router Max Loaded Models:", self.spn_router_max, "Maximum models kept loaded simultaneously in Router Mode (--models-max). Set to 1 to unload previous models automatically and prevent OOM; higher values keep multiple models warm in VRAM.")
+        self.spn_router_mem_margin = Gtk.SpinButton.new_with_range(0, 131072, 512)
+        self.spn_router_mem_margin.set_value(int(ll.get("router_memory_margin_mib", 0)))
+        r = self._add_row(g, r, "Router Memory Margin (MiB):", self.spn_router_mem_margin, "Free memory reserve in MiB for Router Mode (--models-memory-margin). Enables per-model memory tracking (weights, context, compute buffers) in /models and automatically evicts older models when free memory drops below this margin. AMD UMA / Strix Halo tip: llama-server measures free GPU/GTT pool space without subtracting host CPU processes or OS reserve—add ~8,192–12,288 MiB (8–12 GB) for system RAM + OS reserve to keep true system free memory above your target. Set to 0 to disable.")
         self.ent_llama_args = Gtk.Entry(text=str(ll.get("global_extra_args", "-fa on -ngl 99")))
         r = self._add_row(g, r, "Global Extra Args:", self.ent_llama_args, "CLI flags appended to every llama-server launch (e.g. -fa on -ngl 99 for Flash Attention and full GPU offload).")
         self.nb.append_page(sw, Gtk.Label(label="Llama Server"))
@@ -542,6 +545,7 @@ class LLMOptionsDialog:
             f"default_cache_reuse = {int(self.spn_cache.get_value())}",
             f"global_extra_args = {_toml_quote(self.ent_llama_args.get_text().strip())}",
             f"router_models_max = {int(self.spn_router_max.get_value())}",
+            f"router_memory_margin_mib = {int(self.spn_router_mem_margin.get_value())}",
             "", "[services.ui.open-webui]",
             f"enabled = {'true' if self.chk_webui_en.get_active() else 'false'}",
             f"label = {_toml_quote(self.ent_webui_lbl.get_text().strip() or 'Open WebUI')}",
