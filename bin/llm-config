@@ -13,7 +13,11 @@ import tomllib
 CONFIG_DIR = Path.home() / ".config/llm-cc"
 CONFIG_FILE = CONFIG_DIR / "config.toml"
 
+_PREFIX_SHARE = Path(__file__).resolve().parent.parent / "share/llm-cc"
+_ENV_SHARE = os.environ.get("LLM_CC_SHARE_DIR", "").strip()
 SHARE_DIRS = [
+    *([Path(_ENV_SHARE)] if _ENV_SHARE else []),
+    _PREFIX_SHARE,
     Path.home() / ".local/share/llm-cc",
     Path("/usr/local/share/llm-cc"),
     Path("/usr/share/llm-cc"),

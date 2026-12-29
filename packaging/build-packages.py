@@ -79,6 +79,13 @@ def build_appimage(ver: str, out: Path) -> Path | None:
         dst.chmod(0o755)
         return dst
 
+def build_nix(ver: str, out: Path) -> Path:
+    tpl = (ROOT / "packaging/nix/default.nix").read_text(encoding="utf-8")
+    rendered = tpl.replace('version ? "2.0.1"', f'version ? "{ver}"')
+    dst = out / "llm-cc.nix"
+    dst.write_text(rendered, encoding="utf-8")
+    return dst
+
 if __name__ == "__main__":
     v = sys.argv[1].lstrip("v") if len(sys.argv) > 1 else "2.0.0"
     dist = ROOT / "dist"; dist.mkdir(exist_ok=True)
@@ -87,3 +94,4 @@ if __name__ == "__main__":
     print("RPM:", rpm if rpm else "skipped (no rpmbuild)")
     appimg = build_appimage(v, dist)
     print("AppImage:", appimg if appimg else "skipped (no appimagetool)")
+    print("NIX:", build_nix(v, dist))

@@ -36,3 +36,4 @@ jobs:
             dist/*.rpm
             dist/*.AppImage
             dist/PKGBUILD
+            dist/llm-cc.nix

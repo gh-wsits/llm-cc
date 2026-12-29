@@ -23,7 +23,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 1. **Install `llama.cpp`:** Make sure `llama-server` is installed and available in your `PATH` (or set its full path in `config.toml`).
 2. **Install `llm-cc`:**
-   * **Pre-built packages ([GitHub Releases](https://github.com/gh-wsits/llm-cc/releases)):** Download the `.deb` (Debian/Ubuntu/Mint), `.rpm` (Fedora/RHEL/openSUSE), portable `.AppImage` (any distro), or `PKGBUILD` (Arch Linux):
+   * **Pre-built packages ([GitHub Releases](https://github.com/gh-wsits/llm-cc/releases)):** Download the `.deb` (Debian/Ubuntu/Mint), `.rpm` (Fedora/RHEL/openSUSE), portable `.AppImage` (any distro), `PKGBUILD` (Arch Linux), or `llm-cc.nix` (Nix / NixOS):
      ```bash
      # Debian / Ubuntu / Linux Mint
      sudo apt install ./llm-cc_*_all.deb
@@ -37,6 +37,9 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
      # Arch Linux (with downloaded PKGBUILD)
      makepkg -si
+
+     # Nix / NixOS (Flake directly from GitHub, or with downloaded llm-cc.nix)
+     nix run github:gh-wsits/llm-cc
      ```
    * **Or install from source:**
      ```bash
