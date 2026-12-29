@@ -7,9 +7,12 @@ from pathlib import Path
 import shutil
 import subprocess
 
-import gi
-gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+except ImportError:
+    gi = GLib = Gtk = None  # type: ignore
 
 def _load_common():
     p = Path(__file__).resolve().parent / "llm-installer-common.py"

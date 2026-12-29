@@ -54,7 +54,7 @@
   <div class="toolbar">
     <span id="hdr-status" style="color:var(--muted);font-size:12px">Connecting…</span>
     <button onclick="openDownloadModal()">Download Model…</button>
-    <button onclick="openConfigModal()">Edit config.toml…</button>
+    <button onclick="openOptionsModal()">Options…</button><button onclick="openConfigModal()">Edit config.toml…</button>
     <button id="btn-logout" style="display:none" onclick="doLogout()">Lock / Logout</button>
   </div>
 </header>
@@ -65,7 +65,7 @@
 <section class="bars">
   <div>
     <div id="mem-track" class="bar-track"></div>
-    <div id="mem-legend" class="legend"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div id="mem-legend" class="legend"></div><label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chk-free-swap" style="width:auto" onchange="toggleFreeSwap(this.checked)">Include free Swap</label></div>
   </div>
   <div>
     <div id="ctx-track" class="bar-track" style="height:10px"></div>
@@ -138,6 +138,88 @@
     <div style="display:flex;justify-content:flex-end;gap:8px"><button onclick="document.getElementById('cfg-modal').style.display='none'">Cancel</button><button class="primary" onclick="saveConfig()">Save</button></div>
   </div>
 </div>
+
+<div id="inst-modal" class="modal-bg">
+  <div class="modal">
+    <h3 style="margin-top:0" id="inst-title">Install Companion Service</h3>
+    <div id="inst-opts" style="display:grid;gap:8px;margin-bottom:10px"></div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:8px"><input type="checkbox" id="inst-autostart" checked style="width:auto">Start service after installation</label>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button class="primary" id="btn-inst-start" onclick="runInstall()">Start Installation</button>
+      <button class="danger" id="btn-inst-cancel" disabled onclick="cancelInstall()">Cancel</button>
+      <button onclick="closeInstallModal()">Close</button>
+    </div>
+    <div id="inst-step" style="font-size:12px;color:var(--muted);margin-bottom:6px"></div>
+    <pre id="inst-log" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:8px;max-height:240px;overflow:auto;font-size:11px;white-space:pre-wrap"></pre>
+  </div>
+</div>
+<div id="uninst-modal" class="modal-bg">
+  <div class="modal" style="max-width:480px">
+    <h3 style="margin-top:0" id="uninst-title">Uninstall Service</h3>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:8px"><input type="checkbox" id="uninst-data" onchange="previewUninstall()" style="width:auto">Also delete downloaded models / voices / user data</label>
+    <pre id="uninst-targets" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:8px;max-height:180px;overflow:auto;font-size:11px;white-space:pre-wrap"></pre>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+      <button onclick="document.getElementById('uninst-modal').style.display='none'">Cancel</button>
+      <button class="danger" onclick="runUninstall()">Uninstall Now</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="opt-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal" style="width:min(760px,100%)">
+    <h3 style="margin-top:0">Options &amp; Settings</h3>
+    <div class="log-tabs" id="opt-tabs">
+      <button class="active" onclick="switchOptTab('general',this)">General</button>
+      <button onclick="switchOptTab('llama',this)">Llama Server</button>
+      <button onclick="switchOptTab('web',this)">Web UI &amp; Auth</button>
+      <button onclick="switchOptTab('services',this)">Companion Services</button>
+      <button onclick="switchOptTab('custom',this)">Custom Services</button>
+    </div>
+    <div id="opt-general" class="opt-pane form-grid">
+      <label>Models Dir</label><input id="o-models-dir">
+      <label>State Dir</label><input id="o-state-dir">
+      <label>Swap Warn %</label><input id="o-sw-warn" type="number" min="1" max="100">
+      <label>Swap Crit %</label><input id="o-sw-crit" type="number" min="1" max="100">
+      <label>Browser Label</label><input id="o-br-lbl" placeholder="Optional override">
+      <label>Browser URL</label><input id="o-br-url" placeholder="Optional override">
+    </div>
+    <div id="opt-llama" class="opt-pane form-grid" style="display:none">
+      <label>Binary</label><input id="o-l-bin">
+      <label>Host / Port</label><div style="display:flex;gap:6px"><input id="o-l-host"><input id="o-l-port" type="number"></div>
+      <label>Alias</label><input id="o-l-alias">
+      <label>Default Ctx</label><input id="o-l-ctx" type="number" step="1024">
+      <label>Temp / Top-P</label><div style="display:flex;gap:6px"><input id="o-l-temp" type="number" step="0.05"><input id="o-l-topp" type="number" step="0.05"></div>
+      <label>Top-K / Min-P</label><div style="display:flex;gap:6px"><input id="o-l-topk" type="number"><input id="o-l-minp" type="number" step="0.01"></div>
+      <label>Cache Reuse</label><input id="o-l-cache" type="number" step="64">
+      <label>Global Args</label><input id="o-l-args">
+      <label>Router Max / Margin</label><div style="display:flex;gap:6px"><input id="o-l-rmax" type="number"><input id="o-l-rmem" type="number" title="router_memory_margin_mib"></div>
+    </div>
+    <div id="opt-web" class="opt-pane form-grid" style="display:none">
+      <label>Web Bind Host</label><input id="o-w-host" placeholder="127.0.0.1 or 0.0.0.0">
+      <label>Web Port</label><input id="o-w-port" type="number">
+      <label>Access Token</label><div style="display:flex;gap:6px"><input id="o-w-tok" placeholder="Leave empty to disable auth"><button onclick="document.getElementById('o-w-tok').value=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)">Random</button></div>
+    </div>
+    <div id="opt-services" class="opt-pane" style="display:none;max-height:360px;overflow-y:auto"></div>
+    <div id="opt-custom" class="opt-pane" style="display:none;max-height:360px;overflow-y:auto">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button onclick="addCustomPreset('comfyui','ComfyUI',8188,'~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188')">+ ComfyUI</button>
+        <button onclick="addCustomPreset('a1111','Automatic1111 WebUI',7860,'~/ai/stable-diffusion-webui/webui.sh --api --port 7860')">+ Automatic1111</button>
+        <button onclick="addCustomPreset('invokeai','InvokeAI',9090,'~/ai/InvokeAI/.venv/bin/invokeai-web --port 9090')">+ InvokeAI</button>
+        <button onclick="addCustomPreset('litellm','LiteLLM Proxy',4000,'litellm --port 4000')">+ LiteLLM</button>
+        <button onclick="addCustomPreset('mcpo','MCP OpenAPI Proxy',8095,'uvx mcpo --port 8095')">+ MCP Proxy</button>
+        <button onclick="addCustomPreset('','','8090','')">+ Blank</button>
+      </div>
+      <div id="opt-custom-list" style="display:grid;gap:8px"></div>
+    </div>
+    <p id="opt-err" style="color:var(--red);font-size:12px"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+      <button onclick="document.getElementById('opt-modal').style.display='none'">Cancel</button>
+      <button class="primary" onclick="saveOptionsModal()">Save Options</button>
+    </div>
+  </div>
+</div>
+
 <script>
 let selectedModel = null, activeLog = 'llama', logOffsets = {}, logBuffers = {}, lastStatus = null;
 const fmtB = b => { for (const u of ['B','KB','MB','GB','TB']) { if (b < 1024) return b.toFixed(1)+' '+u; b /= 1024; } return b.toFixed(1)+' PB'; };
@@ -225,15 +307,21 @@ function renderModels(st) {
 }
 
 function renderServices(st) {
-  document.getElementById('services-list').innerHTML = st.services.map(s => `
-    <div class="svc-row">
+  document.getElementById('services-list').innerHTML = st.services.map(s => {
+    const canInstall = !s.custom && !s.installed;
+    const canUninstall = !s.custom && s.installed && !s.pid;
+    return `<div class="svc-row" title="${esc(s.label)} (Port ${s.port||'—'})">
       <div><span class="dot st-${esc(s.status)}"></span><b>${esc(s.label)}</b> <small style="color:var(--muted)">:${s.port||'—'}</small></div>
       <div style="display:flex;gap:6px;align-items:center">
         ${s.url && s.status==='ready' ? `<a href="${esc(s.url)}" target="_blank"><button>Launch</button></a>` : ''}
-        <button class="${s.pid?'danger':'primary'}" onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid?'Stop':'Start'}</button>
+        ${canInstall ? `<button class="primary" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install</button>`
+          : `<button class="${s.pid?'danger':'primary'}" ${!s.enabled?'disabled':''} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid?'Stop':'Start'}</button>`}
+        ${canUninstall ? `<button class="danger" title="Uninstall ${esc(s.label)}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')">🗑</button>` : ''}
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
+async function toggleFreeSwap(val) { await api('/api/general/include-free-swap', { value: val }); poll(); }
 
 async function startSingle() { if (selectedModel) { await api('/api/llama/start-single', { model: selectedModel }); poll(); } }
 async function startRouter() { await api('/api/llama/start-router', {}); poll(); }
@@ -254,14 +342,216 @@ async function deleteModel() {
 }
 async function toggleSvc(key, enabled) { await api('/api/services/toggle', { key, enabled }); poll(); }
 function openDownloadModal() { document.getElementById('dl-modal').style.display = 'flex'; }
+let hfData = null, hfSort = 'name', instKey = '', instTimer = null, uninstKey = '';
+function renderHfFiles() {
+  if (!hfData) return;
+  const files = [...hfData.files].sort((a,b) => hfSort==='size' ? (b.size_bytes - a.size_bytes) : a.filename.localeCompare(b.filename));
+  const resEl = document.getElementById('hf-results');
+  resEl.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <div><label style="font-size:12px;color:var(--muted)">Target Folder</label><input id="hf-folder" value="${esc(hfData.suggested_folder)}"></div>
+      <div><label style="font-size:12px;color:var(--muted)">Description</label><input id="hf-desc" value="${esc(hfData.suggested_folder)}"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:6px;font-size:12px">
+      <button onclick="hfSort='name';renderHfFiles()">Sort: Name</button>
+      <button onclick="hfSort='size';renderHfFiles()">Sort: Size</button>
+      <button onclick="document.querySelectorAll('.hf-chk').forEach(c=>c.checked=false)">Clear All</button>
+    </div>`
+    + files.map(f => `<label style="display:flex;gap:8px;padding:4px 0;align-items:center">
+      <input type="checkbox" class="hf-chk" value="${esc(f.filename)}" onchange="onHfCheck(this)" style="width:auto">
+      <span style="flex:1">${esc(f.filename)} ${f.is_mmproj?'<small style="color:var(--accent)">[Vision]</small>':''}</span>
+      <small style="color:var(--muted)">${esc(f.size_human)}</small></label>`).join('')
+    + `<div style="margin-top:8px"><button class="primary" onclick="startHfDl('${esc(hfData.repo_id)}')">Download &amp; Create Config</button></div>`;
+}
+function onHfCheck(el) {
+  const m = el.value.match(/^(.*)-\d{5}-of-(\d{5})\.gguf$/i);
+  if (m) document.querySelectorAll('.hf-chk').forEach(c => { if (c.value.startsWith(m[1]+'-') && c.value.endsWith('-of-'+m[2]+'.gguf')) c.checked = el.checked; });
+}
 async function searchHf() {
   const resEl = document.getElementById('hf-results'); resEl.textContent = 'Fetching…';
   const r = await api('/api/hf/search', { repo_id: document.getElementById('hf-repo').value });
   if (!r.ok) { resEl.innerHTML = `<span style="color:var(--red)">${esc(r.data.error)}</span>`; return; }
-  resEl.innerHTML = `<label style="font-size:12px;color:var(--muted)">Target Folder</label><input id="hf-folder" value="${esc(r.data.suggested_folder)}" style="margin-bottom:8px">`
-    + r.data.files.map(f => `<label style="display:flex;gap:8px;padding:4px 0"><input type="checkbox" class="hf-chk" value="${esc(f.filename)}" style="width:auto" ${f.is_mmproj?'':'checked'}><span>${esc(f.filename)} (${esc(f.size_human)})</span></label>`).join('')
-    + `<div style="margin-top:8px"><button class="primary" onclick="startHfDl('${esc(r.data.repo_id)}')">Start Download</button></div>`;
+  hfData = r.data; renderHfFiles();
 }
+async function openInstallModal(key, label) {
+  instKey = key; document.getElementById('inst-title').textContent = 'Install ' + label;
+  document.getElementById('inst-log').textContent = ''; document.getElementById('inst-step').textContent = '';
+  const r = await api('/api/install/options/' + encodeURIComponent(key));
+  let h = `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="inst-uv" ${r.data.has_uv?'checked':'disabled'} style="width:auto">Use <code>uv</code> (faster isolated tool environment)</label>`;
+  if (key === 'whisper') {
+    h += `<label>Whisper Model</label><select id="inst-wh-model" style="background:#121418;color:var(--text);border:1px solid var(--border);padding:6px;border-radius:6px">${(r.data.whisper_models||[]).map(m=>`<option value="${esc(m.id)}">${esc(m.label)} (${esc(m.size)})</option>`).join('')}</select>`;
+  } else if (key === 'tts') {
+    h += `<div style="max-height:140px;overflow:auto;border:1px solid var(--border);padding:6px;border-radius:6px">${(r.data.piper_voices||[]).map(v=>`<label style="display:flex;gap:6px;font-size:12px"><input type="checkbox" class="inst-voice" value="${esc(v.id)}" ${v.default?'checked':''} style="width:auto">${esc(v.label)}</label>`).join('')}</div>`;
+  }
+  document.getElementById('inst-opts').innerHTML = h;
+  document.getElementById('inst-modal').style.display = 'flex';
+}
+async function runInstall() {
+  const voices = [...document.querySelectorAll('.inst-voice:checked')].map(c => c.value);
+  const wm = document.getElementById('inst-wh-model');
+  const r = await api('/api/install/start', { key: instKey, use_uv: document.getElementById('inst-uv').checked, auto_start: document.getElementById('inst-autostart').checked, whisper_model: wm ? wm.value : 'large-v3-turbo', voices });
+  if (!r.ok) { alert(r.data.error || r.data.message); return; }
+  document.getElementById('btn-inst-start').disabled = true; document.getElementById('btn-inst-cancel').disabled = false;
+  instTimer = setInterval
+function switchOptTab(name, btn) {
+  document.querySelectorAll('.opt-pane').forEach(el => el.style.display = 'none');
+  document.getElementById('opt-' + name).style.display = (name === 'services' || name === 'custom') ? 'block' : 'grid';
+  document.querySelectorAll('#opt-tabs button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function addCustomPreset(id, label, port, cmd, url = '', enabled = true) {
+  const row = document.createElement('div');
+  row.className = 'custom-opt-row';
+  row.style.cssText = 'border:1px solid var(--border);border-radius:6px;padding:8px;display:grid;gap:6px';
+  row.innerHTML = `<div style="display:flex;gap:6px;align-items:center">
+      <input type="checkbox" class="co-en" ${enabled?'checked':''} style="width:auto">
+      <input class="co-id" placeholder="id (e.g. comfyui)" value="${esc(id)}" style="max-width:140px">
+      <input class="co-lbl" placeholder="Label" value="${esc(label)}">
+      <input class="co-port" type="number" placeholder="Port" value="${esc(port)}" style="max-width:90px">
+      <button class="danger" onclick="this.closest('.custom-opt-row').remove()">Remove</button>
+    </div>
+    <input class="co-url" placeholder="Optional Launch URL (e.g. http://127.0.0.1:8188)" value="${esc(url)}">
+    <input class="co-cmd" placeholder="Command" value="${esc(cmd)}">`;
+  document.getElementById('opt-custom-list').appendChild(row);
+}
+function openOptionsModal() {
+  if (!lastStatus || !lastStatus.cfg) return;
+  const c = lastStatus.cfg, g = c.general || {}, l = c.llama || {}, w = c.web || {}, sv = c.services || {};
+  document.getElementById('o-models-dir').value = g.models_dir || '~/ai/models/llm-cc';
+  document.getElementById('o-state-dir').value = g.state_dir || '~/.local/state/llm-cc';
+  document.getElementById('o-sw-warn').value = g.swap_warn_percent ?? 50;
+  document.getElementById('o-sw-crit').value = g.swap_crit_percent ?? 80;
+  document.getElementById('o-br-lbl').value = g.browser_label || '';
+  document.getElementById('o-br-url').value = g.browser_url || '';
+  document.getElementById('o-l-bin').value = l.binary || 'llama-server';
+  document.getElementById('o-l-host').value = l.host || '0.0.0.0';
+  document.getElementById('o-l-port').value = l.port ?? 8080;
+  document.getElementById('o-l-alias').value = l.alias || 'llm-cc';
+  document.getElementById('o-l-ctx').value = l.default_ctx_size ?? 32768;
+  document.getElementById('o-l-temp').value = l.default_temp ?? 0.7;
+  document.getElementById('o-l-topp').value = l.default_top_p ?? 0.9;
+  document.getElementById('o-l-topk').value = l.default_top_k ?? 40;
+  document.getElementById('o-l-minp').value = l.default_min_p ?? 0.05;
+  document.getElementById('o-l-cache').value = l.default_cache_reuse ?? 256;
+  document.getElementById('o-l-args').value = l.global_extra_args || '';
+  document.getElementById('o-l-rmax').value = l.router_models_max ?? 1;
+  document.getElementById('o-l-rmem').value = l.router_memory_margin_mib ?? 0;
+  document.getElementById('o-w-host').value = w.host || '127.0.0.1';
+  document.getElementById('o-w-port').value = w.port ?? 8099;
+  document.getElementById('o-w-tok').value = w.token || '';
+  const ui = (sv.ui||{})['open-webui']||{}, wh = (sv.stt||{}).whisper||{}, tt = (sv.tts||{}).piper||{}, sx = (sv.search||{}).searxng||{};
+  document.getElementById('opt-services').innerHTML = [
+    ['webui','Open WebUI',ui,3000,'command',ui.command||'open-webui serve --port 3000'],
+    ['whisper','Whisper STT',wh,8081,'model',wh.model||'~/ai/whisper/ggml-large-v3-turbo.bin'],
+    ['tts','Piper TTS',tt,8082,'voices_dir',tt.voices_dir||'~/ai/piper-voices'],
+    ['searxng','SearXNG Search',sx,8888,'working_dir',sx.working_dir||'~/ai/searxng']
+  ].map(([k,lbl,sc,dp,fk,fv]) => `<div style="border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:8px;display:grid;gap:6px">
+    <div style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="os-${k}-en" ${sc.enabled!==false?'checked':''} style="width:auto"><b>${lbl}</b><input id="os-${k}-port" type="number" value="${sc.port??dp}" style="max-width:90px;margin-left:auto"></div>
+    <input id="os-${k}-extra" value="${esc(fv)}" data-fkey="${fk}"></div>`).join('');
+  document.getElementById('opt-custom-list').innerHTML = '';
+  Object.entries(sv.custom || {}).forEach(([cid, cc]) => addCustomPreset(cid, cc.label||cid, cc.port||8090, cc.command||'', cc.url||'', cc.enabled!==false));
+  document.getElementById('opt-err').textContent = '';
+  document.getElementById('opt-modal').style.display = 'flex';
+}
+
+
+async function saveOptionsModal() {
+  const q = v => '"' + String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"') + '"';
+  const c = lastStatus.cfg || {}, g = c.general || {}, sv = c.services || {};
+  const ui = (sv.ui||{})['open-webui']||{}, wh = (sv.stt||{}).whisper||{}, tt = (sv.tts||{}).piper||{}, sx = (sv.search||{}).searxng||{};
+  const voices = tt.voices || {de:'de_DE-thorsten-high.onnx', en:'en_US-lessac-medium.onnx'};
+  const lines = [
+    '[general]',
+    `models_dir = ${q(document.getElementById('o-models-dir').value.trim())}`,
+    `state_dir = ${q(document.getElementById('o-state-dir').value.trim())}`,
+    `refresh_interval_ms = ${g.refresh_interval_ms || 800}`,
+    `include_free_swap = ${g.include_free_swap ? 'true' : 'false'}`,
+    `swap_warn_percent = ${+document.getElementById('o-sw-warn').value || 50}`,
+    `swap_crit_percent = ${+document.getElementById('o-sw-crit').value || 80}`,
+    ...(document.getElementById('o-br-lbl').value.trim() ? [`browser_label = ${q(document.getElementById('o-br-lbl').value.trim())}`] : []),
+    ...(document.getElementById('o-br-url').value.trim() ? [`browser_url = ${q(document.getElementById('o-br-url').value.trim())}`] : []),
+    '', '[web]',
+    `host = ${q(document.getElementById('o-w-host').value.trim() || '127.0.0.1')}`,
+    `port = ${+document.getElementById('o-w-port').value || 8099}`,
+    `token = ${q(document.getElementById('o-w-tok').value.trim())}`,
+    '', '[llama]',
+    `binary = ${q(document.getElementById('o-l-bin').value.trim())}`,
+    `host = ${q(document.getElementById('o-l-host').value.trim() || '0.0.0.0')}`,
+    `port = ${+document.getElementById('o-l-port').value || 8080}`,
+    `alias = ${q(document.getElementById('o-l-alias').value.trim() || 'llm-cc')}`,
+    `default_ctx_size = ${+document.getElementById('o-l-ctx').value || 32768}`,
+    `default_temp = ${+document.getElementById('o-l-temp').value || 0.7}`,
+    `default_top_p = ${+document.getElementById('o-l-topp').value || 0.9}`,
+    `default_top_k = ${+document.getElementById('o-l-topk').value || 40}`,
+    `default_min_p = ${+document.getElementById('o-l-minp').value || 0.05}`,
+    `default_cache_reuse = ${+document.getElementById('o-l-cache').value || 256}`,
+    `global_extra_args = ${q(document.getElementById('o-l-args').value.trim())}`,
+    `router_models_max = ${+document.getElementById('o-l-rmax').value || 1}`,
+    `router_memory_margin_mib = ${+document.getElementById('o-l-rmem').value || 0}`,
+    '', '[services.ui.open-webui]',
+    `enabled = ${document.getElementById('os-webui-en').checked ? 'true' : 'false'}`,
+    `label = ${q(ui.label || 'Open WebUI')}`,
+    `port = ${+document.getElementById('os-webui-port').value || 3000}`,
+    `command = ${q(document.getElementById('os-webui-extra').value.trim())}`,
+    '', '[services.stt.whisper]',
+    `enabled = ${document.getElementById('os-whisper-en').checked ? 'true' : 'false'}`,
+    `label = ${q(wh.label || 'Whisper Speech-to-Text')}`,
+    `port = ${+document.getElementById('os-whisper-port').value || 8081}`,
+    `binary = ${q(wh.binary || 'whisper-server')}`,
+    `host = ${q(wh.host || '0.0.0.0')}`,
+    `model = ${q(document.getElementById('os-whisper-extra').value.trim())}`,
+    `language = ${q(wh.language || 'auto')}`,
+    `extra_args = ${q(wh.extra_args || '-fa')}`,
+    '', '[services.tts.piper]',
+    `enabled = ${document.getElementById('os-tts-en').checked ? 'true' : 'false'}`,
+    `label = ${q(tt.label || 'Piper Text-to-Speech')}`,
+    `port = ${+document.getElementById('os-tts-port').value || 8082}`,
+    `host = ${q(tt.host || '127.0.0.1')}`,
+    `python_bin = ${q(tt.python_bin || '~/.local/share/uv/tools/piper-tts/bin/python')}`,
+    `voices_dir = ${q(document.getElementById('os-tts-extra').value.trim())}`,
+    `default_lang = ${q(tt.default_lang || 'en')}`,
+    '', '[services.tts.piper.voices]',
+    ...Object.entries(voices).map(([k,v]) => `${k} = ${q(v)}`),
+    '', '[services.search.searxng]',
+    `enabled = ${document.getElementById('os-searxng-en').checked ? 'true' : 'false'}`,
+    `label = ${q(sx.label || 'SearXNG Search')}`,
+    `port = ${+document.getElementById('os-searxng-port').value || 8888}`,
+    `working_dir = ${q(document.getElementById('os-searxng-extra').value.trim())}`,
+    `python_bin = ${q(sx.python_bin || '~/ai/searxng/.venv/bin/python')}`,
+    `settings_path = ${q(sx.settings_path || '~/ai/searxng/settings.yml')}`,
+    `secret_key = ${q(sx.secret_key || 'change-me-to-a-random-secret-key')}`,
+  ];
+  document.querySelectorAll('.custom-opt-row').forEach(row => {
+    const cid = row.querySelector('.co-id').value.trim().replace(/[^A-Za-z0-9_-]/g,'');
+    if (!cid) return;
+    const url = row.querySelector('.co-url').value.trim();
+    lines.push('', `[services.custom.${cid}]`,
+      `enabled = ${row.querySelector('.co-en').checked ? 'true' : 'false'}`,
+      `label = ${q(row.querySelector('.co-lbl').value.trim() || cid)}`,
+      `port = ${+row.querySelector('.co-port').value || 0}`,
+      ...(url ? [`url = ${q(url)}`] : []),
+      `command = ${q(row.querySelector('.co-cmd').value.trim())}`);
+  });
+  const r = await api('/api/config', { content: lines.join('\n') + '\n' });
+  if (!r.ok) document.getElementById('opt-err').textContent = r.data.error || 'Invalid config';
+  else { document.getElementById('opt-modal').style.display = 'none'; poll(); }
+}
+
+(async () => {
+    const s = await api('/api/install/status');
+    document.getElementById('inst-step').textContent = s.data.step || '';
+    const box = document.getElementById('inst-log'); box.textContent = s.data.log || ''; box.scrollTop = box.scrollHeight;
+    if (!s.data.active) { clearInterval(instTimer); document.getElementById('btn-inst-start').disabled = false; document.getElementById('btn-inst-cancel').disabled = true; poll(); }
+  }, 600);
+}
+async function cancelInstall() { await api('/api/install/cancel', {}); }
+function closeInstallModal() { if (instTimer) clearInterval(instTimer); document.getElementById('inst-modal').style.display = 'none'; }
+async function openUninstallModal(key, label) { uninstKey = key; document.getElementById('uninst-title').textContent = 'Uninstall ' + label; document.getElementById('uninst-data').checked = false; document.getElementById('uninst-modal').style.display = 'flex'; previewUninstall(); }
+async function previewUninstall() {
+  const r = await api('/api/uninstall/preview', { key: uninstKey, include_data: document.getElementById('uninst-data').checked });
+  document.getElementById('uninst-targets').textContent = [...(r.data.cmds||[]), ...(r.data.paths||[])].join('
+') || 'Only config section will be removed.';
+}
+async function runUninstall() { await api('/api/uninstall/run', { key: uninstKey, include_data: document.getElementById('uninst-data').checked }); document.getElementById('uninst-modal').style.display = 'none'; poll(); }
 async function startHfDl(repo_id) {
   const files = [...document.querySelectorAll('.hf-chk:checked')].map(c => c.value);
   const r = await api('/api/hf/download', { repo_id, folder: document.getElementById('hf-folder').value, files });
@@ -316,7 +606,7 @@ async function poll() {
     document.getElementById('btn-start-single').disabled = !selectedModel;
     const dl = st.download;
     document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
-    renderMemory(st); renderModels(st); renderServices(st); renderLogTabs(st);
+    document.getElementById('chk-free-swap').checked = !!st.include_free_swap; renderMemory(st); renderModels(st); renderServices(st); renderLogTabs(st);
   } catch (_) {}
 }
 

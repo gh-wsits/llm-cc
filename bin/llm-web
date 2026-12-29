@@ -242,6 +242,68 @@ def _stop_detached(pid_file: Path):
     pid_file.unlink(missing_ok=True)
 
 
+
+_inst_common = llm_config.load_share_module("llm_installer_common", "llm-installer-common.py")
+_inst_runner_mod = llm_config.load_share_module("llm_installer_runner", "llm-installer-runner.py")
+_inst_tasks = llm_config.load_share_module("llm_installer_tasks", "llm-installer-tasks.py")
+_uninst_mod = llm_config.load_share_module("llm_uninstaller", "llm-uninstaller.py")
+
+INSTALL_LOCK = threading.Lock()
+INSTALL_STATE: dict = {"active": False, "key": "", "status": "idle", "step": "", "log": "", "cancelled": False, "proc": None}
+
+def _start_web_install(key: str, opts: dict) -> tuple[bool, str]:
+    with INSTALL_LOCK:
+        if INSTALL_STATE["active"]:
+            return False, "An installation is already running"
+        INSTALL_STATE.update({"active": True, "key": key, "status": "running", "step": f"Installing {key}...", "log": "", "cancelled": False, "proc": None})
+
+    def log_cb(msg: str):
+        with INSTALL_LOCK:
+            INSTALL_STATE["log"] = (INSTALL_STATE["log"] + msg)[-120000:]
+
+    def status_cb(msg: str):
+        with INSTALL_LOCK:
+            INSTALL_STATE["step"] = msg
+
+    def proc_cb(proc):
+        with INSTALL_LOCK:
+            INSTALL_STATE["proc"] = proc
+
+    def cancel_cb() -> bool:
+        with INSTALL_LOCK:
+            return bool(INSTALL_STATE["cancelled"])
+
+    def worker():
+        runner = _inst_runner_mod.InstallRunner(log_cb, status_cb, proc_cb, cancel_cb)
+        try:
+            cfg = llm_config.load_config()
+            scfg = llm_config.get_service_cfg(cfg, key)
+            use_uv = bool(opts.get("use_uv", True)) and (_inst_common.find_uv() is not None)
+            if key == "webui":
+                _inst_tasks.install_webui(runner, scfg, use_uv)
+            elif key == "whisper":
+                _inst_tasks.install_whisper(runner, scfg, use_uv, str(opts.get("whisper_model", "large-v3-turbo")))
+            elif key == "tts":
+                v_ids = set(opts.get("voices") or ["de_thorsten", "en_lessac"])
+                sel_v = [v for v in _inst_common.PIPER_VOICE_CATALOG if v["id"] in v_ids] or _inst_common.PIPER_VOICE_CATALOG[:2]
+                _inst_tasks.install_tts(runner, scfg, use_uv, sel_v, str(opts.get("quality", "medium")), str(opts.get("default_lang", "en")))
+            elif key == "searxng":
+                _inst_tasks.install_searxng(runner, scfg, use_uv)
+            else:
+                raise RuntimeError(f"Unsupported installer key: {key}")
+            if bool(opts.get("auto_start", True)):
+                log_cb("\nStarting service...\n")
+                _start_service(llm_config.load_config(), key)
+            with INSTALL_LOCK:
+                INSTALL_STATE.update({"active": False, "status": "done", "step": "Completed"})
+        except Exception as exc:
+            with INSTALL_LOCK:
+                INSTALL_STATE.update({"active": False, "status": "error", "step": str(exc)})
+            log_cb(f"\nERROR: {exc}\n")
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True, "Installation started"
+
 def _service_descriptors(cfg: dict) -> list[dict]:
     builtins = [
         ("webui", "Open WebUI", 3000, "webui.pid", "webui.log"),
@@ -406,7 +468,7 @@ def _collect_status(req_host: str) -> dict:
         lurl = sd["url"]
         if lurl and hostname not in ("127.0.0.1", "localhost"):
             lurl = lurl.replace("127.0.0.1", hostname).replace("localhost", hostname)
-        svcs.append({"key": sd["key"], "label": sd["label"], "enabled": sd["enabled"], "port": sd["port"], "pid": pid, "status": st, "url": lurl, "custom": sd["custom"]})
+        svcs.append({"key": sd["key"], "label": sd["label"], "enabled": sd["enabled"], "installed": llm_config.is_service_installed(cfg, sd["key"]), "port": sd["port"], "pid": pid, "status": st, "url": lurl, "custom": sd["custom"]})
 
     with DOWNLOAD_LOCK:
         dl = dict(DOWNLOAD_STATE)
@@ -420,6 +482,7 @@ def _collect_status(req_host: str) -> dict:
         "services": svcs,
         "download": dl,
         "web": {"host": web_cfg["host"], "port": web_cfg["port"], "token_protected": bool(_active_token(cfg))},
+        "cfg": cfg,
         "config_error": llm_config.LAST_ERROR or "",
     }
 
@@ -483,6 +546,52 @@ class LLMWebHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/status":
             self._send_json(200, _collect_status(self.headers.get("Host", "")))
+            return
+        if path.startswith("/api/install/options/"):
+            k = path[len("/api/install/options/"):].strip()
+            self._send_json(200, {"key": k, "has_uv": bool(_inst_common.find_uv()), "whisper_models": _inst_common.WHISPER_MODEL_CATALOG, "piper_voices": _inst_common.PIPER_VOICE_CATALOG, "native_whisper": _inst_common.detect_native_whisper(llm_config.get_service_cfg(cfg, "whisper"))})
+            return
+        if path == "/api/install/status":
+            with INSTALL_LOCK:
+                st_copy = {k: v for k, v in INSTALL_STATE.items() if k != "proc"}
+            self._send_json(200, st_copy)
+            return
+        if path == "/api/general/include-free-swap":
+            llm_config.update_general_keys({"include_free_swap": bool(body.get("value", False))})
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/install/start":
+            ok, msg = _start_web_install(str(body.get("key", "")).strip(), body)
+            self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+            return
+        if path == "/api/install/cancel":
+            with INSTALL_LOCK:
+                INSTALL_STATE["cancelled"] = True
+                pr = INSTALL_STATE.get("proc")
+            if pr is not None:
+                try:
+                    os.killpg(os.getpgid(pr.pid), signal.SIGTERM)
+                except OSError:
+                    pass
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/uninstall/preview":
+            k = str(body.get("key", "")).strip()
+            paths, cmds = _uninst_mod._collect_targets(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False)))
+            self._send_json(200, {"paths": [str(x) for x in paths], "cmds": [" ".join(c) for c in cmds]})
+            return
+        if path == "/api/uninstall/run":
+            k = str(body.get("key", "")).strip()
+            _stop_service(cfg, k)
+            paths, cmds = _uninst_mod._collect_targets(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False)))
+            for c in cmds:
+                subprocess.run(c, check=False)
+            for p_item in paths:
+                shutil.rmtree(p_item, ignore_errors=True) if p_item.is_dir() else p_item.unlink(missing_ok=True)
+            sec_map = {"webui": ("services.ui.open-webui",), "whisper": ("services.stt.whisper",), "tts": ("services.tts.piper",), "searxng": ("services.search.searxng",)}
+            if k in sec_map:
+                _uninst_mod.remove_toml_sections(sec_map[k])
+            self._send_json(200, {"ok": True})
             return
         if path == "/api/config":
             cp = llm_config.ensure_config()
