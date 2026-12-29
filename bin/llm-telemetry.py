@@ -15,10 +15,14 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
-import gi
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, Pango
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk, Pango
+except ImportError:
+    gi = None  # type: ignore
+    Gdk = GLib = Gtk = Pango = None  # type: ignore
 
 import sys
 if "llm_config" in sys.modules:
@@ -41,10 +45,7 @@ else:
     sys.modules["llm_config"] = llm_config
     _spec.loader.exec_module(llm_config)
 
-llm_downloader = llm_config.load_share_module("llm_downloader", "llm-downloader.py")
-llm_installer = llm_config.load_share_module("llm_installer", "llm-installer.py")
-llm_uninstaller = llm_config.load_share_module("llm_uninstaller", "llm-uninstaller.py")
-llm_options = llm_config.load_share_module("llm_options", "llm-options.py")
+
 
 expand_cmd = llm_config.expand
 is_port_in_use = llm_config.is_port_in_use

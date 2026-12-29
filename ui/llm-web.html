@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Control Center (Web)</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #16181d; --panel: #1f2229; --panel-2: #262a33; --border: #333844;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #3b82f6; --green: #22c55e;
+    --amber: #f59e0b; --red: #ef4444; --purple: #9333ea;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .brand img { width: 26px; height: 26px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { background: rgba(239,68,68,0.16); border-color: var(--red); color: #fca5a5; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  input, textarea { background: #121418; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 13px; width: 100%; }
+  .bars { padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
+  .bar-track { height: 14px; background: rgba(140,145,155,0.18); border-radius: 5px; overflow: hidden; display: flex; border: 1px solid var(--border); }
+  .bar-seg { height: 100%; transition: width 0.25s ease; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 4px; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .st-stopped { background: #6b7280; } .st-starting, .st-loading { background: var(--amber); } .st-ready { background: var(--green); } .st-error { background: var(--red); }
+  .main { display: grid; grid-template-columns: minmax(380px, 520px) 1fr; gap: 14px; padding: 14px 18px; height: calc(100vh - 148px); min-height: 520px; }
+  @media (max-width: 960px) { .main { grid-template-columns: 1fr; height: auto; } }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .card h3 { margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  tr.model-row { cursor: pointer; } tr.model-row:hover { background: rgba(255,255,255,0.04); } tr.model-row.selected { background: rgba(59,130,246,0.18); }
+  .form-grid { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; align-items: center; margin-top: 8px; }
+  .svc-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+  .svc-row:last-child { border-bottom: none; }
+  .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .log-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  pre#log-box { flex: 1; margin: 0; background: #101216; border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
+  .banner { background: rgba(245,158,11,0.15); border-bottom: 1px solid var(--amber); padding: 8px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; width: min(640px, 100%); max-height: 88vh; overflow-y: auto; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/logo.svg" alt=""><span>LLM Control Center <small style="color:var(--muted);font-weight:400">(Web)</small></span></div>
+  <div class="toolbar">
+    <span id="hdr-status" style="color:var(--muted);font-size:12px">Connecting…</span>
+    <button onclick="openDownloadModal()">Download Model…</button>
+    <button onclick="openConfigModal()">Edit config.toml…</button>
+    <button id="btn-logout" style="display:none" onclick="doLogout()">Lock / Logout</button>
+  </div>
+</header>
+<div id="warn-banner" class="banner" style="display:none">
+  <span>⚠ <b>Security notice:</b> <code>llm-web</code> is exposed on a non-loopback interface without an access token.</span>
+  <button class="primary" onclick="generateToken()">Generate &amp; Enable Token</button>
+</div>
+<section class="bars">
+  <div>
+    <div id="mem-track" class="bar-track"></div>
+    <div id="mem-legend" class="legend"></div>
+  </div>
+  <div>
+    <div id="ctx-track" class="bar-track" style="height:10px"></div>
+    <div id="ctx-legend" class="legend"><span>KV Context: idle</span></div>
+  </div>
+</section>
+<main class="main">
+  <div class="col">
+    <div class="card">
+      <h3><span>Models</span><button class="danger" id="btn-del-model" disabled onclick="deleteModel()">Delete</button></h3>
+      <table><thead><tr><th>Model</th><th>Ctx</th><th>Size</th><th>Status</th></tr></thead><tbody id="models-body"></tbody></table>
+      <details style="margin-top:10px">
+        <summary style="cursor:pointer;color:var(--muted)">Per-Model Configuration (<code>model.conf</code>)</summary>
+        <div class="form-grid">
+          <label>Description</label><input id="c-desc">
+          <label>Context Size</label><input id="c-ctx" type="number" step="1024">
+          <label>Cache Reuse</label><input id="c-reuse" type="number" step="64">
+          <label>Temperature</label><input id="c-temp" type="number" step="0.05">
+          <label>Top-P / Top-K</label><div style="display:flex;gap:6px"><input id="c-topp" type="number" step="0.05"><input id="c-topk" type="number"></div>
+          <label>Min-P</label><input id="c-minp" type="number" step="0.01">
+          <label>Extra Args</label><input id="c-extra" placeholder="--reasoning-budget 0">
+        </div>
+        <div style="margin-top:8px;text-align:right"><button class="primary" onclick="saveModelConf()">Save model.conf</button></div>
+      </details>
+    </div>
+    <div class="card">
+      <h3><span>Server Control</span><span id="llama-badge">Stopped</span></h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary" id="btn-start-single" onclick="startSingle()">Start Model</button>
+        <button id="btn-start-router" onclick="startRouter()">Start Router</button>
+        <button class="danger" id="btn-stop-llm" disabled onclick="stopLlm()">Stop Server</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3><span>Companion &amp; Custom Services</span></h3>
+      <div id="services-list"></div>
+    </div>
+  </div>
+  <div class="col" style="display:flex;flex-direction:column">
+    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <h3><span>Live Logs</span><div style="display:flex;gap:6px"><button onclick="clearCurrentLog()">Clear</button><button onclick="jumpLogBottom()">Jump to Bottom</button></div></h3>
+      <div id="log-tabs" class="log-tabs"></div>
+      <pre id="log-box"></pre>
+    </div>
+  </div>
+</main>
+<div id="login-modal" class="modal-bg">
+  <div class="modal" style="max-width:400px">
+    <h3 style="margin-top:0">Authentication Required</h3>
+    <p style="color:var(--muted)">Enter the <code>[web] token</code> configured on this host:</p>
+    <input id="login-token" type="password" placeholder="Access token" onkeydown="if(event.key==='Enter')doLogin()">
+    <p id="login-err" style="color:var(--red);font-size:12px;min-height:16px"></p>
+    <div style="text-align:right"><button class="primary" onclick="doLogin()">Unlock</button></div>
+  </div>
+</div>
+<div id="dl-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h3 style="margin-top:0">Download GGUF Model from Hugging Face</h3>
+    <div style="display:flex;gap:8px"><input id="hf-repo" placeholder="bartowski/Qwen2.5-Coder-32B-Instruct-GGUF"><button class="primary" onclick="searchHf()">Fetch</button></div>
+    <div id="hf-results" style="margin-top:10px"></div>
+    <div id="hf-prog" style="margin-top:8px;color:var(--muted);font-size:12px"></div>
+    <div style="margin-top:12px;text-align:right"><button onclick="document.getElementById('dl-modal').style.display='none'">Close</button></div>
+  </div>
+</div>
+<div id="cfg-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h3 style="margin-top:0">Edit <code>config.toml</code></h3>
+    <textarea id="cfg-editor" rows="18" style="font-family:monospace;font-size:12px"></textarea>
+    <p id="cfg-err" style="color:var(--red);font-size:12px"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button onclick="document.getElementById('cfg-modal').style.display='none'">Cancel</button><button class="primary" onclick="saveConfig()">Save</button></div>
+  </div>
+</div>
+<script>
+let selectedModel = null, activeLog = 'llama', logOffsets = {}, logBuffers = {}, lastStatus = null;
+const fmtB = b => { for (const u of ['B','KB','MB','GB','TB']) { if (b < 1024) return b.toFixed(1)+' '+u; b /= 1024; } return b.toFixed(1)+' PB'; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function api(path, body = null) {
+  const opts = body !== null ? { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opts);
+  if (r.status === 401) { document.getElementById('login-modal').style.display = 'flex'; throw new Error('Unauthorized'); }
+  return { ok: r.ok, status: r.status, data: await r.json() };
+}
+
+async function doLogin() {
+  const tok = document.getElementById('login-token').value;
+  const r = await api('/api/auth/login', { token: tok });
+  if (r.ok) { document.getElementById('login-modal').style.display = 'none'; document.getElementById('login-err').textContent = ''; poll(); }
+  else { document.getElementById('login-err').textContent = r.data.error || 'Invalid token'; }
+}
+async function doLogout() { await api('/api/auth/logout', {}); document.getElementById('login-modal').style.display = 'flex'; }
+async function generateToken() {
+  const r = await api('/api/auth/generate-token', {});
+  if (r.ok) alert('New access token saved to config.toml:\n\n' + r.data.token + '\n\nCopy and store this token safely!');
+  else alert(r.data.error || 'Failed');
+}
+
+function renderMemory(st) {
+  const m = st.memory, tr = document.getElementById('mem-track'), leg = document.getElementById('mem-legend');
+  const swPct = m.swap_total > 0 ? (m.swap_used / m.swap_total) * 100 : 0;
+  const swCol = swPct >= st.swap_crit_percent ? '#ef4444' : (swPct >= st.swap_warn_percent ? '#f59e0b' : '#eab308');
+  if (m.is_uma) {
+    const tot = m.ram_total + m.swap_used || 1;
+    tr.innerHTML = [[m.sys_ram_used,'#3b82f6'],[m.gpu_used,'#9333ea'],[m.free_ram,'rgba(180,180,185,0.28)'],[m.os_reserve,'#52525b'],[m.swap_used,swCol]]
+      .filter(x => x[0] > 0).map(([v,c]) => `<div class="bar-seg" style="width:${(v/tot*100).toFixed(2)}%;background:${c}"></div>`).join('');
+  } else {
+    const ramPool = m.ram_total + m.swap_used || 1, leftW = m.has_gpu ? 63 : 100;
+    let html = [[m.sys_ram_used,'#3b82f6'],[m.free_ram,'rgba(180,180,185,0.28)'],[m.swap_used,swCol]]
+      .filter(x => x[0] > 0).map(([v,c]) => `<div class="bar-seg" style="width:${(v/ramPool*leftW).toFixed(2)}%;background:${c}"></div>`).join('');
+    if (m.has_gpu && m.gpu_total > 0) {
+      html += `<div style="width:2%;background:#111"></div><div style="width:35%;display:flex;background:rgba(140,145,155,0.18)"><div class="bar-seg" style="width:${Math.min(100,m.gpu_used/m.gpu_total*100).toFixed(2)}%;background:#9333ea"></div></div>`;
+    }
+    tr.innerHTML = html;
+  }
+  leg.innerHTML = `<span><i class="dot" style="background:#3b82f6"></i>RAM: <b>${fmtB(m.sys_ram_used)}</b></span>`
+    + (m.has_gpu ? `<span><i class="dot" style="background:#9333ea"></i>${m.is_uma?'VRAM/GTT':'VRAM'}: <b>${fmtB(m.gpu_used)}</b> / ${fmtB(m.gpu_total)}</span>` : '')
+    + `<span><i class="dot" style="background:#9ca3af"></i>Free: <b>${fmtB(m.free_ram)}</b></span>`
+    + (m.is_uma && m.os_reserve > 0 ? `<span><i class="dot" style="background:#52525b"></i>Reserve: <b>${fmtB(m.os_reserve)}</b></span>` : '')
+    + (m.swap_total > 0 ? `<span><i class="dot" style="background:${swCol}"></i>Swap: <b>${fmtB(m.swap_used)}</b> / ${fmtB(m.swap_total)}</span>` : '');
+
+  const cTr = document.getElementById('ctx-track'), cLeg = document.getElementById('ctx-legend'), ci = st.llama.ctx_info;
+  if (ci && ci.total_ctx > 0) {
+    const pct = Math.min(100, (ci.used_ctx / ci.total_ctx) * 100);
+    cTr.innerHTML = `<div class="bar-seg" style="width:${pct.toFixed(2)}%;background:#22c55e"></div>`;
+    cLeg.innerHTML = `<span>KV Context: <b>${ci.used_ctx.toLocaleString()}</b> / ${ci.total_ctx.toLocaleString()} tokens (${pct.toFixed(1)}%, ${ci.slots} slot(s))</span>`;
+  } else {
+    cTr.innerHTML = '';
+    cLeg.innerHTML = `<span>KV Context: ${st.llama.is_router ? 'Router Mode (dynamic per model)' : 'idle'}</span>`;
+  }
+}
+
+function selectModel(m) {
+  selectedModel = m.name;
+  document.getElementById('btn-del-model').disabled = false;
+  document.getElementById('c-desc').value = m.conf.DESCRIPTION || '';
+  document.getElementById('c-ctx').value = m.conf.CTX_SIZE || 32768;
+  document.getElementById('c-reuse').value = m.conf.CACHE_REUSE || 256;
+  document.getElementById('c-temp').value = m.conf.TEMP || 0.7;
+  document.getElementById('c-topp').value = m.conf.TOP_P || 0.9;
+  document.getElementById('c-topk').value = m.conf.TOP_K || 40;
+  document.getElementById('c-minp').value = m.conf.MIN_P || 0.05;
+  document.getElementById('c-extra').value = m.conf.EXTRA_ARGS || '';
+  if (lastStatus) renderModels(lastStatus);
+}
+
+function renderModels(st) {
+  const tb = document.getElementById('models-body');
+  if (!selectedModel && st.models.length) selectModel(st.models[0]);
+  tb.innerHTML = st.models.map(m => {
+    let badge = '';
+    if (st.llama.pid && st.llama.is_router) badge = esc(st.llama.router_models[m.name] || 'available');
+    else if (st.llama.pid && st.llama.active_name === m.name) badge = `<b>${esc(st.llama.state)}</b>`;
+    return `<tr class="model-row ${m.name===selectedModel?'selected':''}" onclick='selectModel(${JSON.stringify(m).replace(/'/g,"&#39;")})'>
+      <td>${esc(m.name)} ${m.vision?'<small style="color:var(--accent)">[Vision]</small>':''}</td>
+      <td>${esc(m.conf.CTX_SIZE)}</td><td>${esc(m.size_human)}</td><td>${badge}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" style="color:var(--muted)">No models found in models_dir</td></tr>';
+}
+
+function renderServices(st) {
+  document.getElementById('services-list').innerHTML = st.services.map(s => `
+    <div class="svc-row">
+      <div><span class="dot st-${esc(s.status)}"></span><b>${esc(s.label)}</b> <small style="color:var(--muted)">:${s.port||'—'}</small></div>
+      <div style="display:flex;gap:6px;align-items:center">
+        ${s.url && s.status==='ready' ? `<a href="${esc(s.url)}" target="_blank"><button>Launch</button></a>` : ''}
+        <button class="${s.pid?'danger':'primary'}" onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid?'Stop':'Start'}</button>
+      </div>
+    </div>`).join('');
+}
+
+async function startSingle() { if (selectedModel) { await api('/api/llama/start-single', { model: selectedModel }); poll(); } }
+async function startRouter() { await api('/api/llama/start-router', {}); poll(); }
+async function stopLlm() { await api('/api/llama/stop', {}); poll(); }
+async function saveModelConf() {
+  if (!selectedModel) return;
+  await api('/api/models/config', { model: selectedModel, conf: {
+    DESCRIPTION: document.getElementById('c-desc').value, CTX_SIZE: +document.getElementById('c-ctx').value,
+    CACHE_REUSE: +document.getElementById('c-reuse').value, TEMP: +document.getElementById('c-temp').value,
+    TOP_P: +document.getElementById('c-topp').value, TOP_K: +document.getElementById('c-topk').value,
+    MIN_P: +document.getElementById('c-minp').value, EXTRA_ARGS: document.getElementById('c-extra').value
+  }}); poll();
+}
+async function deleteModel() {
+  if (!selectedModel || !confirm(`Delete model "${selectedModel}" permanently?`)) return;
+  const r = await api('/api/models/delete', { model: selectedModel });
+  if (!r.ok) alert(r.data.error || 'Delete failed'); else { selectedModel = null; poll(); }
+}
+async function toggleSvc(key, enabled) { await api('/api/services/toggle', { key, enabled }); poll(); }
+function openDownloadModal() { document.getElementById('dl-modal').style.display = 'flex'; }
+async function searchHf() {
+  const resEl = document.getElementById('hf-results'); resEl.textContent = 'Fetching…';
+  const r = await api('/api/hf/search', { repo_id: document.getElementById('hf-repo').value });
+  if (!r.ok) { resEl.innerHTML = `<span style="color:var(--red)">${esc(r.data.error)}</span>`; return; }
+  resEl.innerHTML = `<label style="font-size:12px;color:var(--muted)">Target Folder</label><input id="hf-folder" value="${esc(r.data.suggested_folder)}" style="margin-bottom:8px">`
+    + r.data.files.map(f => `<label style="display:flex;gap:8px;padding:4px 0"><input type="checkbox" class="hf-chk" value="${esc(f.filename)}" style="width:auto" ${f.is_mmproj?'':'checked'}><span>${esc(f.filename)} (${esc(f.size_human)})</span></label>`).join('')
+    + `<div style="margin-top:8px"><button class="primary" onclick="startHfDl('${esc(r.data.repo_id)}')">Start Download</button></div>`;
+}
+async function startHfDl(repo_id) {
+  const files = [...document.querySelectorAll('.hf-chk:checked')].map(c => c.value);
+  const r = await api('/api/hf/download', { repo_id, folder: document.getElementById('hf-folder').value, files });
+  if (!r.ok) alert(r.data.error || 'Failed');
+}
+async function openConfigModal() {
+  const r = await api('/api/config');
+  document.getElementById('cfg-editor').value = r.data.content;
+  document.getElementById('cfg-err').textContent = '';
+  document.getElementById('cfg-modal').style.display = 'flex';
+}
+async function saveConfig() {
+  const r = await api('/api/config', { content: document.getElementById('cfg-editor').value });
+  if (!r.ok) document.getElementById('cfg-err').textContent = r.data.error;
+  else { document.getElementById('cfg-modal').style.display = 'none'; poll(); }
+}
+
+function renderLogTabs(st) {
+  const tabs = [{key:'llama',label:'llama-server'}].concat(st.services.map(s => ({key:s.key,label:s.label})));
+  document.getElementById('log-tabs').innerHTML = tabs.map(t => `<button class="${t.key===activeLog?'active':''}" onclick="switchLog('${esc(t.key)}')">${esc(t.label)}</button>`).join('');
+}
+function switchLog(key) { activeLog = key; document.getElementById('log-box').textContent = logBuffers[key] || ''; pollLog(); }
+function jumpLogBottom() { const b = document.getElementById('log-box'); b.scrollTop = b.scrollHeight; }
+async function clearCurrentLog() { await api('/api/logs/' + encodeURIComponent(activeLog) + '/clear', {}); logBuffers[activeLog] = ''; logOffsets[activeLog] = 0; document.getElementById('log-box').textContent = ''; }
+
+async function pollLog() {
+  try {
+    const off = logOffsets[activeLog] || 0;
+    const r = await api('/api/logs/' + encodeURIComponent(activeLog) + '?offset=' + off);
+    if (r.ok && r.data.text) {
+      const box = document.getElementById('log-box');
+      const atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+      logBuffers[activeLog] = ((logBuffers[activeLog] || '') + r.data.text).slice(-120000);
+      box.textContent = logBuffers[activeLog];
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+    if (r.ok) logOffsets[activeLog] = r.data.offset;
+  } catch (_) {}
+}
+
+async function poll() {
+  try {
+    const r = await api('/api/status');
+    if (!r.ok) return;
+    const st = r.data; lastStatus = st;
+    const isLocal = ['127.0.0.1','localhost','::1'].includes(location.hostname);
+    document.getElementById('warn-banner').style.display = (!isLocal && !st.web.token_protected) ? 'flex' : 'none';
+    document.getElementById('btn-logout').style.display = st.web.token_protected ? 'inline-block' : 'none';
+    document.getElementById('hdr-status').textContent = st.llama.pid ? `${st.llama.active_name} (${st.llama.state})` : 'Idle';
+    document.getElementById('llama-badge').innerHTML = `<span class="dot st-${esc(st.llama.state)}"></span>${esc(st.llama.state)}`;
+    document.getElementById('btn-stop-llm').disabled = !st.llama.pid;
+    document.getElementById('btn-start-single').disabled = !selectedModel;
+    const dl = st.download;
+    document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
+    renderMemory(st); renderModels(st); renderServices(st); renderLogTabs(st);
+  } catch (_) {}
+}
+
+(async () => {
+  const a = await fetch('/api/auth/state').then(r => r.json()).catch(() => ({}));
+  if (a.token_required && !a.authenticated) document.getElementById('login-modal').style.display = 'flex';
+  else { await poll(); await pollLog(); }
+  setInterval(() => { poll(); pollLog(); }, 1000);
+})();
+</script>
+</body>
+</html>

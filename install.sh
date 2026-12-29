@@ -94,6 +94,7 @@ install_item() {
 }
 
 install_item "$REPO_DIR/ui/llm-cc.ui" "$SHARE_DIR/llm-cc.ui" 0
+install_item "$REPO_DIR/ui/llm-web.html" "$SHARE_DIR/llm-web.html" 0
 install_item "$REPO_DIR/config/config.example.toml" "$SHARE_DIR/config.example.toml" 0
 install_item "$REPO_DIR/docs/logo.svg" "$SHARE_DIR/logo.svg" 0
 install_item "$REPO_DIR/docs/logo.svg" "$ICON_FILE" 0

@@ -18,7 +18,7 @@ package() {
     n="$(basename "$f")"
     if [[ "$n" == *.py ]]; then install -m644 "$f" "${pkgdir}/usr/share/llm-cc/$n"; else install -m755 "$f" "${pkgdir}/usr/bin/$n"; fi
   done
-  install -m644 ui/llm-cc.ui config/config.example.toml docs/logo.svg "${pkgdir}/usr/share/llm-cc/"
+  install -m644 ui/llm-cc.ui ui/llm-web.html config/config.example.toml docs/logo.svg "${pkgdir}/usr/share/llm-cc/"
   install -Dm644 docs/logo.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/llm-cc.svg"
   install -Dm644 share/llm-cc.desktop "${pkgdir}/usr/share/applications/llm-cc.desktop"
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"

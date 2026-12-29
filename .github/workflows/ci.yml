@@ -64,6 +64,22 @@ jobs:
                   "st = m.read_memory_stats(); assert 'ram_total' in st; "
                   "print('OK: installed llm-cc and all mixins loaded cleanly')"
               ], check=True, env=env)
+              # Verify headless llm-web server + token auth in isolated HOME
+              subprocess.run([
+                  "python3", "-c",
+                  "import json, socket, subprocess, time, urllib.error, urllib.request; "
+                  "s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close(); "
+                  "proc = subprocess.Popen(['llm-web', '--host', '127.0.0.1', '--port', str(port), '--token', 'secret123']); "
+                  "time.sleep(0.6); "
+                  "try: "
+                  "  urllib.request.urlopen(f'http://127.0.0.1:{port}/api/status'); assert False, 'expected 401'; "
+                  "except urllib.error.HTTPError as e: assert e.code == 401; "
+                  "req = urllib.request.Request(f'http://127.0.0.1:{port}/api/status', headers={'Authorization': 'Bearer secret123'}); "
+                  "data = json.loads(urllib.request.urlopen(req).read().decode()); "
+                  "assert 'memory' in data and 'services' in data; "
+                  "proc.terminate(); proc.wait(timeout=3); "
+                  "print('OK: llm-web HTTP + Bearer token auth verified')"
+              ], check=True, env=env)
               subprocess.run(["./install.sh", "--uninstall", "--purge"], check=True, env=env)
               assert not (Path(tmp) / ".local/bin/llm-cc").exists()
               print("OK: install.sh install & purge verified")

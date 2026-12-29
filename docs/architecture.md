@@ -14,6 +14,7 @@
 | `bin/llm-services-ui.py` | Companion services grid, custom service presets, Open WebUI auto-wiring, and install/uninstall callbacks (`ServicesUIMixin`) |
 | `bin/llm-models-ui.py` | Model table, `model.conf` editor, and `llama-server` single/router mode controls (`ModelsUIMixin`) |
 | `bin/llm-tray` | System tray icon (`Gtk.StatusIcon`) synchronized via `~/.local/state/llm-cc/` for toggling Router Mode and services in the background |
+| `bin/llm-web` & `ui/llm-web.html` | Headless, zero-dependency Web Control Center (`llm-cc --web`) with token/cookie auth, REST API, and browser UI sharing the same state directory |
 | `bin/llm-config` | Shared TOML loader (`~/.config/llm-cc/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter |
 | `bin/llm-run` & `bin/llm-router` | Wrappers around `llama-server` for single-model mode and dynamic `--models-preset` multi-model routing |
 | `bin/tts-run`, `bin/whisper-run`, `bin/websearch-run` | Local service runners for Piper TTS, Whisper STT, and SearXNG |

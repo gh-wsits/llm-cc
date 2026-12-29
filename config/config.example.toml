@@ -77,3 +77,9 @@ secret_key = "change-me-to-a-random-secret-key"
 # port = 8188
 # url = "http://127.0.0.1:8188"
 # command = "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"
+
+[web]
+host = "127.0.0.1"
+port = 8099
+# Optional API/UI access token (strongly recommended when binding to 0.0.0.0):
+token = ""

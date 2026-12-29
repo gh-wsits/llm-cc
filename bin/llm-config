@@ -246,6 +246,65 @@ def build_webui_env(cfg: dict) -> dict[str, str]:
         env["USER_AGENT"] = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
     return env
 
+def get_web_cfg(cfg: dict) -> dict:
+    raw = cfg.get("web", {})
+    raw = raw if isinstance(raw, dict) else {}
+    return {
+        "host": str(raw.get("host", "127.0.0.1")).strip() or "127.0.0.1",
+        "port": int(raw.get("port", 8099) or 8099),
+        "token": str(raw.get("token", "") or "").strip(),
+    }
+
+
+def update_web_keys(updates: dict[str, object]) -> None:
+    cfg_path = ensure_config()
+    text = cfg_path.read_text(encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+
+    def _fmt(v: object) -> str:
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, int):
+            return str(v)
+        esc = str(v).replace("\\", "\\\\").replace('"', '\\"')
+        return f'"{esc}"'
+
+    sec_start = -1
+    sec_end = len(lines)
+    for i, ln in enumerate(lines):
+        st = ln.strip()
+        if st.startswith("[") and st.endswith("]"):
+            if st == "[web]":
+                sec_start = i
+            elif sec_start != -1:
+                sec_end = i
+                break
+
+    if sec_start == -1:
+        if lines and not lines[-1].endswith("\n"):
+            lines.append("\n")
+        lines.append("\n[web]\n")
+        for k, v in updates.items():
+            lines.append(f"{k} = {_fmt(v)}\n")
+    else:
+        remaining = dict(updates)
+        for i in range(sec_start + 1, sec_end):
+            st = lines[i].strip()
+            if not st or st.startswith("#") or "=" not in st:
+                continue
+            k = st.split("=", 1)[0].strip()
+            if k in remaining:
+                lines[i] = f"{k} = {_fmt(remaining.pop(k))}\n"
+        insert_at = sec_end
+        while insert_at > sec_start + 1 and not lines[insert_at - 1].strip():
+            insert_at -= 1
+        for k, v in remaining.items():
+            lines.insert(insert_at, f"{k} = {_fmt(v)}\n")
+            insert_at += 1
+
+    cfg_path.write_text("".join(lines), encoding="utf-8")
+
+
 def export_shell_env(cfg: dict) -> str:
     gen = cfg.get("general", {})
     llama = cfg.get("llama", {})

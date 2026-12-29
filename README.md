@@ -49,7 +49,8 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
      ```
 3. **Launch the app:** Ensure `~/.local/bin` is in your `PATH`, then open **LLM Control Center** from your application menu or run:
    ```bash
-   llm-cc
+   llm-cc          # Desktop GTK3 Control Center
+   llm-web         # Headless Web Control Center (or: llm-cc --web) -> http://127.0.0.1:8099
    ```
 4. **Download & start your first model:**
    * Click **Download Model**, enter a Hugging Face repository ID (e.g. `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`), click **Fetch Files**, select a `.gguf` file, and click **Download & Create Config**.
@@ -125,6 +126,12 @@ In the lower section of the left control panel, you can install, start, stop, or
 * Left-clicking the tray icon focuses the existing **LLM Control Center** window (single-instance); right-clicking lets you toggle Router Mode or individual companion services without opening the main window.
 * **Quit Protection:** Closing the last active monitor (either the main window when the tray is off, or quitting the tray when the window is closed) while `llama-server` or companion services are still running prompts you to **Stop All & Quit**, **Keep Running & Quit**, or **Cancel**.
 
+### 6. Headless Web Control Center (`llm-web` / `llm-cc --web`)
+
+* **Zero Extra Dependencies:** Built purely on Python's standard library (`ThreadingHTTPServer`) and a self-contained web UI (`ui/llm-web.html`)—runs on headless Linux servers, Proxmox LXCs, macOS, or WSL without GTK3 or X11/Wayland.
+* **Shared State:** Coordinates directly with `llm-cc` and `llm-tray` via `~/.local/state/llm-cc/`, exposing the exact same memory/VRAM bars, model controls, `model.conf` editor, Hugging Face GGUF downloader, companion/custom services, `config.toml` editor, and incremental live logs.
+* **LAN Binding & Token Auth (`[web]`):** Configure `host = "0.0.0.0"`, `port = 8099`, and `token = "<secret>"` in `config.toml` (or pass `--host`, `--port`, `--token` on the CLI, or click **Generate & Enable Token** directly in the web banner).
+
 ---
 
 ## Configuration (`~/.config/llm-cc/config.toml`)
@@ -158,6 +165,7 @@ All components are modular and can also be invoked directly from the terminal or
 | Command | Purpose |
 | :--- | :--- |
 | `llm-cc` | Launches the main GTK3 Control Center window (single-instance). |
+| `llm-web` | Launches the headless Web Control Center (`llm-cc --web`) without GTK3/X11 dependencies. |
 | `llm-tray` | Launches the system tray applet synchronized via `~/.local/state/llm-cc`. |
 | `llm-run <model-name>` | Starts `llama-server` for a single model directory using its `model.conf`. |
 | `llm-router` | Generates a `--models-preset` INI file for all models and starts `llama-server` in router mode. |

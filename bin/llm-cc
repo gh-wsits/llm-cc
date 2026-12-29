@@ -15,6 +15,21 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
+import sys
+if "--web" in sys.argv[1:]:
+    _web_args = [a for a in sys.argv[1:] if a != "--web"]
+    _web_candidates = [
+        Path(__file__).resolve().parent / "llm-web",
+        Path.home() / ".local/bin/llm-web",
+        Path("/usr/local/bin/llm-web"),
+        Path("/usr/bin/llm-web"),
+    ]
+    _which_web = shutil.which("llm-web")
+    if _which_web:
+        _web_candidates.insert(0, Path(_which_web))
+    _web_bin = next((c for c in _web_candidates if c.exists()), _web_candidates[0])
+    os.execv(sys.executable, [sys.executable, str(_web_bin), *_web_args])
+
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
