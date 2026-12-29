@@ -19,7 +19,7 @@ jobs:
           ref: main
       - run: |
           sudo apt-get update && sudo apt-get install -y rpm
-          curl -fsSL "https://github.com" -o /tmp/appimagetool
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
           chmod +x /tmp/appimagetool
           sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
       - id: v
@@ -40,7 +40,7 @@ jobs:
 
           tag = os.environ["TAG"]
           ver = os.environ["VER"]
-          url = f"https://github.com{tag}.tar.gz"
+          url = f"https://github.com/gh-wsits/llm-cc/archive/refs/tags/{tag}.tar.gz"
           raw = b""
           for attempt in range(1, 7):
               try:
