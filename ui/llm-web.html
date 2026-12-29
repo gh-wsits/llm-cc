@@ -392,6 +392,81 @@ async function runInstall() {
   if (!r.ok) { alert(r.data.error || r.data.message); return; }
   document.getElementById('btn-inst-start').disabled = true; document.getElementById('btn-inst-cancel').disabled = false;
   instTimer = setInterval
+
+
+(async () => {
+    const s = await api('/api/install/status');
+    document.getElementById('inst-step').textContent = s.data.step || '';
+    const box = document.getElementById('inst-log'); box.textContent = s.data.log || ''; box.scrollTop = box.scrollHeight;
+    if (!s.data.active) { clearInterval(instTimer); document.getElementById('btn-inst-start').disabled = false; document.getElementById('btn-inst-cancel').disabled = true; poll(); }
+  }, 600);
+}
+async function cancelInstall() { await api('/api/install/cancel', {}); }
+function closeInstallModal() { if (instTimer) clearInterval(instTimer); document.getElementById('inst-modal').style.display = 'none'; }
+async function openUninstallModal(key, label) { uninstKey = key; document.getElementById('uninst-title').textContent = 'Uninstall ' + label; document.getElementById('uninst-data').checked = false; document.getElementById('uninst-modal').style.display = 'flex'; previewUninstall(); }
+async function previewUninstall() {
+  const r = await api('/api/uninstall/preview', { key: uninstKey, include_data: document.getElementById('uninst-data').checked });
+  document.getElementById('uninst-targets').textContent = [...(r.data.cmds||[]), ...(r.data.paths||[])].join('\n') || 'Only config section will be removed.';
+}
+async function runUninstall() { await api('/api/uninstall/run', { key: uninstKey, include_data: document.getElementById('uninst-data').checked }); document.getElementById('uninst-modal').style.display = 'none'; poll(); }
+async function startHfDl(repo_id) {
+  const files = [...document.querySelectorAll('.hf-chk:checked')].map(c => c.value);
+  const r = await api('/api/hf/download', { repo_id, folder: document.getElementById('hf-folder').value, files });
+  if (!r.ok) alert(r.data.error || 'Failed');
+}
+async function openConfigModal() {
+  const r = await api('/api/config');
+  document.getElementById('cfg-editor').value = r.data.content;
+  document.getElementById('cfg-err').textContent = '';
+  document.getElementById('cfg-modal').style.display = 'flex';
+}
+async function saveConfig() {
+  const r = await api('/api/config', { content: document.getElementById('cfg-editor').value });
+  if (!r.ok) document.getElementById('cfg-err').textContent = r.data.error;
+  else { document.getElementById('cfg-modal').style.display = 'none'; poll(); }
+}
+
+function renderLogTabs(st) {
+  const tabs = [{key:'llama',label:'llama-server'}].concat(st.services.map(s => ({key:s.key,label:s.label})));
+  document.getElementById('log-tabs').innerHTML = tabs.map(t => `<button class="${t.key===activeLog?'active':''}" onclick="switchLog('${esc(t.key)}')">${esc(t.label)}</button>`).join('');
+}
+function switchLog(key) { activeLog = key; document.getElementById('log-box').textContent = logBuffers[key] || ''; pollLog(); }
+function jumpLogBottom() { const b = document.getElementById('log-box'); b.scrollTop = b.scrollHeight; }
+async function clearCurrentLog() { await api('/api/logs/' + encodeURIComponent(activeLog) + '/clear', {}); logBuffers[activeLog] = ''; logOffsets[activeLog] = 0; document.getElementById('log-box').textContent = ''; }
+
+async function pollLog() {
+  try {
+    const off = logOffsets[activeLog] || 0;
+    const r = await api('/api/logs/' + encodeURIComponent(activeLog) + '?offset=' + off);
+    if (r.ok && r.data.text) {
+      const box = document.getElementById('log-box');
+      const atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+      logBuffers[activeLog] = ((logBuffers[activeLog] || '') + r.data.text).slice(-120000);
+      box.textContent = logBuffers[activeLog];
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+    if (r.ok) logOffsets[activeLog] = r.data.offset;
+  } catch (_) {}
+}
+
+async function poll() {
+  try {
+    const r = await api('/api/status');
+    if (!r.ok) return;
+    const st = r.data; lastStatus = st;
+    const isLocal = ['127.0.0.1','localhost','::1'].includes(location.hostname);
+    document.getElementById('warn-banner').style.display = (!isLocal && !st.web.token_protected) ? 'flex' : 'none';
+    document.getElementById('btn-logout').style.display = st.web.token_protected ? 'inline-block' : 'none';
+    document.getElementById('hdr-status').textContent = st.llama.pid ? `${st.llama.active_name} (${st.llama.state})` : 'Idle';
+    document.getElementById('llama-badge').innerHTML = `<span class="dot st-${esc(st.llama.state)}"></span>${esc(st.llama.state)}`;
+    document.getElementById('btn-stop-llm').disabled = !st.llama.pid;
+    document.getElementById('btn-start-single').disabled = !selectedModel;
+    const dl = st.download;
+    document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
+    document.getElementById('chk-free-swap').checked = !!st.include_free_swap; renderMemory(st); renderModels(st); renderServices(st); renderLogTabs(st);
+  } catch (_) {}
+}
+
 function switchOptTab(name, btn) {
   document.querySelectorAll('.opt-pane').forEach(el => el.style.display = 'none');
   document.getElementById('opt-' + name).style.display = (name === 'services' || name === 'custom') ? 'block' : 'grid';
@@ -413,8 +488,10 @@ function addCustomPreset(id, label, port, cmd, url = '', enabled = true) {
     <input class="co-cmd" placeholder="Command" value="${esc(cmd)}">`;
   document.getElementById('opt-custom-list').appendChild(row);
 }
-function openOptionsModal() {
-  if (!lastStatus || !lastStatus.cfg) return;
+async function openOptionsModal() {
+  try {
+  if (!lastStatus || !lastStatus.cfg) await poll();
+  if (!lastStatus || !lastStatus.cfg) { alert('Status not loaded yet.'); return; }
   const c = lastStatus.cfg, g = c.general || {}, l = c.llama || {}, w = c.web || {}, sv = c.services || {};
   document.getElementById('o-models-dir').value = g.models_dir || '~/ai/models/llm-cc';
   document.getElementById('o-state-dir').value = g.state_dir || '~/.local/state/llm-cc';
@@ -451,6 +528,7 @@ function openOptionsModal() {
   Object.entries(sv.custom || {}).forEach(([cid, cc]) => addCustomPreset(cid, cc.label||cid, cc.port||8090, cc.command||'', cc.url||'', cc.enabled!==false));
   document.getElementById('opt-err').textContent = '';
   document.getElementById('opt-modal').style.display = 'flex';
+  } catch (err) { alert('Options error: ' + err); }
 }
 
 
@@ -534,79 +612,6 @@ async function saveOptionsModal() {
   const r = await api('/api/config', { content: lines.join('\n') + '\n' });
   if (!r.ok) document.getElementById('opt-err').textContent = r.data.error || 'Invalid config';
   else { document.getElementById('opt-modal').style.display = 'none'; poll(); }
-}
-
-(async () => {
-    const s = await api('/api/install/status');
-    document.getElementById('inst-step').textContent = s.data.step || '';
-    const box = document.getElementById('inst-log'); box.textContent = s.data.log || ''; box.scrollTop = box.scrollHeight;
-    if (!s.data.active) { clearInterval(instTimer); document.getElementById('btn-inst-start').disabled = false; document.getElementById('btn-inst-cancel').disabled = true; poll(); }
-  }, 600);
-}
-async function cancelInstall() { await api('/api/install/cancel', {}); }
-function closeInstallModal() { if (instTimer) clearInterval(instTimer); document.getElementById('inst-modal').style.display = 'none'; }
-async function openUninstallModal(key, label) { uninstKey = key; document.getElementById('uninst-title').textContent = 'Uninstall ' + label; document.getElementById('uninst-data').checked = false; document.getElementById('uninst-modal').style.display = 'flex'; previewUninstall(); }
-async function previewUninstall() {
-  const r = await api('/api/uninstall/preview', { key: uninstKey, include_data: document.getElementById('uninst-data').checked });
-  document.getElementById('uninst-targets').textContent = [...(r.data.cmds||[]), ...(r.data.paths||[])].join('\n') || 'Only config section will be removed.';
-}
-async function runUninstall() { await api('/api/uninstall/run', { key: uninstKey, include_data: document.getElementById('uninst-data').checked }); document.getElementById('uninst-modal').style.display = 'none'; poll(); }
-async function startHfDl(repo_id) {
-  const files = [...document.querySelectorAll('.hf-chk:checked')].map(c => c.value);
-  const r = await api('/api/hf/download', { repo_id, folder: document.getElementById('hf-folder').value, files });
-  if (!r.ok) alert(r.data.error || 'Failed');
-}
-async function openConfigModal() {
-  const r = await api('/api/config');
-  document.getElementById('cfg-editor').value = r.data.content;
-  document.getElementById('cfg-err').textContent = '';
-  document.getElementById('cfg-modal').style.display = 'flex';
-}
-async function saveConfig() {
-  const r = await api('/api/config', { content: document.getElementById('cfg-editor').value });
-  if (!r.ok) document.getElementById('cfg-err').textContent = r.data.error;
-  else { document.getElementById('cfg-modal').style.display = 'none'; poll(); }
-}
-
-function renderLogTabs(st) {
-  const tabs = [{key:'llama',label:'llama-server'}].concat(st.services.map(s => ({key:s.key,label:s.label})));
-  document.getElementById('log-tabs').innerHTML = tabs.map(t => `<button class="${t.key===activeLog?'active':''}" onclick="switchLog('${esc(t.key)}')">${esc(t.label)}</button>`).join('');
-}
-function switchLog(key) { activeLog = key; document.getElementById('log-box').textContent = logBuffers[key] || ''; pollLog(); }
-function jumpLogBottom() { const b = document.getElementById('log-box'); b.scrollTop = b.scrollHeight; }
-async function clearCurrentLog() { await api('/api/logs/' + encodeURIComponent(activeLog) + '/clear', {}); logBuffers[activeLog] = ''; logOffsets[activeLog] = 0; document.getElementById('log-box').textContent = ''; }
-
-async function pollLog() {
-  try {
-    const off = logOffsets[activeLog] || 0;
-    const r = await api('/api/logs/' + encodeURIComponent(activeLog) + '?offset=' + off);
-    if (r.ok && r.data.text) {
-      const box = document.getElementById('log-box');
-      const atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
-      logBuffers[activeLog] = ((logBuffers[activeLog] || '') + r.data.text).slice(-120000);
-      box.textContent = logBuffers[activeLog];
-      if (atBottom) box.scrollTop = box.scrollHeight;
-    }
-    if (r.ok) logOffsets[activeLog] = r.data.offset;
-  } catch (_) {}
-}
-
-async function poll() {
-  try {
-    const r = await api('/api/status');
-    if (!r.ok) return;
-    const st = r.data; lastStatus = st;
-    const isLocal = ['127.0.0.1','localhost','::1'].includes(location.hostname);
-    document.getElementById('warn-banner').style.display = (!isLocal && !st.web.token_protected) ? 'flex' : 'none';
-    document.getElementById('btn-logout').style.display = st.web.token_protected ? 'inline-block' : 'none';
-    document.getElementById('hdr-status').textContent = st.llama.pid ? `${st.llama.active_name} (${st.llama.state})` : 'Idle';
-    document.getElementById('llama-badge').innerHTML = `<span class="dot st-${esc(st.llama.state)}"></span>${esc(st.llama.state)}`;
-    document.getElementById('btn-stop-llm').disabled = !st.llama.pid;
-    document.getElementById('btn-start-single').disabled = !selectedModel;
-    const dl = st.download;
-    document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
-    document.getElementById('chk-free-swap').checked = !!st.include_free_swap; renderMemory(st); renderModels(st); renderServices(st); renderLogTabs(st);
-  } catch (_) {}
 }
 
 (async () => {
