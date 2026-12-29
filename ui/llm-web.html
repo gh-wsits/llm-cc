@@ -121,13 +121,25 @@
     <div style="text-align:right"><button class="primary" onclick="doLogin()">Unlock</button></div>
   </div>
 </div>
-<div id="dl-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
-  <div class="modal">
-    <h3 style="margin-top:0">Download GGUF Model from Hugging Face</h3>
-    <div style="display:flex;gap:8px"><input id="hf-repo" placeholder="bartowski/Qwen2.5-Coder-32B-Instruct-GGUF"><button class="primary" onclick="searchHf()">Fetch</button></div>
+<div id="dl-modal" class="modal-bg" onclick="if(event.target===this)closeDownloadModal()">
+  <div class="modal" style="width:min(760px,100%);max-height:90vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+      <h3 style="margin:0">Download Model from Hugging Face</h3>
+      <span id="hf-token-badge" style="font-size:11px;color:var(--muted)"></span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input id="hf-repo" placeholder="e.g. bartowski/Qwen2.5-Coder-32B-Instruct-GGUF" onkeydown="if(event.key==='Enter')searchHf()">
+      <button class="primary" id="btn-hf-fetch" onclick="searchHf()">Fetch Files</button>
+    </div>
     <div id="hf-results" style="margin-top:10px"></div>
-    <div id="hf-prog" style="margin-top:8px;color:var(--muted);font-size:12px"></div>
-    <div style="margin-top:12px;text-align:right"><button onclick="document.getElementById('dl-modal').style.display='none'">Close</button></div>
+    <div id="hf-prog-wrap" style="margin-top:10px;display:none">
+      <div style="height:8px;background:#101216;border:1px solid var(--border);border-radius:99px;overflow:hidden;margin-bottom:4px"><div id="hf-prog-bar" style="height:100%;width:0%;background:var(--accent);transition:width .2s"></div></div>
+      <div id="hf-prog" style="color:var(--muted);font-size:12px"></div>
+    </div>
+    <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+      <button id="btn-hf-cancel" class="danger" style="display:none" onclick="cancelHfDl()">Cancel Download</button>
+      <button id="btn-hf-close" onclick="closeDownloadModal()">Close</button>
+    </div>
   </div>
 </div>
 <div id="cfg-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
@@ -139,28 +151,34 @@
   </div>
 </div>
 
-<div id="inst-modal" class="modal-bg">
-  <div class="modal">
-    <h3 style="margin-top:0" id="inst-title">Install Companion Service</h3>
-    <div id="inst-opts" style="display:grid;gap:8px;margin-bottom:10px"></div>
-    <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:8px"><input type="checkbox" id="inst-autostart" checked style="width:auto">Start service after installation</label>
+<div id="inst-modal" class="modal-bg" onclick="if(event.target===this)closeInstallModal()">
+  <div class="modal" style="width:min(700px,100%);max-height:90vh;overflow:auto">
+    <h3 style="margin-top:0;margin-bottom:8px" id="inst-title">Install Companion Service</h3>
+    <div id="inst-opts" style="display:grid;gap:10px;margin-bottom:10px"></div>
+    <div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:10px">
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px">Planned Changes on Your System</div>
+      <pre id="inst-plan" style="margin:0;font-size:11px;line-height:1.45;color:#e5e7eb;white-space:pre-wrap"></pre>
+    </div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="inst-autostart" checked style="width:auto">Start service after installation</label>
     <div style="display:flex;gap:8px;margin-bottom:8px">
       <button class="primary" id="btn-inst-start" onclick="runInstall()">Start Installation</button>
       <button class="danger" id="btn-inst-cancel" disabled onclick="cancelInstall()">Cancel</button>
-      <button onclick="closeInstallModal()">Close</button>
+      <button id="btn-inst-close" onclick="closeInstallModal()">Close</button>
     </div>
     <div id="inst-step" style="font-size:12px;color:var(--muted);margin-bottom:6px"></div>
-    <pre id="inst-log" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:8px;max-height:240px;overflow:auto;font-size:11px;white-space:pre-wrap"></pre>
+    <pre id="inst-log" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:8px;max-height:210px;overflow:auto;font-size:11px;white-space:pre-wrap"></pre>
   </div>
 </div>
-<div id="uninst-modal" class="modal-bg">
-  <div class="modal" style="max-width:480px">
-    <h3 style="margin-top:0" id="uninst-title">Uninstall Service</h3>
-    <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:8px"><input type="checkbox" id="uninst-data" onchange="previewUninstall()" style="width:auto">Also delete downloaded models / voices / user data</label>
-    <pre id="uninst-targets" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:8px;max-height:180px;overflow:auto;font-size:11px;white-space:pre-wrap"></pre>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
-      <button onclick="document.getElementById('uninst-modal').style.display='none'">Cancel</button>
-      <button class="danger" onclick="runUninstall()">Uninstall Now</button>
+<div id="uninst-modal" class="modal-bg" onclick="if(event.target===this)closeUninstallModal()">
+  <div class="modal" style="width:min(580px,100%)">
+    <h3 style="margin-top:0;margin-bottom:6px" id="uninst-title">Uninstall Service</h3>
+    <p style="margin:0 0 10px 0;font-size:12px;color:var(--muted)">Running instances are stopped automatically. Only paths managed by <code>llm-cc</code> are removed unless opted in below.</p>
+    <label id="uninst-data-row" style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="uninst-data" onchange="previewUninstall()" style="width:auto;margin-top:2px"><span id="uninst-data-label">Also delete downloaded models / voices / user data</span></label>
+    <div id="uninst-targets" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:10px;max-height:240px;overflow:auto;font-size:12px;line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">Loading removal plan…</div>
+    <p id="uninst-err" style="color:var(--red);font-size:12px;margin:8px 0 0 0"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button id="btn-uninst-cancel" onclick="closeUninstallModal()">Cancel</button>
+      <button id="btn-uninst-run" class="danger" onclick="runUninstall()">Uninstall Now</button>
     </div>
   </div>
 </div>
@@ -177,28 +195,28 @@
       <button onclick="switchOptTab('custom',this)">Custom Services</button>
     </div>
     <div id="opt-general" class="opt-pane form-grid">
-      <label>Models Dir</label><input id="o-models-dir">
-      <label>State Dir</label><input id="o-state-dir">
-      <label>Swap Warn %</label><input id="o-sw-warn" type="number" min="1" max="100">
-      <label>Swap Crit %</label><input id="o-sw-crit" type="number" min="1" max="100">
-      <label>Browser Label</label><input id="o-br-lbl" placeholder="Optional override">
-      <label>Browser URL</label><input id="o-br-url" placeholder="Optional override">
+      <label>Models Dir</label><input id="o-models-dir" data-help="Models Directory: Directory containing model folders with .gguf files (default: ~/ai/models/llm-cc).">
+      <label>State Dir</label><input id="o-state-dir" data-help="State Directory: Directory for runtime PID files, logs, and router-presets.ini (default: ~/.local/state/llm-cc)."><label>Refresh (ms)</label><input id="o-refresh" type="number" min="200" max="10000" step="100" data-help="Refresh Interval (ms): Polling interval for status, socket health, memory/VRAM bars, KV context slots, and live logs (200–10000 ms).">
+      <label>Swap Warn %</label><input id="o-sw-warn" data-help="Swap Space Warning (%): Swap usage threshold at which the memory bar shifts to warning orange (1–99%)." type="number" min="1" max="100">
+      <label>Swap Crit %</label><input id="o-sw-crit" data-help="Swap Space Critical (%): Swap usage threshold at which the memory bar shifts to critical red (must exceed Swap Warn %)." type="number" min="1" max="100">
+      <label>Browser Label</label><input id="o-br-lbl" data-help="Browser Button Label: Custom label for the browser button next to Open WebUI (leave empty for service label)." placeholder="Optional override">
+      <label>Browser URL</label><input id="o-br-url" data-help="Browser Button URL: Custom target URL opened by the browser button (leave empty for http://localhost:<webui-port>)." placeholder="Optional override">
     </div>
     <div id="opt-llama" class="opt-pane form-grid" style="display:none">
-      <label>Binary</label><input id="o-l-bin">
-      <label>Host / Port</label><div style="display:flex;gap:6px"><input id="o-l-host"><input id="o-l-port" type="number"></div>
-      <label>Alias</label><input id="o-l-alias">
-      <label>Default Ctx</label><input id="o-l-ctx" type="number" step="1024">
-      <label>Temp / Top-P</label><div style="display:flex;gap:6px"><input id="o-l-temp" type="number" step="0.05"><input id="o-l-topp" type="number" step="0.05"></div>
-      <label>Top-K / Min-P</label><div style="display:flex;gap:6px"><input id="o-l-topk" type="number"><input id="o-l-minp" type="number" step="0.01"></div>
-      <label>Cache Reuse</label><input id="o-l-cache" type="number" step="64">
-      <label>Global Args</label><input id="o-l-args">
-      <label>Router Max / Margin</label><div style="display:flex;gap:6px"><input id="o-l-rmax" type="number"><input id="o-l-rmem" type="number" title="router_memory_margin_mib"></div>
+      <label>Binary</label><input id="o-l-bin" data-help="llama-server Binary: Executable name in PATH or full filesystem path to llama-server.">
+      <label>Host / Port</label><div style="display:flex;gap:6px"><input id="o-l-host" data-help="Bind Host: Network interface address for llama-server (0.0.0.0 = all interfaces, 127.0.0.1 = localhost only)."><input id="o-l-port" data-help="Port: TCP port for the OpenAI-compatible llama.cpp API (default: 8080)." type="number"></div>
+      <label>Alias</label><input id="o-l-alias" data-help="Default Alias: Model identifier advertised by llama-server in single-model mode (default: llm-cc).">
+      <label>Default Ctx</label><input id="o-l-ctx" data-help="Default Context Size: Fallback context length (-c) when not set in model.conf (default: 32768)." type="number" step="1024">
+      <label>Temp / Top-P</label><div style="display:flex;gap:6px"><input id="o-l-temp" data-help="Default Temperature: Fallback sampling temperature (--temp). Lower (0.1–0.3) is deterministic; higher (0.7–1.0) is varied." type="number" step="0.05"><input id="o-l-topp" data-help="Default Top-P: Fallback nucleus sampling probability threshold (--top-p, default: 0.90)." type="number" step="0.05"></div>
+      <label>Top-K / Min-P</label><div style="display:flex;gap:6px"><input id="o-l-topk" data-help="Default Top-K: Fallback top-k token cutoff (--top-k, default: 40; 0 disables)." type="number"><input id="o-l-minp" data-help="Default Min-P: Fallback minimum relative token probability threshold (--min-p, default: 0.05)." type="number" step="0.01"></div>
+      <label>Cache Reuse</label><input id="o-l-cache" data-help="Default Cache Reuse: Minimum chunk size in tokens for prompt cache reuse (--cache-reuse, default: 256)." type="number" step="64">
+      <label>Global Args</label><input id="o-l-args" data-help="Global Extra Args: CLI flags appended to every llama-server launch (e.g. -fa on -ngl 99).">
+      <label>Router Max / Margin</label><div style="display:flex;gap:6px"><input id="o-l-rmax" data-help="Router Max Loaded Models (--models-max): Max models kept loaded simultaneously in Router Mode (1 prevents OOM)." type="number"><input id="o-l-rmem" type="number" title="router_memory_margin_mib" data-help="Router Memory Margin (MiB) (--models-memory-margin): Free memory reserve before evicting older models. AMD UMA / Strix Halo tip: add ~8192–12288 MiB for host RAM + OS reserve."></div>
     </div>
     <div id="opt-web" class="opt-pane form-grid" style="display:none">
-      <label>Web Bind Host</label><input id="o-w-host" placeholder="127.0.0.1 or 0.0.0.0">
-      <label>Web Port</label><input id="o-w-port" type="number">
-      <label>Access Token</label><div style="display:flex;gap:6px"><input id="o-w-tok" placeholder="Leave empty to disable auth"><button onclick="document.getElementById('o-w-tok').value=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)">Random</button></div>
+      <label>Web Bind Host</label><input id="o-w-host" data-help="Web Bind Host: Interface for the headless Web UI (127.0.0.1 = local only, 0.0.0.0 = LAN/VPN — set an access token when exposing!)." placeholder="127.0.0.1 or 0.0.0.0">
+      <label>Web Port</label><input id="o-w-port" data-help="Web Port: TCP port for the built-in Python HTTP control server (default: 8099)." type="number">
+      <label>Access Token</label><div style="display:flex;gap:6px"><input id="o-w-tok" data-help="Access Token: Bearer/cookie secret protecting the Web UI API (leave empty to disable authentication)." placeholder="Leave empty to disable auth"><button onclick="document.getElementById('o-w-tok').value=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)">Random</button></div>
     </div>
     <div id="opt-services" class="opt-pane" style="display:none;max-height:360px;overflow-y:auto"></div>
     <div id="opt-custom" class="opt-pane" style="display:none;max-height:360px;overflow-y:auto">
@@ -212,16 +230,21 @@
       </div>
       <div id="opt-custom-list" style="display:grid;gap:8px"></div>
     </div>
-    <p id="opt-err" style="color:var(--red);font-size:12px"></p>
+    <div style="margin-top:10px;border:1px solid var(--border);border-radius:6px;padding:8px 10px;background:#101216">
+      <div style="font-size:11px;font-weight:600;color:var(--accent);margin-bottom:2px">Parameter Help</div>
+      <div id="opt-help-box" style="font-size:12px;color:var(--muted);min-height:32px;line-height:1.4">Focus or hover over any parameter field to view its explanation and recommended range.</div>
+    </div>
+    <p id="opt-err" style="color:var(--red);font-size:12px;margin:8px 0 0 0"></p>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
-      <button onclick="document.getElementById('opt-modal').style.display='none'">Cancel</button>
-      <button class="primary" onclick="saveOptionsModal()">Save Options</button>
+      <button type="button" onclick="validateOptionsModal(false)">Validate</button>
+      <button type="button" onclick="document.getElementById('opt-modal').style.display='none'">Cancel</button>
+      <button type="button" class="primary" onclick="saveOptionsModal()">Save &amp; Apply</button>
     </div>
   </div>
 </div>
 
 <script>
-let selectedModel = null, activeLog = 'llama', logOffsets = {}, logBuffers = {}, lastStatus = null;
+let selectedModel = null, activeLog = 'llama', logOffsets = {}, logBuffers = {}, lastStatus = null, instKey = '', instTimer = null, uninstKey = '';
 const fmtB = b => { for (const u of ['B','KB','MB','GB','TB']) { if (b < 1024) return b.toFixed(1)+' '+u; b /= 1024; } return b.toFixed(1)+' PB'; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -341,60 +364,120 @@ async function deleteModel() {
   if (!r.ok) alert(r.data.error || 'Delete failed'); else { selectedModel = null; poll(); }
 }
 async function toggleSvc(key, enabled) { await api('/api/services/toggle', { key, enabled }); poll(); }
+let hfData = null, hfSortCol = 'name', hfSortAsc = true, hfSelected = new Set(), hfTimer = null, instKey = '', instTimer = null, uninstKey = '';
 function openDownloadModal() { document.getElementById('dl-modal').style.display = 'flex'; }
-let hfData = null, hfSort = 'name', instKey = '', instTimer = null, uninstKey = '';
-function renderHfFiles() {
-  if (!hfData) return;
-  const files = [...hfData.files].sort((a,b) => hfSort==='size' ? (b.size_bytes - a.size_bytes) : a.filename.localeCompare(b.filename));
-  const resEl = document.getElementById('hf-results');
-  resEl.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-      <div><label style="font-size:12px;color:var(--muted)">Target Folder</label><input id="hf-folder" value="${esc(hfData.suggested_folder)}"></div>
-      <div><label style="font-size:12px;color:var(--muted)">Description</label><input id="hf-desc" value="${esc(hfData.suggested_folder)}"></div>
-    </div>
-    <div style="display:flex;gap:8px;margin-bottom:6px;font-size:12px">
-      <button onclick="hfSort='name';renderHfFiles()">Sort: Name</button>
-      <button onclick="hfSort='size';renderHfFiles()">Sort: Size</button>
-      <button onclick="document.querySelectorAll('.hf-chk').forEach(c=>c.checked=false)">Clear All</button>
-    </div>`
-    + files.map(f => `<label style="display:flex;gap:8px;padding:4px 0;align-items:center">
-      <input type="checkbox" class="hf-chk" value="${esc(f.filename)}" onchange="onHfCheck(this)" style="width:auto">
-      <span style="flex:1">${esc(f.filename)} ${f.is_mmproj?'<small style="color:var(--accent)">[Vision]</small>':''}</span>
-      <small style="color:var(--muted)">${esc(f.size_human)}</small></label>`).join('')
-    + `<div style="margin-top:8px"><button class="primary" onclick="startHfDl('${esc(hfData.repo_id)}')">Download &amp; Create Config</button></div>`;
+function closeDownloadModal() { if (!hfTimer) document.getElementById('dl-modal').style.display = 'none'; }
+function toggleHfSort(col) { if (hfSortCol === col) hfSortAsc = !hfSortAsc; else { hfSortCol = col; hfSortAsc = (col === 'name'); } renderHfFiles(); }
+function onHfToggle(fn, checked) {
+  const isMm = fn.toLowerCase().includes('mmproj'), sp = fn.match(/^(.+)-(\d{5})-of-(\d{5})\.gguf$/i);
+  if (isMm) { [...hfSelected].forEach(x => { if (x.toLowerCase().includes('mmproj')) hfSelected.delete(x); }); if (checked) hfSelected.add(fn); }
+  else if (!checked && sp) { hfSelected.delete(fn); }
+  else { [...hfSelected].forEach(x => { if (!x.toLowerCase().includes('mmproj')) hfSelected.delete(x); }); if (checked) { if (sp) { (hfData?.files||[]).forEach(f => { if (f.filename.startsWith(sp[1]+'-') && f.filename.endsWith('-of-'+sp[3]+'.gguf')) hfSelected.add(f.filename); }); } else hfSelected.add(fn); } }
+  renderHfFiles(true);
 }
-function onHfCheck(el) {
-  const m = el.value.match(/^(.*)-\d{5}-of-(\d{5})\.gguf$/i);
-  if (m) document.querySelectorAll('.hf-chk').forEach(c => { if (c.value.startsWith(m[1]+'-') && c.value.endsWith('-of-'+m[2]+'.gguf')) c.checked = el.checked; });
+function renderHfFiles(keepInputs = false) {
+  if (!hfData) return;
+  const prevFolder = keepInputs ? document.getElementById('hf-folder')?.value : null, prevDesc = keepInputs ? document.getElementById('hf-desc')?.value : null;
+  const dir = hfSortAsc ? 1 : -1;
+  const files = [...hfData.files].sort((a, b) => hfSortCol === 'sel' ? dir * (Number(hfSelected.has(b.filename)) - Number(hfSelected.has(a.filename))) : (hfSortCol === 'size' ? dir * (a.size_bytes - b.size_bytes) : dir * a.filename.localeCompare(b.filename)));
+  const selObjs = (hfData.files || []).filter(f => hfSelected.has(f.filename));
+  const totBytes = selObjs.reduce((acc, f) => acc + (f.size_bytes || 0), 0);
+  const splitCount = selObjs.filter(f => /-\d{5}-of-\d{5}\.gguf$/i.test(f.filename)).length;
+  let folderVal = prevFolder ?? '', descVal = prevDesc ?? '';
+  if (selObjs.length) {
+    const ref = (selObjs.find(f => !f.is_mmproj) || selObjs[0]).filename, parts = ref.split('/'), base = parts.pop().replace(/-\d{5}-of-\d{5}\.gguf$|\.gguf$/i, ''), pfx = parts[0] || '';
+    folderVal = ((pfx && !base.toLowerCase().includes(pfx.toLowerCase())) ? `${pfx}-${base}` : base).toLowerCase();
+    descVal = (pfx ? `${pfx}: ${base}` : base) + (selObjs.some(f => f.is_mmproj) ? ' (Vision)' : '');
+  }
+  const availMem = hfData.is_uma ? (hfData.free_ram || 0) : ((hfData.gpu_free || 0) || (hfData.free_ram || 0));
+  const memLabel = hfData.is_uma ? 'Free Unified RAM' : (hfData.gpu_total > 0 ? 'Free VRAM' : 'Free RAM');
+  const fitOk = totBytes === 0 || availMem === 0 || (totBytes * 1.15 <= availMem);
+  const arrow = c => hfSortCol === c ? (hfSortAsc ? ' ▲' : ' ▼') : '';
+  document.getElementById('hf-results').innerHTML = `
+    <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:8px">
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="background:#121418;position:sticky;top:0"><th style="width:64px;cursor:pointer" onclick="toggleHfSort('sel')">Select${arrow('sel')}</th><th style="cursor:pointer" onclick="toggleHfSort('name')">GGUF File${arrow('name')}</th><th style="width:96px;text-align:right;cursor:pointer" onclick="toggleHfSort('size')">Size${arrow('size')}</th></tr></thead>
+        <tbody>${files.map(f => `<tr style="cursor:pointer" onclick="if(event.target.tagName!=='INPUT')onHfToggle('${esc(f.filename)}',!hfSelected.has('${esc(f.filename)}'))"><td style="text-align:center"><input type="checkbox" ${hfSelected.has(f.filename)?'checked':''} onchange="onHfToggle('${esc(f.filename)}',this.checked)" style="width:auto"></td><td><code>${esc(f.filename)}</code> ${f.is_mmproj?'<small style="color:var(--accent)">[Vision mmproj]</small>':''} ${/-\d{5}-of-\d{5}\.gguf$/i.test(f.filename)?'<small style="color:var(--muted)">[Split]</small>':''}</td><td style="text-align:right;color:var(--muted)">${esc(f.size_human)}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;margin-bottom:8px;color:var(--muted)">
+      <span>Selected: <b style="color:var(--text)">${selObjs.length}</b> file(s) • Total: <b style="color:var(--text)">${totBytes>0?fmtB(totBytes):'0 B'}</b>${splitCount>1?` • <span style="color:var(--accent)">${splitCount} split shards auto-grouped</span>`:''}</span>
+      <span>${memLabel}: <b>${fmtB(availMem)}</b> ${totBytes>0?(fitOk?'<span style="color:var(--green)">(fits comfortably)</span>':'<span style="color:#f59e0b">(tight — may need partial offload)</span>'):''}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <div><label style="font-size:11px;color:var(--muted)">Folder Name</label><input id="hf-folder" value="${esc(folderVal)}" placeholder="auto-filled on selection"></div>
+      <div><label style="font-size:11px;color:var(--muted)">Description</label><input id="hf-desc" value="${esc(descVal)}" placeholder="auto-filled on selection"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <button onclick="hfSelected.clear();renderHfFiles()">Clear Selection</button>
+      <button class="primary" id="btn-hf-dl" ${selObjs.length===0?'disabled':''} onclick="startHfDl('${esc(hfData.repo_id)}',${totBytes})">Download &amp; Create Config</button>
+    </div>`;
 }
 async function searchHf() {
-  const resEl = document.getElementById('hf-results'); resEl.textContent = 'Fetching…';
-  const r = await api('/api/hf/search', { repo_id: document.getElementById('hf-repo').value });
-  if (!r.ok) { resEl.innerHTML = `<span style="color:var(--red)">${esc(r.data.error)}</span>`; return; }
-  hfData = r.data; renderHfFiles();
+  const resEl = document.getElementById('hf-results'), btn = document.getElementById('btn-hf-fetch');
+  btn.disabled = true; resEl.innerHTML = '<span style="font-size:12px;color:var(--muted)">Fetching file list…</span>';
+  try {
+    const r = await api('/api/hf/search', { repo_id: document.getElementById('hf-repo').value });
+    if (!r.ok) { resEl.innerHTML = `<span style="color:var(--red);font-size:12px">${esc(r.data.error)}</span>`; return; }
+    hfData = r.data; hfSelected.clear();
+    document.getElementById('hf-token-badge').innerHTML = hfData.has_token ? '<span style="color:var(--green)">● HF Token active</span>' : '○ Public HF access (no token)';
+    if (!hfData.files.length) { resEl.innerHTML = '<span style="font-size:12px;color:var(--muted)">No .gguf files found in this repository.</span>'; return; }
+    renderHfFiles();
+  } finally { btn.disabled = false; }
+}
+let instMeta = null;
+function refreshInstallPlan() {
+  if (!instMeta) return;
+  const d = instMeta, k = d.key, scfg = d.scfg || {}, useUv = d.has_uv ? true : Boolean(document.querySelector('input[name="inst-env"]:checked')?.value === 'uv'), lines = [];
+  if (!d.has_uv && useUv) lines.push("• Install 'uv' package manager into ~/.local/bin/uv");
+  if (k === 'webui') { lines.push(`• Install 'open-webui' into ${useUv ? '~/.local/share/uv/tools/open-webui' : '~/.local/share/llm-cc/venvs/open-webui'}`); lines.push(`• Configure [services.ui.open-webui] in ~/.config/llm-cc/config.toml (port ${scfg.port || 3000})`); }
+  else if (k === 'tts') {
+    const q = document.getElementById('inst-tts-q')?.value || 'medium', qInfo = (d.quality_info || {})[q];
+    if (qInfo && document.getElementById('inst-q-hint')) document.getElementById('inst-q-hint').textContent = qInfo[1];
+    const sel = [...document.querySelectorAll('.inst-voice:checked')].map(c => (d.piper_voices||[]).find(v => v.id === c.value)).filter(Boolean);
+    lines.push(`• Install Piper TTS + local API dependencies into ${useUv ? '~/.local/share/uv/tools/piper-tts' : '~/.local/share/llm-cc/venvs/piper-tts'}`);
+    lines.push(`• Download ${sel.length} voice(s) into ${scfg.voices_dir || '~/ai/piper-voices'}:`);
+    sel.forEach(v => { const rq = v.qualities.includes(q) ? q : (v.qualities.includes('medium') ? 'medium' : v.qualities[0]); lines.push(`    - ${v.base}-${rq}.onnx${rq !== q ? ' (fallback: ' + rq + ')' : ''}`); });
+    lines.push('• Configure [services.tts.piper] and [services.tts.piper.voices] in config.toml');
+    document.getElementById('btn-inst-start').disabled = sel.length === 0;
+  } else if (k === 'whisper') {
+    const mk = document.getElementById('inst-wh-model')?.value || 'large-v3-turbo';
+    if (d.native_whisper) lines.push(`• Download GGML model '${mk}' into ~/ai/whisper-models/`);
+    else { lines.push("• Install 'faster-whisper' server wrapper into ~/.local/bin/whisper-server"); lines.push(`• Download Whisper '${mk}' weights into ~/ai/whisper-models/hf-cache`); }
+    lines.push('• Configure [services.stt.whisper] in ~/.config/llm-cc/config.toml');
+  } else if (k === 'searxng') {
+    const wd = scfg.working_dir || '~/ai/searxng';
+    lines.push(`• Clone SearXNG into ${wd} and create ${wd}/.venv`, `• Generate ${wd}/settings.yml with JSON search format & random secret_key`, '• Configure [services.search.searxng] in ~/.config/llm-cc/config.toml');
+  }
+  lines.push('\nAll changes stay strictly inside your home directory (no root/sudo required).');
+  document.getElementById('inst-plan').textContent = lines.join('\n');
 }
 async function openInstallModal(key, label) {
-  instKey = key; document.getElementById('inst-title').textContent = 'Install ' + label;
-  document.getElementById('inst-log').textContent = ''; document.getElementById('inst-step').textContent = '';
-  const r = await api('/api/install/options/' + encodeURIComponent(key));
-  let h = `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="inst-uv" ${r.data.has_uv?'checked':'disabled'} style="width:auto">Use <code>uv</code> (faster isolated tool environment)</label>`;
+  instKey = key; document.getElementById('inst-title').textContent = 'Install ' + label; document.getElementById('inst-log').textContent = ''; document.getElementById('inst-step').textContent = '';
+  document.getElementById('btn-inst-start').disabled = false; document.getElementById('btn-inst-cancel').disabled = true;
+  const r = await api('/api/install/options/' + encodeURIComponent(key)), d = instMeta = r.data;
+  let h = `<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">1. Python Environment Method</div>`;
+  h += d.has_uv ? `<div style="font-size:12px;color:var(--muted)">Detected <code>uv</code> at <code>${esc(d.uv_path)}</code>. Isolated environments will be managed via uv.</div>` : `<div style="font-size:12px;color:var(--muted);margin-bottom:6px"><code>uv</code> is not installed yet. Choose how Python packages should be installed:</div><label style="display:flex;gap:6px;font-size:12px;margin-bottom:4px;cursor:pointer"><input type="radio" name="inst-env" value="uv" checked onchange="refreshInstallPlan()" style="width:auto">Install <code>uv</code> to <code>~/.local/bin/uv</code> (Recommended, fast &amp; isolated)</label><label style="display:flex;gap:6px;font-size:12px;cursor:pointer"><input type="radio" name="inst-env" value="venv" onchange="refreshInstallPlan()" style="width:auto">Use built-in <code>python3 -m venv</code> in <code>~/.local/share/llm-cc/venvs</code></label>`;
+  h += `</div>`;
   if (key === 'whisper') {
-    h += `<label>Whisper Model</label><select id="inst-wh-model" style="background:#121418;color:var(--text);border:1px solid var(--border);padding:6px;border-radius:6px">${(r.data.whisper_models||[]).map(m=>`<option value="${esc(m.id)}">${esc(m.label)} (${esc(m.size)})</option>`).join('')}</select>`;
+    const msg = d.native_whisper ? `Native <code>whisper-server</code> found at <code>${esc(d.native_whisper)}</code> (only model download needed).` : `No native <code>whisper-server</code> found. A Python wrapper (<code>faster-whisper</code>) will be installed to <code>~/.local/bin/whisper-server</code> (no cmake needed).`;
+    h += `<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">2. Whisper Backend &amp; Model</div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">${msg}</div><select id="inst-wh-model" onchange="refreshInstallPlan()">${(d.whisper_models||[]).map(m=>`<option value="${esc(m.key)}">${esc(m.label)}</option>`).join('')}</select></div>`;
   } else if (key === 'tts') {
-    h += `<div style="max-height:140px;overflow:auto;border:1px solid var(--border);padding:6px;border-radius:6px">${(r.data.piper_voices||[]).map(v=>`<label style="display:flex;gap:6px;font-size:12px"><input type="checkbox" class="inst-voice" value="${esc(v.id)}" ${v.default?'checked':''} style="width:auto">${esc(v.label)}</label>`).join('')}</div>`;
+    const qi = d.quality_info || {}, ll = d.language_labels || {}, defLang = String((d.scfg||{}).default_lang || 'de').toLowerCase();
+    h += `<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px"><div style="font-size:12px;font-weight:600;margin-bottom:6px">2. Voice Quality &amp; Language Selection</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px"><div><label style="font-size:11px;color:var(--muted)">Global Voice Quality</label><select id="inst-tts-q" onchange="refreshInstallPlan()">${Object.entries(qi).map(([qk,qv])=>`<option value="${esc(qk)}" ${qk==='medium'?'selected':''}>${esc(qv[0])}</option>`).join('')}</select></div><div><label style="font-size:11px;color:var(--muted)">Fallback Language</label><select id="inst-tts-lang">${Object.entries(ll).map(([lc,lb])=>`<option value="${esc(lc)}" ${lc===defLang?'selected':''}>${esc(lb)}</option>`).join('')}</select></div></div><div id="inst-q-hint" style="font-size:11px;font-style:italic;color:var(--muted);margin-bottom:6px"></div><div style="max-height:130px;overflow:auto;border:1px solid var(--border);padding:6px;border-radius:6px">${(d.piper_voices||[]).map(v=>`<label style="display:flex;gap:6px;font-size:12px;padding:2px 0;cursor:pointer"><input type="checkbox" class="inst-voice" value="${esc(v.id)}" ${v.default?'checked':''} onchange="refreshInstallPlan()" style="width:auto">${esc(v.label)} <span style="color:var(--muted)">[${esc(v.qualities.join(', '))}]</span></label>`).join('')}</div></div>`;
+  } else if (key === 'searxng') {
+    h += `<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">2. Local Metasearch Configuration</div><div style="font-size:12px;color:var(--muted)">Sets up a local SearXNG instance with JSON API output enabled so Open WebUI can run private web searches without external API keys.</div></div>`;
   }
-  document.getElementById('inst-opts').innerHTML = h;
-  document.getElementById('inst-modal').style.display = 'flex';
+  document.getElementById('inst-opts').innerHTML = h; refreshInstallPlan(); document.getElementById('inst-modal').style.display = 'flex';
 }
 async function runInstall() {
   const voices = [...document.querySelectorAll('.inst-voice:checked')].map(c => c.value);
-  const wm = document.getElementById('inst-wh-model');
-  const r = await api('/api/install/start', { key: instKey, use_uv: document.getElementById('inst-uv').checked, auto_start: document.getElementById('inst-autostart').checked, whisper_model: wm ? wm.value : 'large-v3-turbo', voices });
+  const wm = document.getElementById('inst-wh-model'), tq = document.getElementById('inst-tts-q'), tl = document.getElementById('inst-tts-lang');
+  const useUv = instMeta?.has_uv ? true : Boolean(document.querySelector('input[name="inst-env"]:checked')?.value === 'uv');
+  const r = await api('/api/install/start', { key: instKey, use_uv: useUv, auto_start: document.getElementById('inst-autostart').checked, whisper_model: wm ? wm.value : 'large-v3-turbo', quality: tq ? tq.value : 'medium', default_lang: tl ? tl.value : 'de', voices });
   if (!r.ok) { alert(r.data.error || r.data.message); return; }
   document.getElementById('btn-inst-start').disabled = true; document.getElementById('btn-inst-cancel').disabled = false;
-  instTimer = setInterval
-
-
-(async () => {
+  instTimer = setInterval(async () => {
     const s = await api('/api/install/status');
     document.getElementById('inst-step').textContent = s.data.step || '';
     const box = document.getElementById('inst-log'); box.textContent = s.data.log || ''; box.scrollTop = box.scrollHeight;
@@ -403,16 +486,53 @@ async function runInstall() {
 }
 async function cancelInstall() { await api('/api/install/cancel', {}); }
 function closeInstallModal() { if (instTimer) clearInterval(instTimer); document.getElementById('inst-modal').style.display = 'none'; }
-async function openUninstallModal(key, label) { uninstKey = key; document.getElementById('uninst-title').textContent = 'Uninstall ' + label; document.getElementById('uninst-data').checked = false; document.getElementById('uninst-modal').style.display = 'flex'; previewUninstall(); }
+function closeUninstallModal() { if (!document.getElementById('btn-uninst-run').disabled) document.getElementById('uninst-modal').style.display = 'none'; }
+async function openUninstallModal(key, label) { uninstKey = key; document.getElementById('uninst-title').textContent = 'Uninstall ' + label; document.getElementById('uninst-data').checked = false; document.getElementById('uninst-err').textContent = ''; document.getElementById('uninst-targets').textContent = 'Loading removal plan…'; document.getElementById('btn-uninst-run').disabled = false; document.getElementById('btn-uninst-run').textContent = 'Uninstall Now'; document.getElementById('uninst-modal').style.display = 'flex'; await previewUninstall(); }
 async function previewUninstall() {
-  const r = await api('/api/uninstall/preview', { key: uninstKey, include_data: document.getElementById('uninst-data').checked });
-  document.getElementById('uninst-targets').textContent = [...(r.data.cmds||[]), ...(r.data.paths||[])].join('\n') || 'Only config section will be removed.';
+  if (!uninstKey) return;
+  try {
+    const r = await api('/api/uninstall/preview', { key: uninstKey, include_data: document.getElementById('uninst-data').checked });
+    if (!r.ok) { document.getElementById('uninst-err').textContent = r.data.error || 'Preview failed'; return; }
+    const d = r.data; if (d.title) document.getElementById('uninst-title').textContent = d.title;
+    if (d.data_label) document.getElementById('uninst-data-label').textContent = d.data_label;
+    document.getElementById('uninst-data-row').style.display = d.has_data_option === false ? 'none' : 'flex';
+    document.getElementById('uninst-targets').innerHTML = (d.lines || ['Planned removal actions:']).map((ln, i) => i === 0 ? `<div style="font-weight:600;margin-bottom:4px">${esc(ln)}</div>` : `<div style="color:${ln.includes('Keep external')?'var(--muted)':'#e5e7eb'};padding-left:4px">${esc(ln)}</div>`).join('');
+  } catch (e) { document.getElementById('uninst-err').textContent = String(e.message || e); }
 }
-async function runUninstall() { await api('/api/uninstall/run', { key: uninstKey, include_data: document.getElementById('uninst-data').checked }); document.getElementById('uninst-modal').style.display = 'none'; poll(); }
-async function startHfDl(repo_id) {
-  const files = [...document.querySelectorAll('.hf-chk:checked')].map(c => c.value);
-  const r = await api('/api/hf/download', { repo_id, folder: document.getElementById('hf-folder').value, files });
-  if (!r.ok) alert(r.data.error || 'Failed');
+async function runUninstall() {
+  if (!uninstKey) return;
+  const bRun = document.getElementById('btn-uninst-run'), bCan = document.getElementById('btn-uninst-cancel'), err = document.getElementById('uninst-err');
+  err.textContent = ''; bRun.disabled = true; bCan.disabled = true; bRun.textContent = 'Uninstalling…';
+  try {
+    const r = await api('/api/uninstall/run', { key: uninstKey, include_data: document.getElementById('uninst-data').checked });
+    if (!r.ok) { err.textContent = r.data.error || 'Uninstall failed'; return; }
+    document.getElementById('uninst-modal').style.display = 'none'; await poll();
+  } catch (e) { err.textContent = String(e.message || e); }
+  finally { bRun.disabled = false; bCan.disabled = false; bRun.textContent = 'Uninstall Now'; }
+}
+async function cancelHfDl() { await api('/api/hf/cancel', {}); document.getElementById('hf-prog').textContent = 'Cancelling download…'; }
+async function startHfDl(repo_id, total_bytes = 0) {
+  const files = [...hfSelected], folder = document.getElementById('hf-folder').value.trim(), description = document.getElementById('hf-desc').value.trim();
+  const r = await api('/api/hf/download', { repo_id, folder, description, files, total_bytes });
+  if (!r.ok) { alert(r.data.error || r.data.message || 'Failed'); return; }
+  document.getElementById('hf-prog-wrap').style.display = 'block';
+  document.getElementById('btn-hf-cancel').style.display = 'inline-block';
+  document.getElementById('btn-hf-dl').disabled = true; document.getElementById('btn-hf-fetch').disabled = true;
+  hfTimer = setInterval(async () => {
+    const st = await api('/api/status');
+    const dl = st.data.download || {};
+    const tot = dl.total_bytes || total_bytes || 0, done = dl.done_bytes || 0, pct = tot > 0 ? Math.min(100, (done / tot) * 100) : 0;
+    document.getElementById('hf-prog-bar').style.width = pct.toFixed(1) + '%';
+    document.getElementById('hf-prog').textContent = `[${dl.file_idx||1}/${dl.file_count||files.length}] ${dl.current_file||''}: ${fmtB(done)}${tot>0?' / '+fmtB(tot)+' ('+pct.toFixed(1)+'%)':''}${dl.speed_bps?' • '+fmtB(dl.speed_bps)+'/s':''}`;
+    if (!dl.active) {
+      clearInterval(hfTimer); hfTimer = null;
+      document.getElementById('btn-hf-cancel').style.display = 'none';
+      document.getElementById('btn-hf-fetch').disabled = false;
+      if (document.getElementById('btn-hf-dl')) document.getElementById('btn-hf-dl').disabled = false;
+      if (dl.status === 'done') { document.getElementById('hf-prog').textContent = 'Download completed & model.conf created!'; poll(); }
+      else if (dl.error) { document.getElementById('hf-prog').innerHTML = `<span style="color:var(--red)">Stopped: ${esc(dl.error)}</span>`; }
+    }
+  }, 600);
 }
 async function openConfigModal() {
   const r = await api('/api/config');

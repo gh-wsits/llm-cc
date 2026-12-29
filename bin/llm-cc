@@ -436,7 +436,7 @@ class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin
     def _on_open_about(self, *_):
         about = Gtk.AboutDialog(transient_for=self.window, modal=True, use_header_bar=True)
         about.set_program_name("LLM Control Center")
-        about.set_version("2.0.3")
+        about.set_version("2.1.0")
         about.set_comments(
             "Native GTK3 Control Center for local llama.cpp models\n"
             "and optional companion AI services on Linux."

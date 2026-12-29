@@ -119,6 +119,19 @@ def _collect_targets(key: str, scfg: dict, include_data: bool) -> tuple[list[Pat
 
     return [p for p in paths if p.exists()], cmds
 
+def describe_uninstall(service_key: str, scfg: dict, include_data: bool) -> dict:
+    paths, cmds = _collect_targets(service_key, scfg, include_data)
+    managed_paths, _ = _collect_targets(service_key, scfg, include_data=False)
+    sec = common.llm_config.get_service_section(service_key)
+    external_only = not cmds and not managed_paths
+    lines = ["Planned removal actions:"]
+    lines += [f"• Run: {' '.join(c)}" for c in cmds]
+    lines += [f"• Delete: {p}" for p in paths]
+    if external_only:
+        lines.append("• Keep external/system-wide installation untouched (only llm-cc config will be removed)")
+    lines.append(f"• Remove [{sec}]{f' and [{sec}.voices]' if service_key == 'tts' else ''} from ~/.config/llm-cc/config.toml")
+    return {"key": service_key, "title": f"Uninstall {TITLES.get(service_key, service_key)}", "has_data_option": service_key in DATA_CHECKBOX_LABELS, "data_label": DATA_CHECKBOX_LABELS.get(service_key, "Also delete service data directory"), "cmds": [" ".join(c) for c in cmds], "paths": [str(p) for p in paths], "external_only": external_only, "lines": lines}
+
 def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_uninstalled=None) -> bool:
     cfg = llm_config.load_config()
     scfg = common.llm_config.get_service_cfg(cfg, service_key)
