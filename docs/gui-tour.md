@@ -8,17 +8,14 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ![LLM Control Center Main Window](screenshot.png)
 
-* **Left Panel — Model Management & Server Control:**
-  * Browse local model directories in `models_dir`, inspect file size, context length, Vision (`mmproj`) support, and live runtime status (`Active`, `Loaded`, `Loading…`, or `Router`).
-  * Expand **Model Configuration (`model.conf`)** to adjust per-model context window (`CTX_SIZE`), sampling values (`TEMP`, `TOP_P`, `TOP_K`, `MIN_P`), prompt cache reuse, or custom `llama-server` flags.
-  * Launch either a single model (**Start Model**) or multi-model on-demand routing (**Start Router**).
-* **Segmented Memory & KV Context Bars:**
-  * **System Memory Bar:** Separates **RAM** (blue), **VRAM/GTT** (purple, without double-counting AMD Unified Memory), **Free** memory, **OS Reserve**, and **Swap** (amber/orange/red early OOM indicator).
-  * **Model & KV Context Bar:** Displays model weights, active KV context tokens (`/slots`), and pre-allocated KV cache.
-* **Right Panel — Companion Services & Multi-Row Live Logs:**
-  * Toggle **Piper TTS**, **Whisper STT**, **Open WebUI**, **SearXNG Search**, and any custom services independently, with status icons indicating stopped, starting, ready, or error states.
-  * Web frontends with a configured URL provide a **Launch** button right next to their switch once the port is reachable.
-  * Live logs stream incrementally in automatically wrapping multi-row tabs so narrowing the window never clips controls.
+| Area | Key Capabilities |
+| :--- | :--- |
+| **Left Panel — Models & Server** | Browse `models_dir` with file size, context length, Vision (`mmproj`) support, and live status (`Active`, `Loaded`, `Loading…`, `Router`). Launch either a single model (**Start Model**) or dynamic on-demand routing (**Start Router**). |
+| **Per-Model Config (`model.conf`)** | Expandable editor for per-model context window (`CTX_SIZE`), sampling (`TEMP`, `TOP_P`, `TOP_K`, `MIN_P`), prompt cache reuse, and custom `llama-server` flags. |
+| **System Memory Bar** | Separates **RAM** (blue), **VRAM/GTT** (purple, without double-counting AMD Unified Memory), **Free** memory, **OS Reserve**, and **Swap** (amber/orange/red early OOM warning). |
+| **Model & KV Context Bar** | Breaks down loaded model weights, active KV context tokens (`/slots`), and pre-allocated KV cache. |
+| **Right Panel — Companion Services** | Toggle **Piper TTS**, **Whisper STT**, **Open WebUI**, **SearXNG**, and custom services with stopped/starting/ready/error indicators—plus a **Launch** button for web UIs once reachable. |
+| **Multi-Row Live Logs** | Incremental log streaming in automatically wrapping tabs so narrowing the window never clips controls. |
 
 ---
 
@@ -26,9 +23,9 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ![Hugging Face GGUF Model Downloader](Download_Model.png)
 
-* Enter any Hugging Face repository ID (for example `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`) and click **Fetch Files**.
-* Split GGUF shards (`-00001-of-00003.gguf`) are grouped automatically, and compatible `mmproj` Vision projectors can be included with one click.
-* Upon completion, `llm-cc` creates a ready-to-use `model.conf` inside your models directory.
+* **Repository Lookup:** Enter any Hugging Face repository ID (e.g., `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`) and click **Fetch Files**.
+* **Smart Shard & Vision Grouping:** Split GGUF shards (`-00001-of-00003.gguf`) are grouped automatically, and compatible `mmproj` Vision projectors can be included with one click.
+* **Ready to Run:** Creates a pre-configured `model.conf` inside `models_dir` as soon as the download completes.
 
 ---
 
@@ -36,9 +33,9 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ![Companion Service Installer Dialog](service_installer.png)
 
-* Click **Install** next to **Open WebUI**, **Whisper Speech-to-Text**, **Piper Text-to-Speech**, or **SearXNG Search** to provision each service in an isolated virtual environment (`uv` or `venv`) without manual terminal commands.
-* Live progress output and an optional **Start service after installation** toggle get new services running immediately.
-* Installed services can be cleanly removed at any time via the trash icon next to their switch (leaving system-wide binaries untouched).
+* **Isolated Setup:** Click **Install** next to **Open WebUI**, **Whisper STT**, **Piper TTS**, or **SearXNG** to provision each service in its own virtual environment (`uv` or `venv`) with zero manual CLI steps.
+* **Live Progress & Auto-Start:** Follow real-time installation logs and optionally enable **Start service after installation** to launch immediately.
+* **Clean Uninstall:** Remove installed environments anytime via the trash icon next to the service switch without touching system-wide packages.
 
 ---
 
@@ -46,5 +43,5 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ![Options Dialog — Custom Services & Presets](options_custom_services.png)
 
-* Open **⚙ Settings → Options…** to configure global paths, `llama-server` flags, default sampling parameters, multilingual Piper voice mappings, and custom background services—complete with plausibility checks before saving.
-* Under **Custom Services**, use **Add Preset…** to add pre-configured templates for **ComfyUI**, **Automatic1111 WebUI**, **InvokeAI**, **LiteLLM Proxy**, or **MCP OpenAPI Proxy**, complete with optional **Launch URL** buttons so you can switch cleanly between VRAM-heavy frontends.
+* **Validated Configuration:** Open **⚙ Settings → Options…** to edit global paths, `llama-server` flags, default sampling values, and multilingual Piper voice mappings with built-in plausibility checks before saving.
+* **One-Click Custom Service Presets:** Under **Custom Services**, click **Add Preset…** to add templates for **ComfyUI**, **Automatic1111 WebUI**, **InvokeAI**, **LiteLLM Proxy**, or **MCP OpenAPI Proxy**—complete with optional **Launch URL** buttons to switch cleanly between VRAM-heavy frontends.
