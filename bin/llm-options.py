@@ -35,7 +35,7 @@ class LLMOptionsDialog:
         self.dlg = Gtk.Dialog(
             title="LLM Control Center — Options",
             transient_for=parent,
-            flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
+            modal=True, destroy_with_parent=True,
             use_header_bar=True,
         )
         self.dlg.set_default_size(760, 600)
@@ -308,11 +308,11 @@ class LLMOptionsDialog:
         self.nb.append_page(sw, Gtk.Label(label="Companion Services"))
 
     CUSTOM_PRESETS = {
-        "comfyui": ("ComfyUI", 8188, "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"),
-        "a1111": ("Stable Diffusion WebUI", 7860, "~/ai/stable-diffusion-webui/webui.sh --listen --port 7860 --api"),
-        "invokeai": ("InvokeAI", 9090, "~/ai/invokeai/.venv/bin/invokeai-web --port 9090"),
-        "litellm": ("LiteLLM Proxy", 4000, "litellm --port 4000 --config ~/ai/litellm/config.yaml"),
-        "mcpo": ("MCP OpenAPI Proxy", 8095, "uvx mcpo --port 8095 -- npx -y @modelcontextprotocol/server-filesystem ~/ai"),
+        "comfyui": ("ComfyUI", 8188, "http://127.0.0.1:8188", "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"),
+        "a1111": ("Stable Diffusion WebUI", 7860, "http://127.0.0.1:7860", "~/ai/stable-diffusion-webui/webui.sh --listen --port 7860 --api"),
+        "invokeai": ("InvokeAI", 9090, "http://127.0.0.1:9090", "~/ai/invokeai/.venv/bin/invokeai-web --port 9090"),
+        "litellm": ("LiteLLM Proxy", 4000, "", "litellm --port 4000 --config ~/ai/litellm/config.yaml"),
+        "mcpo": ("MCP OpenAPI Proxy", 8095, "", "uvx mcpo --port 8095 -- npx -y @modelcontextprotocol/server-filesystem ~/ai"),
     }
 
     def _on_preset_changed(self, combo: Gtk.ComboBoxText):
@@ -325,8 +325,8 @@ class LLMOptionsDialog:
         while cid in existing:
             cid = f"{pid}_{n}"
             n += 1
-        label, port, cmd = self.CUSTOM_PRESETS[pid]
-        self._add_custom_entry(cid=cid, enabled=True, label=label, port=port, command=cmd, expanded=True)
+        label, port, url, cmd = self.CUSTOM_PRESETS[pid]
+        self._add_custom_entry(cid=cid, enabled=True, label=label, port=port, url=url, command=cmd, expanded=True)
         combo.set_active(0)
 
     def _build_custom_tab(self):
@@ -359,10 +359,10 @@ class LLMOptionsDialog:
         if isinstance(custom_root, dict):
             for cid, raw in custom_root.items():
                 if isinstance(raw, dict):
-                    self._add_custom_entry(str(cid), bool(raw.get("enabled", True)), str(raw.get("label", cid)), int(raw.get("port", 0) or 0), str(raw.get("command", "")), expanded=False)
+                    self._add_custom_entry(str(cid), bool(raw.get("enabled", True)), str(raw.get("label", cid)), int(raw.get("port", 0) or 0), str(raw.get("command", "")), url=str(raw.get("url", "") or "").strip(), expanded=False)
         self.nb.append_page(vbox, Gtk.Label(label="Custom Services"))
 
-    def _add_custom_entry(self, cid: str = "", enabled: bool = True, label: str = "", port: int = 8090, command: str = "", expanded: bool = False):
+    def _add_custom_entry(self, cid: str = "", enabled: bool = True, label: str = "", port: int = 8090, command: str = "", url: str = "", expanded: bool = False):
         disp_title = f"{label or cid or 'New Custom Service'}  ({'Enabled' if enabled else 'Disabled'} • Port {port})"
         exp = Gtk.Expander(label=f"<b>{disp_title}</b>", expanded=expanded, use_markup=True)
         g = Gtk.Grid(row_spacing=8, column_spacing=12, margin_start=14, margin_end=8, margin_top=8, margin_bottom=6)
@@ -385,6 +385,8 @@ class LLMOptionsDialog:
         spn_port = Gtk.SpinButton.new_with_range(0, 65535, 1)
         spn_port.set_value(port)
         r = self._add_row(g, r, "Port:", spn_port, "TCP port for socket health checks (1–65535), or 0 for background workers without a TCP port.")
+        ent_url = Gtk.Entry(text=url, placeholder_text="Optional browser URL (e.g. http://127.0.0.1:8188)")
+        r = self._add_row(g, r, "Launch URL:", ent_url, "Optional web UI URL; if set, a Launch button appears next to the service switch in the main window.")
         ent_cmd = Gtk.Entry(text=command, placeholder_text="Command (e.g. ~/ai/service/run.sh --port 8090)")
         r = self._add_row(g, r, "Command:", ent_cmd, "Shell command executed when starting this custom service (supports ~ and environment variables).")
 
@@ -397,7 +399,7 @@ class LLMOptionsDialog:
         ent_id.connect("changed", _update_title)
         spn_port.connect("value-changed", _update_title)
         chk_en.connect("toggled", _update_title)
-        rec = {"expander": exp, "id": ent_id, "label": ent_lbl, "port": spn_port, "enabled": chk_en, "cmd": ent_cmd}
+        rec = {"expander": exp, "id": ent_id, "label": ent_lbl, "port": spn_port, "url": ent_url, "enabled": chk_en, "cmd": ent_cmd}
         self.custom_rows.append(rec)
 
         def _remove(_btn):
@@ -583,6 +585,7 @@ class LLMOptionsDialog:
                 f"enabled = {'true' if rec['enabled'].get_active() else 'false'}",
                 f"label = {_toml_quote(rec['label'].get_text().strip() or cid)}",
                 f"port = {int(rec['port'].get_value())}",
+                *( [f"url = {_toml_quote(rec['url'].get_text().strip())}"] if rec["url"].get_text().strip() else [] ),
                 f"command = {_toml_quote(rec['cmd'].get_text().strip())}",
             ])
         return "\n".join(lines) + "\n"
@@ -605,7 +608,7 @@ class LLMOptionsDialog:
                     self._show_notice(Gtk.MessageType.ERROR, "Cannot save due to errors:\n• " + "\n• ".join(errors))
                     continue
                 if warnings:
-                    wdlg = Gtk.MessageDialog(transient_for=self.dlg, flags=Gtk.DialogFlags.MODAL, use_header_bar=True, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.YES_NO, text="Plausibility Warnings")
+                    wdlg = Gtk.MessageDialog(transient_for=self.dlg, modal=True, use_header_bar=True, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.YES_NO, text="Plausibility Warnings")
                     wdlg.format_secondary_text("The following warnings were detected:\n\n• " + "\n• ".join(warnings) + "\n\nSave configuration anyway?")
                     wresp = wdlg.run()
                     wdlg.destroy()

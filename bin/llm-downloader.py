@@ -1,17 +1,42 @@
 """Hugging Face GGUF model downloader dialog for llm-cc."""
 
 import json
+import os
 from pathlib import Path
 import re
 import shlex
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, GObject, Gtk
+
+def _hf_headers() -> dict[str, str]:
+    headers = {"User-Agent": "llm-cc/2.0"}
+    token = os.environ.get("HF_TOKEN", "").strip()
+    if not token:
+        tok_file = Path.home() / ".cache/huggingface/token"
+        if tok_file.exists():
+            token = tok_file.read_text(encoding="utf-8").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def _urlopen_hf(req_url: str, timeout: int = 15):
+    headers = _hf_headers()
+    req = urllib.request.Request(req_url, headers=headers)
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError as err:
+        if err.code == 401 and "Authorization" in headers:
+            anon_headers = {k: v for k, v in headers.items() if k != "Authorization"}
+            return urllib.request.urlopen(urllib.request.Request(req_url, headers=anon_headers), timeout=timeout)
+        raise
 
 def _fmt_bytes(n: int) -> str:
     for u in ("B", "KB", "MB", "GB", "TB"):
@@ -22,7 +47,7 @@ def _fmt_bytes(n: int) -> str:
 
 class ModelDownloadDialog(Gtk.Dialog):
     def __init__(self, parent_win: Gtk.Window, models_dir: Path, llama_cfg: dict, on_complete):
-        super().__init__(title="Download Model from Hugging Face", transient_for=parent_win, flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT, use_header_bar=True)
+        super().__init__(title="Download Model from Hugging Face", transient_for=parent_win, modal=True, destroy_with_parent=True, use_header_bar=True)
         self.set_default_size(720, 480)
         self.models_dir = models_dir
         self.llama_cfg = llama_cfg
@@ -109,8 +134,7 @@ class ModelDownloadDialog(Gtk.Dialog):
         def worker():
             api_url = "https://huggingface" + f".co/api/models/{urllib.parse.quote(raw, safe='/')}?blobs=true"
             try:
-                req = urllib.request.Request(api_url, headers={"User-Agent": "llm-cc/1.2"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with _urlopen_hf(api_url, timeout=15) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 ggufs = []
                 for s in data.get("siblings", []):
@@ -211,8 +235,7 @@ class ModelDownloadDialog(Gtk.Dialog):
                         raise RuntimeError("Download cancelled by user.")
                     url = "https://huggingface" + f".co/{self._repo_id}/resolve/main/{urllib.parse.quote(rfilename, safe='/')}"
                     dest = target_dir / Path(rfilename).name
-                    req = urllib.request.Request(url, headers={"User-Agent": "llm-cc/1.2"})
-                    with urllib.request.urlopen(req, timeout=30) as resp, open(dest, "wb") as out:
+                    with _urlopen_hf(url, timeout=30) as resp, open(dest, "wb") as out:
                         file_total = int(resp.headers.get("Content-Length") or expected_sz or 0)
                         while True:
                             if self._cancel_flag:

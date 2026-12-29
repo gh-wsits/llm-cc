@@ -67,7 +67,7 @@ class ServiceInstallerDialog:
         title = f"Install {self.TITLES.get(self.service_key, self.service_key)}"
         self.dialog = Gtk.Dialog(
             title=title, transient_for=self.parent,
-            flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
+            modal=True, destroy_with_parent=True,
             use_header_bar=True,
         )
         self.dialog.set_default_size(740, 620)

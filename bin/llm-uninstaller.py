@@ -121,7 +121,7 @@ def open_uninstaller_dialog(parent: Gtk.Window | None, service_key: str, on_unin
     scfg = common.llm_config.get_service_cfg(cfg, service_key)
     title = f"Uninstall {TITLES.get(service_key, service_key)}"
 
-    dlg = Gtk.Dialog(title=title, transient_for=parent, flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT, use_header_bar=True)
+    dlg = Gtk.Dialog(title=title, transient_for=parent, modal=True, destroy_with_parent=True, use_header_bar=True)
     dlg.set_default_size(620, 400)
     box = dlg.get_content_area()
     box.set_spacing(10)

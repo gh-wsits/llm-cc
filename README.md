@@ -43,6 +43,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 For deeper technical details, configuration references, and diagnostics, see the guides in [`docs/`](docs/):
 
+* **[Visual GUI Tour (Screenshots & Walkthrough)](docs/gui-tour.md)** — Guided tour of the main window, GGUF downloader, service installer, and custom frontend presets.
 * **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component overview, `~/.local/state/llm-cc/` coordination, process groups, AMD UMA/GTT memory accounting, and Open WebUI zero-config auto-wiring.
 * **[Configuration Reference (`config.toml` & `model.conf`)](docs/configuration.md)** — Complete reference for `[general]`, `[llama]`, `[services.<function>.<technology>]`, multilingual Piper voice mapping, and per-model parameters.
 * **[Companion Services, Installer & Uninstaller](docs/services-and-installer.md)** — `uv` vs. `venv` environments, OpenAI-compatible STT/TTS proxies (`whisper-run` & `tts-run`), SearXNG setup, and external binary safeguards.
@@ -60,10 +61,6 @@ For deeper technical details, configuration references, and diagnostics, see the
   * Selecting a split GGUF (e.g. `...-00001-of-00003.gguf`) automatically selects all matching parts; you can also add an `mmproj` Vision projector or uncheck individual parts to resume/reload specific files.
   * Automatically suggests a clean folder name and description and creates a ready-to-use `model.conf` once the download finishes.
 * **Delete Model:** Safely removes the selected model folder after a confirmation prompt showing the exact path and freed disk space (blocked while that model is actively running).
-
-<p align="center">
-  <img src="docs/Download_Model.png" alt="Hugging Face GGUF Model Downloader" width="680">
-</p>
 
 ### 2. Per-Model Configuration (`model.conf`)
 
@@ -187,4 +184,4 @@ All components are modular and can also be invoked directly from the terminal or
 
 ## License
 
-[MIT](LICENSE)
+[GNU AGPLv3](LICENSE)

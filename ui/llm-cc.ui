@@ -413,10 +413,8 @@
                             <child>
                               <object class="GtkButton" id="btn_open_browser">
                                 <property name="visible">True</property>
-                                <property name="label">Open WebUI</property>
-                                <property name="halign">end</property>
-                                <property name="hexpand">True</property>
-                                <property name="margin-start">12</property>
+                                <property name="label">Launch</property>
+                                <property name="valign">center</property>
                               </object>
                             </child>
                           </object>

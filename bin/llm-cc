@@ -256,6 +256,7 @@ class LLMControlCenter:
             self.services_cfg = self.cfg.get("services", {})
             self._apply_service_states()
             self._update_browser_button()
+            self._update_custom_launch_buttons()
             if installed_key in ("tts", "whisper", "searxng") and "webui" in self.service_defs:
                 w_svc = self.service_defs["webui"]
                 if is_pid_running(w_svc["pid"]) is not None:
@@ -535,7 +536,10 @@ class LLMControlCenter:
                 svc = self.service_defs[k]
                 svc["cmd"] = shlex.split(expand_cmd(ci["command"]))
                 svc["port"] = ci["port"]
+                svc["url"] = ci.get("url", "")
                 svc["label"].set_text(ci["label"])
+                if "launch_btn" in svc:
+                    svc["launch_btn"].set_visible(bool(svc["url"]))
                 svc["box"].set_visible(True)
                 if hasattr(self, "log_views") and k in self.log_views:
                     lv = self.log_views[k]
@@ -549,18 +553,29 @@ class LLMControlCenter:
             dot.set_valign(Gtk.Align.CENTER)
             dot.get_style_context().add_class("svc-status-off")
             lbl = Gtk.Label(label=ci["label"], xalign=0.0)
+            ctrl_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            ctrl_box.set_valign(Gtk.Align.CENTER)
             sw = Gtk.Switch(valign=Gtk.Align.CENTER)
+            btn_launch = Gtk.Button(label="Launch")
+            btn_launch.set_image(Gtk.Image.new_from_icon_name("web-browser-symbolic", Gtk.IconSize.BUTTON))
+            btn_launch.set_always_show_image(True)
+            btn_launch.set_valign(Gtk.Align.CENTER)
+            btn_launch.connect("clicked", self._on_open_custom_url, k)
+            ctrl_box.pack_start(sw, False, False, 0)
+            ctrl_box.pack_start(btn_launch, False, False, 0)
             box.pack_start(dot, False, False, 0)
             box.pack_start(lbl, False, False, 0)
-            box.pack_start(sw, False, False, 0)
+            box.pack_start(ctrl_box, False, False, 0)
             box.show_all()
+            btn_launch.set_visible(bool(ci.get("url")))
             col, row = idx % 2, 2 + (idx // 2)
             grid.attach(box, col, row, 1, 1)
             (self._sg_left if col == 0 else self._sg_right).add_widget(lbl)
             self.service_defs[k] = {
-                "box": box, "label": lbl, "switch": sw, "dot": dot,
+                "box": box, "label": lbl, "switch": sw, "dot": dot, "launch_btn": btn_launch,
                 "pid": self.state_dir / f"{k}.pid", "log": self.state_dir / f"{k}.log",
-                "cmd": shlex.split(expand_cmd(ci["command"])), "port": ci["port"], "custom": True,
+                "cmd": shlex.split(expand_cmd(ci["command"])), "port": ci["port"],
+                "url": ci.get("url", ""), "custom": True,
             }
             sw.connect("notify::active", self._on_service_switch, k)
             if getattr(self, "_log_tabs_ready", False) and k not in self.log_views:
@@ -794,6 +809,7 @@ class LLMControlCenter:
         btn_clr.connect("clicked", self._on_clear_log)
         self.btn_toggle_logs.connect("clicked", self._on_toggle_logs)
         self._uninst_btns = {}
+        self._sg_svc_controls = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         for svc_key in ("tts", "whisper", "searxng", "webui"):
             btn_inst = self.builder.get_object(f"btn_install_{svc_key}")
             if btn_inst is not None:
@@ -801,10 +817,17 @@ class LLMControlCenter:
             stk = self.builder.get_object(f"stk_{svc_key}")
             sw = self.builder.get_object(f"sw_{svc_key}")
             if stk is not None and sw is not None:
+                stk.set_homogeneous(True)
                 stk.remove(sw)
                 hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
                 hbox.set_valign(Gtk.Align.CENTER)
                 hbox.pack_start(sw, False, False, 0)
+                if svc_key == "webui" and getattr(self, "btn_open_browser", None) is not None:
+                    p_old = self.btn_open_browser.get_parent()
+                    if p_old is not None:
+                        p_old.remove(self.btn_open_browser)
+                    self.btn_open_browser.set_margin_start(0)
+                    hbox.pack_start(self.btn_open_browser, False, False, 0)
                 btn_un = Gtk.Button.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.BUTTON)
                 btn_un.set_relief(Gtk.ReliefStyle.NONE)
                 btn_un.set_tooltip_text(f"Uninstall {svc_key} service")
@@ -812,6 +835,7 @@ class LLMControlCenter:
                 hbox.pack_start(btn_un, False, False, 0)
                 hbox.show_all()
                 stk.add_named(hbox, "switch")
+                self._sg_svc_controls.add_widget(stk)
                 self._uninst_btns[svc_key] = btn_un
 
     def _parse_model_conf(self, conf_path: Path) -> dict:
@@ -1137,16 +1161,41 @@ class LLMControlCenter:
             parsed = urllib.parse.urlparse(url)
             b_port = parsed.port or (443 if parsed.scheme == "https" else 80)
             reachable = is_port_in_use(b_port)
-            self.btn_open_browser.set_label(label)
+            self.btn_open_browser.set_label("Launch")
             self.btn_open_browser.set_sensitive(reachable)
             if reachable:
-                self.btn_open_browser.set_tooltip_text(f"Open {url} in default browser")
+                self.btn_open_browser.set_tooltip_text(f"Open {label} ({url}) in default browser")
             else:
-                self.btn_open_browser.set_tooltip_text(f"{url} is not reachable yet (start the service first)")
+                self.btn_open_browser.set_tooltip_text(f"{label} ({url}) is not reachable yet (start the service first)")
 
     def _on_open_browser(self, *_):
         _label, url = self._get_browser_target()
         webbrowser.open(url)
+
+    def _on_open_custom_url(self, _btn, key: str):
+        svc = self.service_defs.get(key, {})
+        url = str(svc.get("url", "")).strip()
+        if url:
+            webbrowser.open(url)
+
+    def _update_custom_launch_buttons(self):
+        for key, svc in self.service_defs.items():
+            if not svc.get("custom"):
+                continue
+            btn = svc.get("launch_btn")
+            if btn is None:
+                continue
+            url = str(svc.get("url", "")).strip()
+            btn.set_visible(bool(url))
+            if not url:
+                continue
+            parsed = urllib.parse.urlparse(url)
+            c_port = parsed.port or int(svc.get("port", 0) or 0) or (443 if parsed.scheme == "https" else 80)
+            running = svc["switch"].get_active() and (is_port_in_use(c_port) if c_port > 0 else True)
+            btn.set_sensitive(running)
+            btn.set_tooltip_text(
+                f"Open {url} in default browser" if running else f"{url} is not reachable yet (start the service first)"
+            )
 
     def _setup_options_menu(self):
         btn_opt = self.btn_options
@@ -1173,6 +1222,12 @@ class LLMControlCenter:
         mi_edit.connect("activate", self._on_open_config)
         menu.append(mi_edit)
 
+        menu.append(Gtk.SeparatorMenuItem())
+
+        mi_about = Gtk.MenuItem(label="About")
+        mi_about.connect("activate", self._on_open_about)
+        menu.append(mi_about)
+
         menu.show_all()
         btn_opt.set_popup(menu)
         btn_opt.connect("clicked", self._sync_options_menu_state)
@@ -1192,6 +1247,27 @@ class LLMControlCenter:
     def _on_open_config(self, *_):
         cfg_path = llm_config.ensure_config()
         subprocess.Popen(["xdg-open", str(cfg_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def _on_open_about(self, *_):
+        about = Gtk.AboutDialog(transient_for=self.window, modal=True, use_header_bar=True)
+        about.set_program_name("LLM Control Center")
+        about.set_version("2.0.0")
+        about.set_comments(
+            "Native GTK3 Control Center for local llama.cpp models\n"
+            "and optional companion AI services on Linux."
+        )
+        about.set_website("https://github.com")
+        about.set_website_label("GitHub Repository (gh-wsits/llm-cc)")
+        about.set_license_type(Gtk.License.AGPL_3_0)
+        about.set_wrap_license(True)
+        if _LOGO_PATH:
+            try:
+                from gi.repository import GdkPixbuf
+                about.set_logo(GdkPixbuf.Pixbuf.new_from_file_at_scale(_LOGO_PATH, 72, 72, True))
+            except Exception:
+                pass
+        about.run()
+        about.destroy()
 
     def _is_tray_running(self) -> bool:
         return is_pid_running(self.state_dir / "tray.pid") is not None
@@ -1663,6 +1739,7 @@ class LLMControlCenter:
                 ubtn.set_sensitive(not running)
         self._syncing_switches = False
         self._update_browser_button()
+        self._update_custom_launch_buttons()
 
     def _poll_memory_and_context(self, llm_pid: int | None, active_name: str, port: int):
         self.mem_stats = read_memory_stats()
