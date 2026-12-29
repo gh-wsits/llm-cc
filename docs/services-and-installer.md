@@ -1,6 +1,6 @@
 # Companion Services, In-App Installer & Uninstaller
 
-All built-in companion services can be installed, configured, started, stopped, and uninstalled directly from the **Companion Services** panel in `llm-cc`.
+All built-in companion services can be installed, configured, started, stopped, and uninstalled directly from the **Companion Services** panel in both the GTK3 desktop app (`llm-cc`) and the headless Web UI (`llm-web` / `llm-cc --web`).
 
 ---
 
@@ -30,6 +30,6 @@ All built-in companion services can be installed, configured, started, stopped, 
 
 ## 3. Ownership & External Installation Safeguards
 
-* **Running-Service Protection:** Install and uninstall actions are blocked while the service is active or its port is already occupied.
+* **Automatic Stop Before Removal:** Running service instances are stopped cleanly before uninstalling so no stale background processes remain.
 * **External & System Binaries Untouched:** The uninstaller removes only environments and wrappers managed by `llm-cc` (`~/.local/share/uv/tools/...`, `~/.local/share/llm-cc/venvs/...`, `~/.local/bin/whisper-server` containing `# llm-cc-faster-whisper-wrapper`, or `~/ai/searxng`) and cleans up the `[services.<function>.<technology>]` block in `config.toml`.
 * **Context-Aware Data Deletion:** An optional, service-specific checkbox in the uninstall dialog lets users choose whether to delete downloaded voices, Whisper models, the SearXNG checkout, or Open WebUI's user database.

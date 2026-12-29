@@ -5,7 +5,7 @@
 <h1 align="center">LLM Control Center (<code>llm-cc</code>)</h1>
 
 <p align="center">
-  A native, lightweight <strong>GTK3 Control Center</strong> for running local <code>llama.cpp</code> models and optional companion AI services on Linux.<br/>
+  A lightweight <strong>GTK3 Desktop &amp; Headless Web Control Center</strong> for running local <code>llama.cpp</code> models and optional companion AI services on Linux.<br/>
   <em>Built in collaborative pair-programming with Gemini as AI co-developer and sparring partner.</em>
 </p>
 
@@ -15,7 +15,7 @@
 
 Running local LLMs with `llama.cpp` gives you full privacy, zero subscription costs, and complete control over quantization and context sizes—but managing CLI flags, switching between models, tracking unified memory/VRAM limits, and starting companion services (WebUI, speech-to-text, text-to-speech, private web search) quickly becomes tedious in multiple terminal windows.
 
-**LLM Control Center (`llm-cc`)** brings everything into one clean, responsive desktop interface without heavy Electron overhead.
+**LLM Control Center (`llm-cc`)** brings everything into one clean, responsive interface—available both as a native **GTK3 desktop app (`llm-cc`)** and a **zero-dependency headless Web UI (`llm-web` / `llm-cc --web`)** for servers, Proxmox LXCs, or remote browsers without heavy Electron overhead.
 
 ---
 
@@ -62,7 +62,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 For deeper technical details, configuration references, and diagnostics, see the guides in [`docs/`](docs/):
 
-* **[Visual GUI Tour (Screenshots & Walkthrough)](docs/gui-tour.md)** — Guided tour of the main window, GGUF downloader, service installer, and custom frontend presets.
+* **[Visual GUI Tour (Desktop & Web Screenshots)](docs/gui-tour.md)** — Side-by-side walkthrough of the GTK3 desktop window and the headless Web UI (`llm-web`), GGUF downloader, service installer, and custom frontend presets.
 * **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component overview, `~/.local/state/llm-cc/` coordination, process groups, AMD UMA/GTT memory accounting, and Open WebUI zero-config auto-wiring.
 * **[Configuration Reference (`config.toml` & `model.conf`)](docs/configuration.md)** — Complete reference for `[general]`, `[llama]`, `[services.<function>.<technology>]`, multilingual Piper voice mapping, and per-model parameters.
 * **[Companion Services, Installer & Uninstaller](docs/services-and-installer.md)** — `uv` vs. `venv` environments, OpenAI-compatible STT/TTS proxies (`whisper-run` & `tts-run`), SearXNG setup, and external binary safeguards.
@@ -115,7 +115,7 @@ In the lower section of the left control panel, you can install, start, stop, or
 * **Piper Text-to-Speech (`tts-run`, default port `8082`):** Local FastAPI OpenAI-compatible `/v1/audio/speech` server powered by Piper ONNX voices, using `lingua-language-detector` to switch voices sentence-by-sentence when responses mix languages.
 * **SearXNG Search (`websearch-run`, default port `8888`):** Self-hosted meta-search engine for privacy-preserving web search / RAG in Open WebUI.
 * **Custom Services & Presets (`[services.custom.<id>]`):** Add pre-configured templates for **ComfyUI**, **Automatic1111 WebUI**, **InvokeAI**, **LiteLLM Proxy**, or **MCP OpenAPI Proxy** (or any custom command) via **⚙ Settings → Options… → Custom Services → Add Preset…**—complete with optional **Launch** URL buttons, log tabs, and `llm-tray` integration.
-* **In-App Installer & Uninstaller:** Uninstalled built-in services show an **Install** button for one-click `uv`/`venv` setup; installed services show a trash icon next to their switch for clean removal.
+* **In-App Installer & Uninstaller (GTK3 & Web UI):** Uninstalled built-in services show an **Install** button for one-click `uv`/`venv` setup; installed services show a trash icon next to their switch for clean removal with an exact path preview.
 * **Right Panel — Live Logs & Settings Toolbar:**
   * Each active component writes to its own tab (`llama-server`, `Open WebUI`, `Whisper Speech-to-Text`, `Piper Text-to-Speech`, `SearXNG Search`, and `custom_<id>`), read incrementally by byte offset with auto-follow and **Jump to Bottom**.
   * The toolbar above the log tabs provides **Tray Icon**, **Clear Log**, **Jump to Bottom**, **Hide/Show Logs**, and the **⚙ Settings** menu (**Options…**, **Reload Config & Models**, **Edit config.toml…**).
@@ -216,7 +216,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup (`./install.sh --de
 
 `llm-cc` was created out of practical daily need—built iteratively in human–AI pair-programming with Gemini to bridge `llama.cpp` and local companion tools under a clean Linux desktop interface.
 
-**We are actively looking for co-maintainers and contributors** to help shape the next steps of the project! Whether you enjoy Python, GTK3, Linux packaging (`.deb`, `.rpm`, Flatpak, AUR), Wayland/X11 desktop integration, or testing across NVIDIA/AMD/Intel hardware, your help is very welcome:
+**We are actively looking for co-maintainers and contributors** to help shape the next steps of the project! Whether you enjoy Python, GTK3, Web UI (HTML/CSS/JS), Linux packaging (`.deb`, `.rpm`, Flatpak, AUR), Wayland/X11 desktop integration, or testing across NVIDIA/AMD/Intel hardware, your help is very welcome:
 
 * **Bug reports & hardware feedback:** Open an issue with logs from `~/.local/state/llm-cc/` and your GPU/distro setup.
 * **Pull requests:** Improvements to UI polish, service installers, automated tests, and packaging are greatly appreciated.
