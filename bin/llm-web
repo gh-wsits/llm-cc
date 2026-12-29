@@ -549,7 +549,7 @@ class LLMWebHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/install/options/"):
             k = path[len("/api/install/options/"):].strip()
-            self._send_json(200, {"key": k, "has_uv": bool(_inst_common.find_uv()), "whisper_models": _inst_common.WHISPER_MODEL_CATALOG, "piper_voices": _inst_common.PIPER_VOICE_CATALOG, "native_whisper": _inst_common.detect_native_whisper(llm_config.get_service_cfg(cfg, "whisper"))})
+            self._send_json(200, {"key": k, "has_uv": bool(_inst_common.find_uv()), "whisper_models": _inst_common.WHISPER_MODELS, "piper_voices": _inst_common.PIPER_VOICE_CATALOG, "native_whisper": _inst_common.detect_native_whisper(llm_config.get_service_cfg(cfg, "whisper"))})
             return
         if path == "/api/install/status":
             with INSTALL_LOCK:
