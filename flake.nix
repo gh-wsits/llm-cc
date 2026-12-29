@@ -14,7 +14,7 @@
       packages = forAllSystems (pkgs: rec {
         llm-cc = pkgs.callPackage ./packaging/nix/default.nix {
           src = self;
-          version = "2.0.1";
+          version = "2.0.2";
         };
         default = llm-cc;
       });
@@ -29,7 +29,7 @@
       overlays.default = final: prev: {
         llm-cc = final.callPackage ./packaging/nix/default.nix {
           src = self;
-          version = "2.0.1";
+          version = "2.0.2";
         };
       };
 
