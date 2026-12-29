@@ -307,14 +307,46 @@ class LLMOptionsDialog:
         r = self._add_row(g, r, "Secret Key:", self.ent_sx_sec, "Cryptographic secret key written into SearXNG settings.yml.")
         self.nb.append_page(sw, Gtk.Label(label="Companion Services"))
 
+    CUSTOM_PRESETS = {
+        "comfyui": ("ComfyUI", 8188, "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"),
+        "a1111": ("Stable Diffusion WebUI", 7860, "~/ai/stable-diffusion-webui/webui.sh --listen --port 7860 --api"),
+        "invokeai": ("InvokeAI", 9090, "~/ai/invokeai/.venv/bin/invokeai-web --port 9090"),
+        "litellm": ("LiteLLM Proxy", 4000, "litellm --port 4000 --config ~/ai/litellm/config.yaml"),
+        "mcpo": ("MCP OpenAPI Proxy", 8095, "uvx mcpo --port 8095 -- npx -y @modelcontextprotocol/server-filesystem ~/ai"),
+    }
+
+    def _on_preset_changed(self, combo: Gtk.ComboBoxText):
+        pid = combo.get_active_id()
+        if not pid or pid not in self.CUSTOM_PRESETS:
+            return
+        existing = {r["id"].get_text().strip() for r in self.custom_rows}
+        cid = pid
+        n = 2
+        while cid in existing:
+            cid = f"{pid}_{n}"
+            n += 1
+        label, port, cmd = self.CUSTOM_PRESETS[pid]
+        self._add_custom_entry(cid=cid, enabled=True, label=label, port=port, command=cmd, expanded=True)
+        combo.set_active(0)
+
     def _build_custom_tab(self):
         vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=14, margin_end=14, margin_top=12, margin_bottom=12)
         top_bar = Gtk.Box(spacing=8)
-        lbl_hint = Gtk.Label(label="Custom background services ([services.custom.<id>]). Set Port = 0 if no TCP port is used.", xalign=0.0, hexpand=True)
-        btn_add = Gtk.Button(label="+ Add Custom Service")
+        lbl_hint = Gtk.Label(label="Custom services ([services.custom.<id>]) for additional frontends or tools (Port = 0 if no TCP port).", xalign=0.0, hexpand=True)
+        cmb_preset = Gtk.ComboBoxText()
+        cmb_preset.append("", "Add Preset…")
+        cmb_preset.append("comfyui", "ComfyUI (Port 8188)")
+        cmb_preset.append("a1111", "Automatic1111 WebUI (Port 7860)")
+        cmb_preset.append("invokeai", "InvokeAI (Port 9090)")
+        cmb_preset.append("litellm", "LiteLLM Proxy (Port 4000)")
+        cmb_preset.append("mcpo", "MCP OpenAPI Proxy (Port 8095)")
+        cmb_preset.set_active(0)
+        cmb_preset.connect("changed", self._on_preset_changed)
+        btn_add = Gtk.Button(label="+ Empty Service")
         btn_add.connect("clicked", lambda *_: self._add_custom_entry(expanded=True))
         top_bar.pack_start(lbl_hint, True, True, 0)
         top_bar.pack_end(btn_add, False, False, 0)
+        top_bar.pack_end(cmb_preset, False, False, 0)
         vbox.pack_start(top_bar, False, False, 0)
 
         sw = Gtk.ScrolledWindow()
@@ -581,7 +613,7 @@ class LLMOptionsDialog:
                         continue
                 toml_text = self._serialize_toml()
                 tomllib.loads(toml_text)
-                cfg_file = Path.home() / ".config/llm-cc/config.toml"
+                cfg_file = Path(os.path.expanduser("~/.config/llm-cc/config.toml"))
                 cfg_file.parent.mkdir(parents=True, exist_ok=True)
                 cfg_file.write_text(toml_text, encoding="utf-8")
                 self.dlg.destroy()

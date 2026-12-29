@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Shared catalogs and config helpers for llm-cc service installers."""
 
-from __future__ import annotations
 
 import importlib.util
 import os

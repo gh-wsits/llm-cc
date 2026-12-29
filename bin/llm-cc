@@ -9,12 +9,10 @@ from pathlib import Path
 import shlex
 import shutil
 import signal
-import socket
 import subprocess
 import threading
 import urllib.parse
 import urllib.request
-import tomllib
 import webbrowser
 
 import gi
@@ -28,31 +26,10 @@ _spec = importlib.util.spec_from_file_location("llm_config", str(_CFG_MOD_PATH),
 llm_config = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(llm_config)
 
-def _find_module_file(filename: str) -> str:
-    local = Path(__file__).resolve().parent / filename
-    if local.exists():
-        return str(local)
-    return str(Path.home() / ".local/share/llm-cc" / filename)
-
-_dl_path = _find_module_file("llm-downloader.py")
-_dl_spec = importlib.util.spec_from_file_location("llm_downloader", _dl_path)
-llm_downloader = importlib.util.module_from_spec(_dl_spec)
-_dl_spec.loader.exec_module(llm_downloader)
-
-_inst_path = _find_module_file("llm-installer.py")
-_inst_spec = importlib.util.spec_from_file_location("llm_installer", _inst_path)
-llm_installer = importlib.util.module_from_spec(_inst_spec)
-_inst_spec.loader.exec_module(llm_installer)
-
-_uninst_path = _find_module_file("llm-uninstaller.py")
-_uninst_spec = importlib.util.spec_from_file_location("llm_uninstaller", _uninst_path)
-llm_uninstaller = importlib.util.module_from_spec(_uninst_spec)
-_uninst_spec.loader.exec_module(llm_uninstaller)
-
-_opt_path = _find_module_file("llm-options.py")
-_opt_spec = importlib.util.spec_from_file_location("llm_options", _opt_path)
-llm_options = importlib.util.module_from_spec(_opt_spec)
-_opt_spec.loader.exec_module(llm_options)
+llm_downloader = llm_config.load_share_module("llm_downloader", "llm-downloader.py")
+llm_installer = llm_config.load_share_module("llm_installer", "llm-installer.py")
+llm_uninstaller = llm_config.load_share_module("llm_uninstaller", "llm-uninstaller.py")
+llm_options = llm_config.load_share_module("llm_options", "llm-options.py")
 
 _LOCAL_UI = Path(__file__).resolve().parent.parent / "ui/llm-cc.ui"
 UI_FILE = _LOCAL_UI if _LOCAL_UI.exists() else Path.home() / ".local/share/llm-cc/llm-cc.ui"
@@ -126,26 +103,9 @@ def read_memory_stats() -> dict:
         "swap_total": swap_total,
     }
 
-def is_pid_running(pid_file: Path) -> int | None:
-    if not pid_file.exists():
-        return None
-    try:
-        pid = int(pid_file.read_text(encoding="utf-8").strip())
-        os.kill(pid, 0)
-        return pid
-    except (ValueError, ProcessLookupError, PermissionError, OSError):
-        pid_file.unlink(missing_ok=True)
-        return None
-
-
-def expand_cmd(s: str) -> str:
-    return os.path.expandvars(os.path.expanduser(s))
-
-def is_port_in_use(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.15)
-        return s.connect_ex(("127.0.0.1", port)) == 0
-
+expand_cmd = llm_config.expand
+is_port_in_use = llm_config.is_port_in_use
+is_pid_running = llm_config.is_pid_running
 
 _LOGO_CANDIDATES = [
     Path(__file__).resolve().parent.parent / "docs/logo.svg",
@@ -168,7 +128,15 @@ class LLMControlCenter:
         self.log_views: dict[str, dict] = {}
 
         css = Gtk.CssProvider()
-        css.load_from_data(b"#log_view { font-family: monospace; font-size: 9pt; }\nbutton.active-mode-btn { background-image: none; background-color: @success_color; color: #ffffff; font-weight: bold; }\nbutton.active-mode-btn:hover { opacity: 0.9; }")
+        css.load_from_data(
+            b"#log_view { font-family: monospace; font-size: 9pt; }\n"
+            b"button.active-mode-btn { background-image: none; background-color: @success_color; color: #ffffff; font-weight: bold; }\n"
+            b"button.active-mode-btn:hover { opacity: 0.9; }\n"
+            b".svc-status-ok { color: #2e7d32; }\n"
+            b".svc-status-warn { color: #ef6c00; }\n"
+            b".svc-status-err { color: #c62828; }\n"
+            b".svc-status-off { opacity: 0.45; }"
+        )
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(),
             css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
@@ -270,62 +238,30 @@ class LLMControlCenter:
 
     def _save_window_geometry(self):
         self._geom_save_id = None
-        try:
-            cur_w, h = self.window.get_size()
-            paned = self.builder.get_object("main_hpaned")
-            if getattr(self, "_logs_collapsed", False):
-                w = getattr(self, "_saved_full_width", int(self.cfg.get("general", {}).get("window_width", 1760)))
-                pos = getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 820)))
-            else:
-                w = cur_w
-                pos = paned.get_position() if paned is not None else 860
-            cfg_file = Path.home() / ".config/llm-cc/config.toml"
-            cfg_file.parent.mkdir(parents=True, exist_ok=True)
-            lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
-            updates = {
-                "remember_window_size": "true",
-                "window_width": str(w),
-                "window_height": str(h),
-                "paned_position": str(pos),
-            }
-            out = []
-            in_gen = False
-            seen_gen = False
-            for line in lines:
-                stripped = line.strip()
-                if stripped.startswith("[") and stripped.endswith("]"):
-                    if in_gen:
-                        for k, v in updates.items():
-                            out.append(f"{k} = {v}")
-                        updates.clear()
-                    in_gen = (stripped == "[general]")
-                    if in_gen:
-                        seen_gen = True
-                    out.append(line)
-                    continue
-                if in_gen and "=" in stripped and not stripped.startswith("#"):
-                    key = stripped.split("=", 1)[0].strip()
-                    if key in updates:
-                        out.append(f"{key} = {updates.pop(key)}")
-                        continue
-                out.append(line)
-            if updates:
-                if not seen_gen:
-                    out.append("[general]")
-                for k, v in updates.items():
-                    out.append(f"{k} = {v}")
-            cfg_file.write_text("\n".join(out) + "\n", encoding="utf-8")
-        except Exception:
-            pass
+        cur_w, h = self.window.get_size()
+        paned = self.builder.get_object("main_hpaned")
+        if getattr(self, "_logs_collapsed", False):
+            w = getattr(self, "_saved_full_width", int(self.cfg.get("general", {}).get("window_width", 1760)))
+            pos = getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 820)))
+        else:
+            w = cur_w
+            pos = paned.get_position() if paned is not None else 860
+        llm_config.update_general_keys({"remember_window_size": True, "window_width": w, "window_height": h, "paned_position": pos})
         return False
 
     def _on_install_service(self, _btn, service_key: str):
-        def _after_install(_key: str):
+        def _after_install(installed_key: str):
             self.cfg = llm_config.load_config()
             self.llama_cfg = self.cfg.get("llama", {})
             self.services_cfg = self.cfg.get("services", {})
             self._apply_service_states()
-        self._update_browser_button()
+            self._update_browser_button()
+            if installed_key in ("tts", "whisper", "searxng") and "webui" in self.service_defs:
+                w_svc = self.service_defs["webui"]
+                if is_pid_running(w_svc["pid"]) is not None:
+                    self._stop_process(w_svc["pid"])
+                    if self._spawn_process(w_svc["cmd"], w_svc["pid"], w_svc["log"], extra_env=self._build_webui_env()):
+                        self.set_status(f"Installed {installed_key} and restarted Open WebUI to wire integration.")
 
         llm_installer.open_installer_dialog(self.window, service_key, on_installed=_after_install)
 
@@ -339,34 +275,7 @@ class LLMControlCenter:
         llm_uninstaller.open_uninstaller_dialog(self.window, service_key, on_uninstalled=_after_uninstall)
 
     def _is_service_installed(self, key: str) -> bool:
-        try:
-            cfg_file = Path.home() / ".config/llm-cc/config.toml"
-            if cfg_file.exists():
-                raw_user = tomllib.loads(cfg_file.read_text(encoding="utf-8"))
-                if not llm_config.has_service_cfg(raw_user, key):
-                    return False
-        except Exception:
-            pass
-        scfg = llm_config.get_service_cfg(self.cfg, key)
-        if key == "webui":
-            cmd = shlex.split(scfg.get("command", "open-webui serve --port 3000"))
-            return bool(cmd) and (shutil.which(cmd[0]) is not None or Path(llm_config.expand(cmd[0])).exists())
-        if key == "whisper":
-            binary = scfg.get("binary", "whisper-server")
-            has_bin = shutil.which(binary) is not None or Path(llm_config.expand(binary)).exists()
-            model_path = Path(llm_config.expand(scfg.get("model", "~/ai/whisper/ggml-large-v3-turbo.bin")))
-            return has_bin and model_path.exists()
-        if key == "tts":
-            py_bin = Path(llm_config.expand(scfg.get("python_bin", "~/.local/share/uv/tools/piper-tts/bin/python")))
-            voices_dir = Path(llm_config.expand(scfg.get("voices_dir", "~/ai/piper-voices")))
-            has_voice = voices_dir.exists() and any(voices_dir.glob("*.onnx"))
-            return py_bin.exists() and has_voice
-        if key == "searxng":
-            py_bin = Path(llm_config.expand(scfg.get("python_bin", "~/ai/searxng/.venv/bin/python")))
-            s_dir = Path(llm_config.expand(scfg.get("working_dir", "~/ai/searxng")))
-            s_yml = Path(llm_config.expand(scfg.get("settings_path", str(s_dir / "settings.yml"))))
-            return py_bin.exists() and s_dir.exists() and s_yml.exists()
-        return True
+        return llm_config.is_service_installed(self.cfg, key)
 
     def _apply_service_states(self):
         for key, svc in self.service_defs.items():
@@ -590,8 +499,9 @@ class LLMControlCenter:
             },
         }
         for key, svc in self.service_defs.items():
-            dot = Gtk.Label(label="○")
+            dot = Gtk.Image.new_from_icon_name("media-playback-stop-symbolic", Gtk.IconSize.MENU)
             dot.set_valign(Gtk.Align.CENTER)
+            dot.get_style_context().add_class("svc-status-off")
             svc["box"].pack_start(dot, False, False, 0)
             svc["box"].reorder_child(dot, 0)
             dot.show()
@@ -626,7 +536,9 @@ class LLMControlCenter:
                 svc["box"].set_visible(True)
                 continue
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
-            dot = Gtk.Label(label="○", valign=Gtk.Align.CENTER)
+            dot = Gtk.Image.new_from_icon_name("media-playback-stop-symbolic", Gtk.IconSize.MENU)
+            dot.set_valign(Gtk.Align.CENTER)
+            dot.get_style_context().add_class("svc-status-off")
             lbl = Gtk.Label(label=ci["label"], xalign=0.0)
             sw = Gtk.Switch(valign=Gtk.Align.CENTER)
             box.pack_start(dot, False, False, 0)
@@ -669,34 +581,8 @@ class LLMControlCenter:
             self._add_log_tab(key, title, log_path)
 
     def _persist_general_bool(self, key: str, value: bool):
-        val_str = "true" if value else "false"
         self.cfg.setdefault("general", {})[key] = value
-        try:
-            cfg_file = Path.home() / ".config/llm-cc/config.toml"
-            lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
-            out, in_gen, seen_gen, written = [], False, False, False
-            for line in lines:
-                s = line.strip()
-                if s.startswith("[") and s.endswith("]"):
-                    if in_gen and not written:
-                        out.append(f"{key} = {val_str}")
-                        written = True
-                    in_gen = (s == "[general]")
-                    seen_gen = seen_gen or in_gen
-                    out.append(line)
-                    continue
-                if in_gen and s.startswith(key) and "=" in s:
-                    out.append(f"{key} = {val_str}")
-                    written = True
-                    continue
-                out.append(line)
-            if not written:
-                if not seen_gen:
-                    out.append("[general]")
-                out.append(f"{key} = {val_str}")
-            cfg_file.write_text("\n".join(out) + "\n", encoding="utf-8")
-        except Exception:
-            pass
+        llm_config.update_general_keys({key: value})
 
     def _set_logs_collapsed(self, collapsed: bool, persist: bool = True):
         left_blk = self.builder.get_object("left_block")
@@ -952,60 +838,7 @@ class LLMControlCenter:
         self.set_status(f"Saved model.conf for '{name}'.")
 
     def _build_webui_env(self) -> dict[str, str]:
-        llama_port = int(self.llama_cfg.get("port", 8080))
-        env = {
-            "ENABLE_PERSISTENT_CONFIG": "False",
-            "OPENAI_API_BASE_URL": f"http://127.0.0.1:{llama_port}/v1",
-            "OPENAI_API_KEY": "sk-local",
-            "ENABLE_OLLAMA_API": "True" if is_port_in_use(11434) else "False",
-        }
-        if llm_config.get_service_cfg(self.cfg, "tts").get("enabled", True) and self._is_service_installed("tts"):
-            tts_port = int(llm_config.get_service_cfg(self.cfg, "tts").get("port", 8082))
-            env["AUDIO_TTS_ENGINE"] = "openai"
-            env["AUDIO_TTS_OPENAI_API_BASE_URL"] = f"http://127.0.0.1:{tts_port}/v1"
-            env["AUDIO_TTS_OPENAI_API_KEY"] = "sk-local"
-        if llm_config.get_service_cfg(self.cfg, "whisper").get("enabled", True) and self._is_service_installed("whisper"):
-            w_port = int(llm_config.get_service_cfg(self.cfg, "whisper").get("port", 8081))
-            env["AUDIO_STT_ENGINE"] = "openai"
-            env["AUDIO_STT_OPENAI_API_BASE_URL"] = f"http://127.0.0.1:{w_port}/v1"
-            env["AUDIO_STT_OPENAI_API_KEY"] = "sk-local"
-        if llm_config.get_service_cfg(self.cfg, "searxng").get("enabled", True) and self._is_service_installed("searxng"):
-            s_port = int(llm_config.get_service_cfg(self.cfg, "searxng").get("port", 8888))
-            q_url = f"http://localhost:{s_port}/search?q=<query>"
-            env["ENABLE_WEB_SEARCH"] = "True"
-            env["WEB_SEARCH_ENGINE"] = "searxng"
-            env["ENABLE_RAG_WEB_SEARCH"] = "True"
-            env["RAG_WEB_SEARCH_ENGINE"] = "searxng"
-            env["SEARXNG_QUERY_URL"] = q_url
-            env["BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL"] = "True"
-        return env
-
-    def _spawn_process(self, cmd: list[str], pid_file: Path, log_file: Path, extra_env: dict[str, str] | None = None) -> bool:
-        expanded_bin = llm_config.expand(cmd[0])
-        if not shutil.which(cmd[0]) and not Path(expanded_bin).exists():
-            self.set_status(f"Error: Executable '{cmd[0]}' not found in PATH.")
-            return False
-        cmd = [expanded_bin, *cmd[1:]]
-        run_env = os.environ.copy()
-        run_env["PATH"] = f"{Path.home() / '.local/bin'}:{run_env.get('PATH', '')}"
-        if extra_env:
-            run_env.update(extra_env)
-        log_file.write_text("", encoding="utf-8")
-        with open(log_file, "ab") as lf:
-            proc = subprocess.Popen(
-                cmd, env=run_env, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True
-            )
-        pid_file.write_text(str(proc.pid), encoding="utf-8")
-        return True
-
-    def _stop_process(self, pid_file: Path):
-        pid = is_pid_running(pid_file)
-        if pid is not None:
-            try:
-                os.killpg(os.getpgid(pid), signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-        pid_file.unlink(missing_ok=True)
+        return llm_config.build_webui_env(self.cfg)
 
     def _on_delete_model(self, *_):
         name = self._get_selected_model_name()
@@ -1067,10 +900,50 @@ class LLMControlCenter:
             self.set_status(f"Downloaded '{folder_name}' and created default model.conf.")
         llm_downloader.ModelDownloadDialog(self.window, self.models_dir, self.llama_cfg, after_dl)
 
+    def _spawn_process(self, cmd: list[str], pid_file: Path, log_file: Path, extra_env: dict[str, str] | None = None) -> bool:
+        resolved = [expand_cmd(c) for c in cmd]
+        if not resolved:
+            return False
+        if not shutil.which(resolved[0]) and not Path(resolved[0]).exists():
+            self.set_status(f"Error: Executable '{resolved[0]}' not found.")
+            return False
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        log_file.write_text("", encoding="utf-8")
+        env = os.environ.copy()
+        if extra_env:
+            env.update(extra_env)
+        try:
+            with open(log_file, "ab") as lf:
+                proc = subprocess.Popen(
+                    resolved,
+                    stdout=lf,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    env=env,
+                    start_new_session=True,
+                )
+            pid_file.write_text(str(proc.pid), encoding="utf-8")
+            return True
+        except OSError as exc:
+            self.set_status(f"Failed to start {resolved[0]}: {exc}")
+            return False
+
+    def _stop_process(self, pid_file: Path):
+        pid = is_pid_running(pid_file)
+        if pid is not None:
+            try:
+                os.killpg(os.getpgid(pid), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        pid_file.unlink(missing_ok=True)
+
     def _on_start_single(self, *_):
         name = self._get_selected_model_name()
         if not name:
             self.set_status("Select a model from the list first.")
+            return
+        act_f = self.state_dir / "active.txt"
+        if is_pid_running(self.state_dir / "llama.pid") is not None and act_f.exists() and act_f.read_text(encoding="utf-8").strip() == name:
             return
         self._on_stop_llm()
         port = int(self.llama_cfg.get("port", 8080))
@@ -1086,6 +959,9 @@ class LLMControlCenter:
             self.refresh_models()
 
     def _on_start_router(self, *_):
+        act_f = self.state_dir / "active.txt"
+        if is_pid_running(self.state_dir / "llama.pid") is not None and act_f.exists() and act_f.read_text(encoding="utf-8").strip() == "ROUTER":
+            return
         self._on_stop_llm()
         port = int(self.llama_cfg.get("port", 8080))
         if is_port_in_use(port):
@@ -1228,34 +1104,8 @@ class LLMControlCenter:
     def _on_include_free_swap_toggled(self, btn: Gtk.CheckButton):
         if getattr(self, "_syncing_free_swap", False):
             return
-        val = "true" if btn.get_active() else "false"
         self.cfg.setdefault("general", {})["include_free_swap"] = btn.get_active()
-        try:
-            cfg_file = Path.home() / ".config/llm-cc/config.toml"
-            lines = cfg_file.read_text(encoding="utf-8").splitlines() if cfg_file.exists() else []
-            out, in_gen, seen_gen, written = [], False, False, False
-            for line in lines:
-                s = line.strip()
-                if s.startswith("[") and s.endswith("]"):
-                    if in_gen and not written:
-                        out.append(f"include_free_swap = {val}")
-                        written = True
-                    in_gen = (s == "[general]")
-                    seen_gen = seen_gen or in_gen
-                    out.append(line)
-                    continue
-                if in_gen and s.startswith("include_free_swap") and "=" in s:
-                    out.append(f"include_free_swap = {val}")
-                    written = True
-                    continue
-                out.append(line)
-            if not written:
-                if not seen_gen:
-                    out.append("[general]")
-                out.append(f"include_free_swap = {val}")
-            cfg_file.write_text("\n".join(out) + "\n", encoding="utf-8")
-        except Exception:
-            pass
+        llm_config.update_general_keys({"include_free_swap": btn.get_active()})
         self._update_memory_legend()
         self.mem_da.queue_draw()
 
@@ -1625,17 +1475,23 @@ class LLMControlCenter:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def poll_status(self) -> bool:
-        llm_pid = is_pid_running(self.state_dir / "llama.pid")
-        active_file = self.state_dir / "active.txt"
-        active_name = active_file.read_text(encoding="utf-8").strip() if active_file.exists() else "Unknown"
-        port = int(self.llama_cfg.get("port", 8080))
+    def _set_status_icon(self, dot: Gtk.Image | None, icon_name: str, css_class: str, tooltip: str):
+        if dot is None:
+            return
+        sc = dot.get_style_context()
+        for cls in ("svc-status-ok", "svc-status-warn", "svc-status-err", "svc-status-off"):
+            sc.remove_class(cls)
+        sc.add_class(css_class)
+        dot.set_from_icon_name(icon_name, Gtk.IconSize.MENU)
+        dot.set_tooltip_text(tooltip)
 
+    def _poll_llm_status(self, llm_pid: int | None, active_name: str, port: int):
         btn_stop = self.builder.get_object("btn_stop_llm")
         btn_router = self.builder.get_object("btn_start_router")
         btn_single = self.builder.get_object("btn_start_single")
         btn_router.get_style_context().remove_class("active-mode-btn")
         btn_single.get_style_context().remove_class("active-mode-btn")
+        sel_name = self._get_selected_model_name()
 
         if llm_pid is not None:
             self.lbl_llm_status.set_text(f"LLM: Running ({active_name}) • :{port}")
@@ -1645,27 +1501,34 @@ class LLMControlCenter:
             btn_stop.set_sensitive(True)
             if active_name == "ROUTER":
                 btn_router.get_style_context().add_class("active-mode-btn")
+                btn_router.set_sensitive(False)
+                btn_single.set_sensitive(bool(sel_name))
                 self._poll_router_models_async(port)
             else:
                 btn_single.get_style_context().add_class("active-mode-btn")
+                btn_router.set_sensitive(True)
+                btn_single.set_sensitive(bool(sel_name) and sel_name != active_name)
         elif is_port_in_use(port):
             self.lbl_llm_status.set_text(f"LLM: External process on :{port}")
             btn_stop.set_label("Stop Server")
             btn_stop.set_tooltip_text("Stop Server")
             btn_stop.set_sensitive(False)
+            btn_router.set_sensitive(False)
+            btn_single.set_sensitive(False)
         else:
             self.lbl_llm_status.set_text("LLM: Stopped")
             btn_stop.set_label("Stop Server")
             btn_stop.set_tooltip_text("Stop Server")
             btn_stop.set_sensitive(False)
+            btn_router.set_sensitive(True)
+            btn_single.set_sensitive(bool(sel_name))
 
+    def _poll_services_status(self):
         self._syncing_switches = True
         for key, svc in self.service_defs.items():
             dot = svc.get("dot")
             if not svc["box"].get_sensitive():
-                if dot is not None:
-                    dot.set_markup('<span alpha="45%">○</span>')
-                    dot.set_tooltip_text("Service disabled in config.toml")
+                self._set_status_icon(dot, "media-playback-stop-symbolic", "svc-status-off", "Service disabled")
                 continue
             pid_alive = is_pid_running(svc["pid"]) is not None
             port_open = is_port_in_use(svc["port"]) if svc["port"] > 0 else False
@@ -1673,22 +1536,16 @@ class LLMControlCenter:
             running = pid_alive or port_open
             if was_active != running:
                 svc["switch"].set_active(running)
-            if dot is not None:
-                if port_open:
-                    dot.set_markup('<span foreground="#2e7d32">●</span>')
-                    dot.set_tooltip_text(f"Socket reachable on :{svc['port']}")
-                elif pid_alive and svc["port"] <= 0:
-                    dot.set_markup('<span foreground="#2e7d32">●</span>')
-                    dot.set_tooltip_text("Process running (no port check)")
-                elif pid_alive:
-                    dot.set_markup('<span foreground="#ef6c00">●</span>')
-                    dot.set_tooltip_text(f"Process running, waiting for socket on :{svc['port']}...")
-                elif was_active:
-                    dot.set_markup('<span foreground="#c62828">●</span>')
-                    dot.set_tooltip_text(f"Socket unreachable on :{svc['port']} (service exited)")
-                else:
-                    dot.set_markup('<span alpha="55%">○</span>')
-                    dot.set_tooltip_text(f"Stopped (Port {svc['port']})")
+            if port_open:
+                self._set_status_icon(dot, "emblem-ok-symbolic", "svc-status-ok", f"Ready — socket reachable on :{svc['port']}")
+            elif pid_alive and svc["port"] <= 0:
+                self._set_status_icon(dot, "emblem-ok-symbolic", "svc-status-ok", "Running (process active, no TCP port)")
+            elif pid_alive:
+                self._set_status_icon(dot, "emblem-synchronizing-symbolic", "svc-status-warn", f"Starting — waiting for socket on :{svc['port']}...")
+            elif was_active:
+                self._set_status_icon(dot, "dialog-error-symbolic", "svc-status-err", f"Error — socket unreachable on :{svc['port']} (service exited)")
+            else:
+                self._set_status_icon(dot, "media-playback-stop-symbolic", "svc-status-off", f"Stopped (Port {svc['port']})")
             disp_name = svc["label"].get_label() if hasattr(svc["label"], "get_label") else svc["label"].get_text()
             svc["switch"].set_tooltip_text(f"{'Deactivate' if running else 'Activate'} {disp_name}")
             ubtn = getattr(self, "_uninst_btns", {}).get(key)
@@ -1697,14 +1554,15 @@ class LLMControlCenter:
         self._syncing_switches = False
         self._update_browser_button()
 
+    def _poll_memory_and_context(self, llm_pid: int | None, active_name: str, port: int):
         self.mem_stats = read_memory_stats()
         self._update_memory_legend()
         self.mem_da.queue_draw()
         if llm_pid is not None:
             if active_name == "ROUTER":
-                loaded_models = [m for m, st_val in getattr(self, "_router_model_states", {}).items() if st_val == "loaded"]
-                if loaded_models:
-                    self._poll_model_context_async(port, loaded_models[0], is_router=True)
+                loaded = [m for m, st_val in getattr(self, "_router_model_states", {}).items() if st_val == "loaded"]
+                if loaded:
+                    self._poll_model_context_async(port, loaded[0], is_router=True)
                 else:
                     self._ctx_info = None
                     self._update_context_bar()
@@ -1714,7 +1572,7 @@ class LLMControlCenter:
             self._ctx_info = None
             self._update_context_bar()
 
-        llm_running = llm_pid is not None
+    def _poll_model_table_status(self, llm_running: bool, active_name: str):
         router_states = getattr(self, "_router_model_states", {})
         for row in self.models_store:
             mname = row[0]
@@ -1727,6 +1585,17 @@ class LLMControlCenter:
                 new_st = ""
             if row[4] != new_st:
                 row[4] = new_st
+
+    def poll_status(self) -> bool:
+        llm_pid = is_pid_running(self.state_dir / "llama.pid")
+        active_file = self.state_dir / "active.txt"
+        active_name = active_file.read_text(encoding="utf-8").strip() if active_file.exists() else "Unknown"
+        port = int(self.llama_cfg.get("port", 8080))
+
+        self._poll_llm_status(llm_pid, active_name, port)
+        self._poll_services_status()
+        self._poll_memory_and_context(llm_pid, active_name, port)
+        self._poll_model_table_status(llm_pid is not None, active_name)
         self._update_logs_incremental()
         return True
 

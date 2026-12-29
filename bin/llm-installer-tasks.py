@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Service-specific installation tasks for llm-cc."""
 
-from __future__ import annotations
 
 import importlib.util
 from pathlib import Path

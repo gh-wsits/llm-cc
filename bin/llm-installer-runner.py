@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Execution runner and installers (Part 1: WebUI & Piper TTS)."""
 
-from __future__ import annotations
 
 import importlib.util
 import os

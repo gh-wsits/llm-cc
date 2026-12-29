@@ -32,4 +32,4 @@ Reads `/proc/meminfo` and `/sys/class/drm/card*/device/mem_info_gtt_*` on every 
 When `llm-cc` starts Open WebUI, `_build_webui_env()` sets:
 * `ENABLE_PERSISTENT_CONFIG="False"` so `config.toml` ports always apply even when an existing `webui.db` is present (preserving chats and accounts).
 * `OPENAI_API_BASE_URL="http://127.0.0.1:<llama_port>/v1"`, `OPENAI_API_KEY="sk-local"`, and `ENABLE_OLLAMA_API` only if port `11434` is active.
-* `AUDIO_TTS_*`, `AUDIO_STT_*`, and `ENABLE_WEB_SEARCH` / `SEARXNG_QUERY_URL` / `BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL="True"` for installed and enabled services.
+* `AUDIO_TTS_*`, `AUDIO_STT_*`, `IMAGE_GENERATION_*` (for ComfyUI), and `ENABLE_WEB_SEARCH` / `SEARXNG_QUERY_URL` / `ENABLE_LOCAL_WEB_FETCH="True"` / `BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL="True"` for installed and enabled services.

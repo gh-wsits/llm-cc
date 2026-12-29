@@ -68,9 +68,10 @@ python_bin = "~/ai/searxng/.venv/bin/python"
 settings_path = "~/ai/searxng/settings.yml"
 secret_key = "change-me-to-a-random-secret-key"
 
-# Optional custom companion services (dynamically added to GUI, log tabs, and tray menu)
-# [services.custom.my_service]
+# Optional custom companion services (dynamically added to GUI, log tabs, and tray menu).
+# Ideal for toggling separate AI frontends (such as ComfyUI) so they never compete for VRAM simultaneously:
+# [services.custom.comfyui]
 # enabled = true
-# label = "My Local Service"
-# port = 8090
-# command = "~/ai/my-service/run.sh --port 8090"
+# label = "ComfyUI"
+# port = 8188
+# command = "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"

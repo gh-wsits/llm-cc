@@ -98,6 +98,7 @@ On the right side of the window, you can start or stop four optional local AI se
 * **Whisper Speech-to-Text (`whisper-run`, default port `8081`):** Wraps `whisper.cpp` (`whisper-server`) for fast local voice transcription.
 * **Open WebUI (default port `3000`):** Web-based chat interface. Clicking the **Open WebUI** label opens `http://localhost:3000` in your default browser.
 * **SearXNG Search (`websearch-run`, default port `8888`):** Self-hosted meta-search engine for privacy-preserving web search / RAG in Open WebUI.
+* **ComfyUI Image Generation (optional, default port `8188`):** Local node-based image generation backend, installable on demand via the **Optional Services…** dialog and automatically wired into Open WebUI (`IMAGE_GENERATION_ENGINE=comfyui`).
 * **Custom Services (`[services.custom.<id>]`):** Define any additional local background service in `config.toml` (`label`, `port`, `command`, `enabled`)—automatically added to the Companion Services grid, live log tabs, and `llm-tray` menu.
 * **⚙ Settings Menu:**
   * **Options…** opens the multi-tab configuration dialog (General, Llama Server, Default Model Params, Companion Services, Custom Services) with built-in plausibility checks before saving.
@@ -160,12 +161,27 @@ All components are modular and can also be invoked directly from the terminal or
   The `.gguf` file size only reflects the compressed model weights. At runtime, `llama-server` also allocates the **KV cache** for your configured `CTX_SIZE`, compute scratch buffers, and (for Vision models) the `mmproj` image encoder. Tip: adding `-ctk q8_0 -ctv q8_0` to `EXTRA_ARGS` (or `global_extra_args`) cuts KV-cache memory roughly in half with minimal quality impact.
 * **What happens if I load a model that exceeds my free physical RAM/VRAM?**
   On Linux systems with Unified Memory (such as AMD Strix Halo), the kernel will start paging memory into **Swap** (indicated in orange/red on the memory bar), which slows token generation dramatically. If both physical RAM and Swap are exhausted, the Linux OOM killer will terminate `llama-server` (`Killed` in the log tab). Keep an eye on the **Free** segment before launching large models or high context sizes.
+* **Why do some models (such as Gemma 3) answer from training data even when Web Search is enabled in Open WebUI?**
+  Starting with **Open WebUI v0.14+**, web search is executed via **Native Function Calling** (the built-in `search_web` tool) rather than legacy prompt-injected search queries. Models whose GGUF chat template in `llama.cpp` does not support native OpenAI-style tool calls (such as **Gemma 3**) will not invoke `search_web` and will answer from training weights instead. For reliable web search and tool use, select a model with native tool-calling support (such as **Qwen 3**, **Llama 3.1/3.3**, **Mistral/Devstral**, or **GPT-OSS**) and keep `--jinja` enabled in `llama-server` (included in `llm-cc`'s default flags). See [Troubleshooting & Diagnostics](docs/troubleshooting.md#4-web-search-is-toggled-on-but-answers-come-from-training-data) for verification steps.
 * **Dependencies for Companion Services:**
   * [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`)
   * [Open WebUI](https://github.com/open-webui/open-webui)
   * [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp) (`whisper-server`)
   * [Piper TTS](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`, `fastapi`, `uvicorn`, `lingua-language-detector`)
   * [SearXNG](https://github.com/searxng/searxng)
+  * [ComfyUI](https://github.com) *(optional image generation service)*
+
+---
+
+## Contributing & Looking for Maintainers
+
+`llm-cc` was created out of practical daily need—built iteratively in human–AI pair-programming with Gemini to bridge `llama.cpp` and local companion tools under a clean Linux desktop interface.
+
+**We are actively looking for co-maintainers and contributors** to help shape the next steps of the project! Whether you enjoy Python, GTK3, Linux packaging (`.deb`, `.rpm`, Flatpak, AUR), Wayland/X11 desktop integration, or testing across NVIDIA/AMD/Intel hardware, your help is very welcome:
+
+* **Bug reports & hardware feedback:** Open an issue with logs from `~/.local/state/llm-cc/` and your GPU/distro setup.
+* **Pull requests:** Improvements to UI polish, service installers, automated tests, and packaging are greatly appreciated.
+* **Co-maintenance:** If you would like to help triage issues, review PRs, or co-maintain releases long-term, please open an issue or reach out via GitHub Discussions.
 
 ---
 

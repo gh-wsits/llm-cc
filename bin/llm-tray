@@ -8,7 +8,6 @@ from pathlib import Path
 import shlex
 import shutil
 import signal
-import socket
 import subprocess
 
 import gi
@@ -21,21 +20,8 @@ _spec = importlib.util.spec_from_file_location("llm_config", _CFG_MOD_PATH, load
 llm_config = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(llm_config)
 
-def is_pid_running(pid_file: Path) -> int | None:
-    if not pid_file.exists():
-        return None
-    try:
-        pid = int(pid_file.read_text(encoding="utf-8").strip())
-        os.kill(pid, 0)
-        return pid
-    except (ValueError, ProcessLookupError, PermissionError, OSError):
-        pid_file.unlink(missing_ok=True)
-        return None
-
-def is_port_in_use(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.15)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+is_pid_running = llm_config.is_pid_running
+is_port_in_use = llm_config.is_port_in_use
 
 _LOGO_CANDIDATES = [
     Path(__file__).resolve().parent.parent / "docs/logo.svg",
@@ -61,12 +47,15 @@ class LLMTray:
         self._update_tooltip()
         GLib.timeout_add(1500, self._update_tooltip)
 
-    def _spawn(self, cmd: list[str], pid_file: Path, log_file: Path):
+    def _spawn(self, cmd: list[str], pid_file: Path, log_file: Path, extra_env: dict[str, str] | None = None):
         if not shutil.which(cmd[0]) and not Path(cmd[0]).exists():
             return
         log_file.write_text("", encoding="utf-8")
+        env = os.environ.copy()
+        if extra_env:
+            env.update(extra_env)
         with open(log_file, "ab") as lf:
-            proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+            proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
         pid_file.write_text(str(proc.pid), encoding="utf-8")
 
     def _stop(self, pid_file: Path):
@@ -78,39 +67,14 @@ class LLMTray:
                 pass
         pid_file.unlink(missing_ok=True)
 
-    def _is_service_installed(self, key: str) -> bool:
-        if key.startswith("custom_"):
-            return llm_config.has_service_cfg(self.cfg, key)
-        if not llm_config.has_service_cfg(self.cfg, key):
-            return False
-        scfg = llm_config.get_service_cfg(self.cfg, key)
-        if key == "webui":
-            cmd = shlex.split(scfg.get("command", "open-webui serve --port 3000"))
-            return bool(cmd) and (shutil.which(cmd[0]) is not None or Path(llm_config.expand(cmd[0])).exists())
-        if key == "whisper":
-            binary = scfg.get("binary", "whisper-server")
-            has_bin = shutil.which(binary) is not None or Path(llm_config.expand(binary)).exists()
-            model_path = Path(llm_config.expand(scfg.get("model", "~/ai/whisper/ggml-large-v3-turbo.bin")))
-            return has_bin and model_path.exists()
-        if key == "tts":
-            py_bin = Path(llm_config.expand(scfg.get("python_bin", "~/.local/share/uv/tools/piper-tts/bin/python")))
-            voices_dir = Path(llm_config.expand(scfg.get("voices_dir", "~/ai/piper-voices")))
-            has_voice = voices_dir.exists() and any(voices_dir.glob("*.onnx"))
-            return py_bin.exists() and has_voice
-        if key == "searxng":
-            py_bin = Path(llm_config.expand(scfg.get("python_bin", "~/ai/searxng/.venv/bin/python")))
-            s_dir = Path(llm_config.expand(scfg.get("working_dir", "~/ai/searxng")))
-            s_yml = Path(llm_config.expand(scfg.get("settings_path", str(s_dir / "settings.yml"))))
-            return py_bin.exists() and s_dir.exists() and s_yml.exists()
-        return True
-
     def _toggle_service(self, key: str, cmd: list[str], port: int):
         pid_file = self.state_dir / f"{key}.pid"
         log_file = self.state_dir / f"{key}.log"
         if is_pid_running(pid_file) is not None or (port > 0 and is_port_in_use(port)):
             self._stop(pid_file)
         else:
-            self._spawn(cmd, pid_file, log_file)
+            extra = llm_config.build_webui_env(self.cfg) if key == "webui" else None
+            self._spawn(cmd, pid_file, log_file, extra_env=extra)
 
     def _on_popup_menu(self, icon, button, activate_time):
         new_cfg = llm_config.load_config()
@@ -149,7 +113,7 @@ class LLMTray:
         menu.append(Gtk.SeparatorMenuItem())
         for key, default_label, cmd, default_port in svc_specs:
             scfg = llm_config.get_service_cfg(self.cfg, key)
-            installed = self._is_service_installed(key)
+            installed = llm_config.is_service_installed(self.cfg, key)
             enabled = bool(scfg.get("enabled", True)) and installed
             base_label = scfg.get("label", default_label)
             label = base_label if installed else f"{base_label} (Not installed)"

@@ -2,9 +2,11 @@
 """Shared configuration loader for llm-cc and its CLI wrappers."""
 
 from pathlib import Path
+import importlib.util
 import os
 import shlex
 import shutil
+import socket
 import sys
 import tomllib
 
@@ -86,8 +88,141 @@ def get_custom_services(cfg: dict) -> dict[str, dict]:
         }
     return out
 
+SHARE_DIR = Path.home() / ".local/share/llm-cc"
+
+def load_share_module(mod_name: str, filename: str):
+    local = Path(__file__).resolve().parent / filename
+    target = local if local.exists() else (SHARE_DIR / filename)
+    spec = importlib.util.spec_from_file_location(mod_name, str(target))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+def is_pid_running(pid_file: Path) -> int | None:
+    if not pid_file.exists():
+        return None
+    try:
+        pid = int(pid_file.read_text(encoding="utf-8").strip())
+        os.kill(pid, 0)
+        return pid
+    except (ValueError, ProcessLookupError, PermissionError, OSError):
+        pid_file.unlink(missing_ok=True)
+        return None
+
+def is_port_in_use(port: int) -> bool:
+    if port <= 0:
+        return False
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.15)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+def is_service_installed(cfg: dict, key: str) -> bool:
+    if key.startswith("custom_"):
+        return has_service_cfg(cfg, key)
+    try:
+        if CONFIG_FILE.exists():
+            raw_user = tomllib.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if not has_service_cfg(raw_user, key):
+                return False
+    except Exception:
+        pass
+    scfg = get_service_cfg(cfg, key)
+    if key == "webui":
+        cmd = shlex.split(scfg.get("command", "open-webui serve --port 3000"))
+        return bool(cmd) and (shutil.which(cmd[0]) is not None or Path(expand(cmd[0])).exists())
+    if key == "whisper":
+        binary = scfg.get("binary", "whisper-server")
+        has_bin = shutil.which(binary) is not None or Path(expand(binary)).exists()
+        model_path = Path(expand(scfg.get("model", "~/ai/whisper/ggml-large-v3-turbo.bin")))
+        return has_bin and model_path.exists()
+    if key == "tts":
+        py_bin = Path(expand(scfg.get("python_bin", "~/.local/share/uv/tools/piper-tts/bin/python")))
+        voices_dir = Path(expand(scfg.get("voices_dir", "~/ai/piper-voices")))
+        has_voice = voices_dir.exists() and any(voices_dir.glob("*.onnx"))
+        return py_bin.exists() and has_voice
+    if key == "searxng":
+        py_bin = Path(expand(scfg.get("python_bin", "~/ai/searxng/.venv/bin/python")))
+        s_dir = Path(expand(scfg.get("working_dir", "~/ai/searxng")))
+        s_yml = Path(expand(scfg.get("settings_path", str(s_dir / "settings.yml"))))
+        return py_bin.exists() and s_dir.exists() and s_yml.exists()
+    return True
+
+def update_general_keys(updates: dict[str, object]) -> None:
+    if not updates:
+        return
+    try:
+        cfg_file = ensure_config()
+        pending = {}
+        for k, v in updates.items():
+            if isinstance(v, bool):
+                pending[k] = "true" if v else "false"
+            elif isinstance(v, (int, float)):
+                pending[k] = str(v)
+            else:
+                esc = str(v).replace("\\", "\\\\").replace('"', '\\"')
+                pending[k] = f'"{esc}"'
+        lines = cfg_file.read_text(encoding="utf-8").splitlines()
+        out, in_gen, seen_gen = [], False, False
+        for line in lines:
+            s = line.strip()
+            if s.startswith("[") and s.endswith("]"):
+                if in_gen:
+                    for k, v in pending.items():
+                        out.append(f"{k} = {v}")
+                    pending.clear()
+                in_gen = (s == "[general]")
+                seen_gen = seen_gen or in_gen
+                out.append(line)
+                continue
+            if in_gen and "=" in s and not s.startswith("#"):
+                k = s.split("=", 1)[0].strip()
+                if k in pending:
+                    out.append(f"{k} = {pending.pop(k)}")
+                    continue
+            out.append(line)
+        if pending:
+            if not seen_gen:
+                out.append("[general]")
+            for k, v in pending.items():
+                out.append(f"{k} = {v}")
+        cfg_file.write_text("\n".join(out) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
 def expand(path_str: str) -> str:
     return os.path.expandvars(os.path.expanduser(str(path_str)))
+
+def build_webui_env(cfg: dict) -> dict[str, str]:
+    llama_port = int(cfg.get("llama", {}).get("port", 8080))
+    env = {
+        "ENABLE_PERSISTENT_CONFIG": "False",
+        "OPENAI_API_BASE_URL": f"http://127.0.0.1:{llama_port}/v1",
+        "OPENAI_API_KEY": "sk-local",
+        "ENABLE_OLLAMA_API": "True" if is_port_in_use(11434) else "False",
+    }
+    if get_service_cfg(cfg, "tts").get("enabled", True) and is_service_installed(cfg, "tts"):
+        tts_port = int(get_service_cfg(cfg, "tts").get("port", 8082))
+        env["AUDIO_TTS_ENGINE"] = "openai"
+        env["AUDIO_TTS_OPENAI_API_BASE_URL"] = f"http://127.0.0.1:{tts_port}/v1"
+        env["AUDIO_TTS_OPENAI_API_KEY"] = "sk-local"
+    if get_service_cfg(cfg, "whisper").get("enabled", True) and is_service_installed(cfg, "whisper"):
+        w_port = int(get_service_cfg(cfg, "whisper").get("port", 8081))
+        env["AUDIO_STT_ENGINE"] = "openai"
+        env["AUDIO_STT_OPENAI_API_BASE_URL"] = f"http://127.0.0.1:{w_port}/v1"
+        env["AUDIO_STT_OPENAI_API_KEY"] = "sk-local"
+    if get_service_cfg(cfg, "searxng").get("enabled", True) and is_service_installed(cfg, "searxng"):
+        s_port = int(get_service_cfg(cfg, "searxng").get("port", 8888))
+        q_placeholder = chr(60) + "query" + chr(62)
+        q_url = f"http://127.0.0.1:{s_port}/search?q={q_placeholder}"
+        env["ENABLE_WEB_SEARCH"] = "True"
+        env["WEB_SEARCH_ENGINE"] = "searxng"
+        env["ENABLE_RAG_WEB_SEARCH"] = "True"
+        env["RAG_WEB_SEARCH_ENGINE"] = "searxng"
+        env["SEARXNG_QUERY_URL"] = q_url
+        env["ENABLE_LOCAL_WEB_FETCH"] = "True"
+        env["BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL"] = "True"
+        env["USER_AGENT"] = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+    return env
 
 def export_shell_env(cfg: dict) -> str:
     gen = cfg.get("general", {})

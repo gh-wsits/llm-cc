@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Transparent interactive GTK3 installer for llm-cc companion services."""
 
-from __future__ import annotations
 
 import importlib.util
 import os
