@@ -61,6 +61,7 @@ class ServiceInstallerDialog:
         self.whisper_model_combo: Gtk.ComboBoxText | None = None
         self.radio_use_uv: Gtk.RadioButton | None = None
         self.radio_use_venv: Gtk.RadioButton | None = None
+        self.chk_auto_start: Gtk.CheckButton | None = None
         self._build_ui()
 
     def _build_ui(self):
@@ -158,6 +159,10 @@ class ServiceInstallerDialog:
         ps.add(self.plan_view)
         plan_box.pack_start(ps, True, True, 0)
         box.pack_start(plan_frame, True, True, 0)
+
+        self.chk_auto_start = Gtk.CheckButton(label="Start service after installation")
+        self.chk_auto_start.set_active(True)
+        box.pack_start(self.chk_auto_start, False, False, 0)
         return scroll
 
     def _build_tts_options(self) -> Gtk.Widget:
@@ -332,7 +337,11 @@ class ServiceInstallerDialog:
         self.btn_start.hide()
         self.btn_close.show()
         if self._succeeded and callable(self.on_installed):
-            self.on_installed(self.service_key)
+            auto_start = bool(self.chk_auto_start and self.chk_auto_start.get_active())
+            try:
+                self.on_installed(self.service_key, auto_start)
+            except TypeError:
+                self.on_installed(self.service_key)
         return False
 
     def _on_start_clicked(self, *_args):

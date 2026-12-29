@@ -246,7 +246,7 @@ class LLMControlCenter:
         return False
 
     def _on_install_service(self, _btn, service_key: str):
-        def _after_install(installed_key: str):
+        def _after_install(installed_key: str, auto_start: bool = False):
             self.cfg = llm_config.load_config()
             self.llama_cfg = self.cfg.get("llama", {})
             self.services_cfg = self.cfg.get("services", {})
@@ -259,6 +259,10 @@ class LLMControlCenter:
                     self._stop_process(w_svc["pid"])
                     if self._spawn_process(w_svc["cmd"], w_svc["pid"], w_svc["log"], extra_env=self._build_webui_env()):
                         self.set_status(f"Installed {installed_key} and restarted Open WebUI to wire integration.")
+            if auto_start and installed_key in self.service_defs:
+                svc = self.service_defs[installed_key]
+                if svc["switch"].get_sensitive() and not svc["switch"].get_active():
+                    svc["switch"].set_active(True)
 
         llm_installer.open_installer_dialog(self.window, service_key, on_installed=_after_install)
 
