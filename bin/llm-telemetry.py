@@ -91,6 +91,22 @@ def read_memory_stats() -> dict:
                 except (ValueError, OSError):
                     pass
 
+    if vram_total == 0:
+        nv_smi = shutil.which("nvidia-smi")
+        if nv_smi:
+            try:
+                res = subprocess.run(
+                    [nv_smi, "--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"],
+                    capture_output=True, text=True, timeout=0.5, check=True,
+                )
+                for line in res.stdout.strip().splitlines():
+                    parts = [x.strip() for x in line.split(",")]
+                    if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                        vram_used += int(parts[0]) * 1024 * 1024
+                        vram_total += int(parts[1]) * 1024 * 1024
+            except (OSError, subprocess.SubprocessError, ValueError):
+                pass
+
     has_gpu = vram_total > 0
     gpu_used = (vram_used + gtt_used) if (has_gpu and gtt_total > 0) else vram_used
     gpu_total = max(vram_total, gtt_total) if (has_gpu and gtt_total > 0) else vram_total
@@ -390,7 +406,7 @@ class TelemetryMixin:
                 for val, rgba in [
                     (st["sys_ram_used"], (0.21, 0.52, 0.89, 0.90)),
                     (st["free_ram"], (0.69, 0.69, 0.71, 0.30)),
-                    (st["swap_used"], (0.90, 0.11, 0.14, 0.95)),
+                    (st["swap_used"], self._swap_rgba(st)),
                 ]:
                     if val > 0:
                         sw = (val / ram_pool) * left_w

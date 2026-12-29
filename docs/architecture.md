@@ -9,7 +9,7 @@
 | Binary / Module | Role & Responsibilities |
 | :--- | :--- |
 | `bin/llm-cc` | Single-instance GTK3 Control Center core window, tray toggle, options/about dialogs, quit safeguards, and status polling loop |
-| `bin/llm-telemetry.py` | Memory/VRAM/AMD-GTT accounting (`read_memory_stats`), Cairo segmented bars, and async `/slots` + `/models` context polling (`TelemetryMixin`) |
+| `bin/llm-telemetry.py` | Memory/VRAM accounting (DRM sysfs for AMD/Intel + `nvidia-smi` fallback for NVIDIA), Cairo segmented bars, and async `/slots` + `/models` context polling (`TelemetryMixin`) |
 | `bin/llm-logs.py` | Multi-row live log tabs, dynamic tab reflow, and incremental byte-offset log reader (`LogsMixin`) |
 | `bin/llm-services-ui.py` | Companion services grid, custom service presets, Open WebUI auto-wiring, and install/uninstall callbacks (`ServicesUIMixin`) |
 | `bin/llm-models-ui.py` | Model table, `model.conf` editor, and `llama-server` single/router mode controls (`ModelsUIMixin`) |
