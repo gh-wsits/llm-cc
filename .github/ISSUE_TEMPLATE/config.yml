@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions, Setup Help & Ideas (GitHub Discussions)
+    url: https://github.com/gh-wsits/llm-cc/discussions
+    about: Ask community questions, share hardware setups, or discuss ideas before opening an issue.
+  - name: Troubleshooting & Diagnostics Guide
+    url: https://github.com/gh-wsits/llm-cc/blob/main/docs/troubleshooting.md
+    about: Check common solutions for Ollama port conflicts, Open WebUI settings, web search tool calling, and KV-cache tuning.

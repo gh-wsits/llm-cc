@@ -1,0 +1,64 @@
+name: CI Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  smoke-and-packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GTK3, PyGObject, xvfb & rpm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 xvfb rpm
+
+      - name: Compile all Python scripts and modules
+        run: |
+          python3 - <<'EOF'
+          import py_compile
+          from pathlib import Path
+
+          targets = [p for p in Path("bin").iterdir() if p.is_file()] + [Path("packaging/build-packages.py")]
+          for t in sorted(targets):
+              first_line = t.read_text(encoding="utf-8", errors="ignore").splitlines()[:1]
+              if t.suffix == ".py" or (first_line and "python" in first_line[0]):
+                  py_compile.compile(str(t), doraise=True)
+                  print(f"OK: {t}")
+          EOF
+
+      - name: Headless GTK3 UI, Config & Installer Smoke-Tests
+        run: |
+          xvfb-run -a python3 - <<'EOF'
+          import importlib.machinery, importlib.util, os, subprocess, tempfile
+          from pathlib import Path
+          import gi
+          gi.require_version("Gtk", "3.0")
+          from gi.repository import Gtk
+
+          # 1. Validate Glade/GTK3 UI definition
+          builder = Gtk.Builder.new_from_file("ui/llm-cc.ui")
+          assert builder.get_object("main_window") is not None, "main_window missing in ui/llm-cc.ui"
+          print("OK: ui/llm-cc.ui loaded cleanly")
+
+          # 2. Test llm-config & install.sh in an isolated temporary HOME
+          with tempfile.TemporaryDirectory() as tmp:
+              env = dict(os.environ, HOME=tmp, PATH=f"{tmp}/.local/bin:" + os.environ.get("PATH", ""))
+              subprocess.run(["./install.sh"], check=True, env=env)
+              assert (Path(tmp) / ".local/bin/llm-cc").exists()
+              assert (Path(tmp) / ".config/llm-cc/config.toml").exists()
+              subprocess.run(["./install.sh", "--uninstall", "--purge"], check=True, env=env)
+              assert not (Path(tmp) / ".local/bin/llm-cc").exists()
+              print("OK: install.sh install & purge verified")
+          EOF
+
+      - name: Verify package builds (.deb, .rpm, .nix)
+        run: |
+          python3 packaging/build-packages.py 2.0.1
+          test -f dist/llm-cc_2.0.1_all.deb
+          test -f dist/llm-cc-2.0.1-1.noarch.rpm
+          test -f dist/llm-cc.nix

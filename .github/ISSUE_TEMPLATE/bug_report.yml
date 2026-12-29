@@ -1,0 +1,55 @@
+name: Bug Report
+description: Report a bug in llm-cc (GUI, tray, config handling, process lifecycle, or installer)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Support Scope Check (Please Read)
+      description: llm-cc only manages processes—it does not maintain the third-party AI tools it launches or installs.
+      options:
+        - label: Not an upstream app/model/GPU bug in llama.cpp, Open WebUI, Piper TTS, Whisper, SearXNG, ComfyUI, Automatic1111, InvokeAI, LiteLLM, or MCP Proxy.
+          required: true
+        - label: Not a request for CLI flags, ports, env vars, or API parameters for those tools (ask their authors/docs instead).
+          required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation Method
+      options:
+        - Source (./install.sh or ./install.sh --dev)
+        - Arch Linux (PKGBUILD / AUR)
+        - Debian / Ubuntu (.deb)
+        - Fedora / openSUSE / RHEL (.rpm)
+        - AppImage
+        - Nix / NixOS (flake.nix / llm-cc.nix)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: llm-cc Version or Commit
+      placeholder: e.g. v2.0.1 or main (git rev-parse --short HEAD)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: OS, Desktop & Hardware
+      placeholder: e.g. Arch Linux (Wayland/X11), AMD Strix Halo 128GB UMA / NVIDIA RTX 4090
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and the steps to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs (~/.local/state/llm-cc/)
+      description: Paste relevant lines from llama.log, webui.log, tts.log, whisper.log, searxng.log, or terminal output.
+      render: text
