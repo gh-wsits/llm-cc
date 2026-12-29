@@ -11,11 +11,25 @@ import shutil
 import importlib.machinery
 
 def load_llm_config():
-    p = str(Path(__file__).resolve().parent / "llm-config")
-    loader = importlib.machinery.SourceFileLoader("llm_config", p)
-    spec = importlib.util.spec_from_file_location("llm_config", p, loader=loader)
+    import sys
+    if "llm_config" in sys.modules:
+        return sys.modules["llm_config"]
+    candidates = [
+        Path(__file__).resolve().parent / "llm-config",
+        Path(__file__).resolve().parent.parent.parent / "bin/llm-config",
+        Path.home() / ".local/bin/llm-config",
+        Path("/usr/local/bin/llm-config"),
+        Path("/usr/bin/llm-config"),
+    ]
+    which_cfg = shutil.which("llm-config")
+    if which_cfg:
+        candidates.insert(0, Path(which_cfg))
+    target = next((c for c in candidates if c.exists()), candidates[0])
+    loader = importlib.machinery.SourceFileLoader("llm_config", str(target))
+    spec = importlib.util.spec_from_file_location("llm_config", str(target), loader=loader)
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
+    sys.modules["llm_config"] = mod
     spec.loader.exec_module(mod)
     return mod
 
