@@ -53,7 +53,7 @@
                   <object class="GtkBox" id="model_pkg_box">
                     <property name="visible">True</property>
                     <property name="spacing">8</property>
-                    <property name="halign">end</property>
+                    <property name="hexpand">True</property>
                     <child>
                       <object class="GtkButton" id="btn_download_model">
                         <property name="visible">True</property>
@@ -68,6 +68,9 @@
                         <property name="sensitive">True</property>
                         <property name="tooltip-text">Delete the selected model directory from disk</property>
                       </object>
+                      <packing>
+                        <property name="pack-type">end</property>
+                      </packing>
                     </child>
                   </object>
                 </child>

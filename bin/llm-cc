@@ -527,6 +527,9 @@ class LLMControlCenter:
             if svc.get("custom") and k not in customs:
                 svc["box"].set_visible(False)
                 svc["box"].set_sensitive(False)
+                if hasattr(self, "log_views") and k in self.log_views and "tab_btn" in self.log_views[k]:
+                    self.log_views[k]["tab_btn"].set_visible(False)
+                    self._reflow_log_tabs()
         for idx, (k, ci) in enumerate(customs.items()):
             if k in self.service_defs:
                 svc = self.service_defs[k]
@@ -534,6 +537,12 @@ class LLMControlCenter:
                 svc["port"] = ci["port"]
                 svc["label"].set_text(ci["label"])
                 svc["box"].set_visible(True)
+                if hasattr(self, "log_views") and k in self.log_views:
+                    lv = self.log_views[k]
+                    if "tab_btn" in lv:
+                        lv["tab_btn"].set_label(ci["label"])
+                    lv["tab_btn"].set_visible(True)
+                    self._reflow_log_tabs()
                 continue
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
             dot = Gtk.Image.new_from_icon_name("media-playback-stop-symbolic", Gtk.IconSize.MENU)
@@ -554,22 +563,123 @@ class LLMControlCenter:
                 "cmd": shlex.split(expand_cmd(ci["command"])), "port": ci["port"], "custom": True,
             }
             sw.connect("notify::active", self._on_service_switch, k)
-            if hasattr(self, "log_views") and k not in self.log_views:
+            if getattr(self, "_log_tabs_ready", False) and k not in self.log_views:
                 self._add_log_tab(k, ci["label"], self.service_defs[k]["log"])
 
-    def _add_log_tab(self, key: str, title: str, log_path: Path):
+    def _ensure_log_container(self):
+        if hasattr(self, "log_stack") and hasattr(self, "log_tabs_layout"):
+            return
         notebook = self.builder.get_object("log_notebook")
+        parent = notebook.get_parent()
+        wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.log_tabs_layout = Gtk.Layout()
+        self.log_tabs_layout.set_hexpand(True)
+        self.log_tabs_layout.set_halign(Gtk.Align.FILL)
+        self.log_tabs_layout.set_size_request(120, 28)
+        self._last_tab_bar_width = 0
+        self.log_tabs_layout.connect("size-allocate", self._on_log_tabs_allocate)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+            button.log-tab-btn { padding: 2px 8px; margin: 0; min-height: 22px; min-width: 0; border-radius: 4px; font-size: 0.92em; }
+        """)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        frame = Gtk.Frame()
+        frame.set_shadow_type(Gtk.ShadowType.IN)
+        self.log_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, vexpand=True, hexpand=True)
+        frame.add(self.log_stack)
+
+        wrap.pack_start(self.log_tabs_layout, False, False, 0)
+        wrap.pack_start(frame, True, True, 0)
+        wrap.show_all()
+
+        if isinstance(parent, Gtk.Box):
+            expand, fill, pad, pack_type = parent.query_child_packing(notebook)
+            pos = parent.get_children().index(notebook)
+            parent.remove(notebook)
+            parent.pack_start(wrap, expand, fill, pad)
+            parent.reorder_child(wrap, pos)
+        else:
+            parent.remove(notebook)
+            parent.add(wrap)
+        self._tab_radio_group = None
+        self._active_log_key = None
+        self._tab_buttons = []
+
+    def _on_log_tabs_allocate(self, widget, alloc):
+        if alloc.width > 20 and alloc.width != getattr(self, "_last_tab_bar_width", 0):
+            self._last_tab_bar_width = alloc.width
+            self._reflow_log_tabs(alloc.width)
+
+    def _reflow_log_tabs(self, avail_w: int = 0):
+        if not hasattr(self, "log_tabs_layout"):
+            return False
+        if avail_w <= 20:
+            avail_w = max(200, self.log_tabs_layout.get_allocated_width())
+        x, y, row_h = 0, 0, 24
+        for btn in getattr(self, "_tab_buttons", []):
+            if not btn.get_visible():
+                continue
+            bw = btn.get_preferred_width()[1]
+            bh = max(22, btn.get_preferred_height()[1])
+            row_h = max(row_h, bh)
+            if x > 0 and x + bw > avail_w:
+                x = 0
+                y += row_h + 2
+            self.log_tabs_layout.move(btn, x, y)
+            x += bw + 2
+        total_h = y + row_h
+        self.log_tabs_layout.set_size(max(120, avail_w), total_h)
+        if self.log_tabs_layout.get_size_request()[1] != total_h:
+            self.log_tabs_layout.set_size_request(120, total_h)
+        return False
+
+    def _on_log_tab_toggled(self, btn: Gtk.RadioButton, key: str):
+        if btn.get_active():
+            self._active_log_key = key
+            self.log_stack.set_visible_child_name(key)
+
+    def _add_log_tab(self, key: str, title: str, log_path: Path):
+        if key in self.log_views:
+            return
+        self._ensure_log_container()
         sw = Gtk.ScrolledWindow()
         sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         tv = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, name="log_view")
         sw.add(tv)
-        tab_lbl = Gtk.Label(label=title)
-        tab_lbl.set_tooltip_text(f"Show {title} log")
-        notebook.append_page(sw, tab_lbl)
         sw.show_all()
-        self.log_views[key] = {"path": log_path, "offset": 0, "scrolled": sw, "textview": tv, "buffer": tv.get_buffer(), "page_idx": notebook.page_num(sw), "tab_label": tab_lbl}
+        self.log_stack.add_named(sw, key)
+
+        btn = Gtk.RadioButton.new_with_label_from_widget(self._tab_radio_group, title)
+        if self._tab_radio_group is None:
+            self._tab_radio_group = btn
+        btn.set_mode(False)
+        btn.get_style_context().add_class("log-tab-btn")
+        btn.set_tooltip_text(f"Show {title} log")
+        btn.connect("toggled", self._on_log_tab_toggled, key)
+        btn.show()
+        self.log_tabs_layout.put(btn, 0, 0)
+        self._tab_buttons.append(btn)
+        self._reflow_log_tabs()
+
+        self.log_views[key] = {
+            "path": log_path,
+            "offset": 0,
+            "scrolled": sw,
+            "textview": tv,
+            "buffer": tv.get_buffer(),
+            "tab_btn": btn,
+        }
+        if self._active_log_key is None:
+            btn.set_active(True)
+            self._active_log_key = key
+            self.log_stack.set_visible_child_name(key)
 
     def _setup_log_tabs(self):
+        self._ensure_log_container()
         tabs = [("llama", "llama-server", self.state_dir / "llama.log")]
         for key in ("tts", "whisper", "searxng", "webui"):
             scfg = llm_config.get_service_cfg(self.cfg, key)
@@ -579,6 +689,7 @@ class LLMControlCenter:
                 tabs.append((k, svc["label"].get_text(), svc["log"]))
         for key, title, log_path in tabs:
             self._add_log_tab(key, title, log_path)
+        self._log_tabs_ready = True
 
     def _persist_general_bool(self, key: str, value: bool):
         self.cfg.setdefault("general", {})[key] = value
@@ -647,9 +758,12 @@ class LLMControlCenter:
         if getattr(self, "_logs_collapsed", False):
             self._set_logs_collapsed(False)
         info = self.log_views.get(key)
-        notebook: Gtk.Notebook | None = self.builder.get_object("log_notebook")
-        if info is not None and notebook is not None and "page_idx" in info:
-            notebook.set_current_page(info["page_idx"])
+        if info is not None:
+            self._active_log_key = key
+            if "tab_btn" in info:
+                info["tab_btn"].set_active(True)
+            if hasattr(self, "log_stack"):
+                self.log_stack.set_visible_child_name(key)
 
     def _connect_signals(self):
         self.models_tree.get_selection().connect("changed", self._on_model_selected)
@@ -1391,19 +1505,15 @@ class LLMControlCenter:
         return False
 
     def _on_jump_bottom(self, *_):
-        notebook: Gtk.Notebook = self.builder.get_object("log_notebook")
-        idx = notebook.get_current_page()
-        keys = list(self.log_views.keys())
-        if 0 <= idx and idx < len(keys):
-            info = self.log_views[keys[idx]]
+        key = getattr(self, "_active_log_key", None) or (self.log_stack.get_visible_child_name() if hasattr(self, "log_stack") else None)
+        info = self.log_views.get(key) if key else None
+        if info is not None:
             info["textview"].scroll_to_iter(info["buffer"].get_end_iter(), 0.0, False, 0.0, 1.0)
 
     def _on_clear_log(self, *_):
-        notebook: Gtk.Notebook = self.builder.get_object("log_notebook")
-        idx = notebook.get_current_page()
-        keys = list(self.log_views.keys())
-        if 0 <= idx and idx < len(keys):
-            info = self.log_views[keys[idx]]
+        key = getattr(self, "_active_log_key", None) or (self.log_stack.get_visible_child_name() if hasattr(self, "log_stack") else None)
+        info = self.log_views.get(key) if key else None
+        if info is not None:
             info["path"].write_text("", encoding="utf-8")
             info["offset"] = 0
             info["buffer"].set_text("")
