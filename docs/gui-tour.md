@@ -6,7 +6,13 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ## 1. Main Window: Models, Memory & Companion Services
 
+**GTK3 Desktop UI:**
+
 ![LLM Control Center Main Window](screenshot.png)
+
+**Headless Web UI (`llm-web` / `llm-cc --web`):**
+
+![LLM Control Center Web UI](screenshot-web.png)
 
 | Area | Key Capabilities |
 | :--- | :--- |
@@ -21,7 +27,13 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ## 2. Built-in Hugging Face GGUF Downloader
 
+**GTK3 Desktop UI:**
+
 ![Hugging Face GGUF Model Downloader](Download_Model.png)
+
+**Headless Web UI:**
+
+![Hugging Face GGUF Model Downloader (Web UI)](Download_Model-web.png)
 
 * **Repository Lookup:** Enter any Hugging Face repository ID (e.g., `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`) and click **Fetch Files**.
 * **Smart Shard & Vision Grouping:** Split GGUF shards (`-00001-of-00003.gguf`) are grouped automatically, and compatible `mmproj` Vision projectors can be included with one click.
@@ -31,7 +43,13 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ## 3. In-App Companion Service Installer
 
+**GTK3 Desktop UI:**
+
 ![Companion Service Installer Dialog](service_installer.png)
+
+**Headless Web UI:**
+
+![Companion Service Installer Dialog (Web UI)](service_installer-web.png)
 
 * **Isolated Setup:** Click **Install** next to **Open WebUI**, **Whisper STT**, **Piper TTS**, or **SearXNG** to provision each service in its own virtual environment (`uv` or `venv`) with zero manual CLI steps.
 * **Live Progress & Auto-Start:** Follow real-time installation logs and optionally enable **Start service after installation** to launch immediately.
@@ -41,7 +59,13 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ## 4. Settings, Validation & Custom Service Presets (`Options…`)
 
+**GTK3 Desktop UI:**
+
 ![Options Dialog — Custom Services & Presets](options_custom_services.png)
+
+**Headless Web UI:**
+
+![Options Dialog — Custom Services & Presets (Web UI)](options_custom_services-web.png)
 
 * **Validated Configuration:** Open **⚙ Settings → Options…** to edit global paths, `llama-server` flags, default sampling values, and multilingual Piper voice mappings with built-in plausibility checks before saving.
 * **One-Click Custom Service Presets:** Under **Custom Services**, click **Add Preset…** to add templates for **ComfyUI**, **Automatic1111 WebUI**, **InvokeAI**, **LiteLLM Proxy**, or **MCP OpenAPI Proxy**—complete with optional **Launch URL** buttons to switch cleanly between VRAM-heavy frontends.

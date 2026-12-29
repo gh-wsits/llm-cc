@@ -261,9 +261,9 @@ def _start_web_install(key: str, opts: dict) -> tuple[bool, str]:
         with INSTALL_LOCK:
             INSTALL_STATE["log"] = (INSTALL_STATE["log"] + msg)[-120000:]
 
-    def status_cb(msg: str):
+    def status_cb(msg: str, fraction: float | None = None):
         with INSTALL_LOCK:
-            INSTALL_STATE["step"] = msg
+            INSTALL_STATE["step"] = f"{msg} ({int(fraction * 100)}%)" if fraction is not None else msg
 
     def proc_cb(proc):
         with INSTALL_LOCK:
@@ -296,8 +296,9 @@ def _start_web_install(key: str, opts: dict) -> tuple[bool, str]:
             if bool(opts.get("auto_start", True)):
                 log_cb("\nStarting service...\n")
                 _start_service(llm_config.load_config(), key)
+            log_cb("\n=== Installation finished successfully! ===\n")
             with INSTALL_LOCK:
-                INSTALL_STATE.update({"active": False, "status": "done", "step": "Completed"})
+                INSTALL_STATE.update({"active": False, "status": "done", "step": "Installation completed successfully."})
         except Exception as exc:
             with INSTALL_LOCK:
                 INSTALL_STATE.update({"active": False, "status": "error", "step": str(exc)})
@@ -384,7 +385,7 @@ def _hf_search(repo_id: str) -> tuple[bool, dict]:
             files.append({"filename": fn, "size_bytes": sz, "size_human": format_bytes(sz) if sz > 0 else "Unknown", "is_mmproj": "mmproj" in fn.lower()})
     files.sort(key=lambda x: x["filename"].lower())
     suggested = re.sub(r"[^A-Za-z0-9._-]+", "-", repo_id.split("/")[-1]).strip("-")
-    mem = read_memory_stats(False)
+    mem = read_memory_stats()
     return True, {"repo_id": repo_id, "suggested_folder": suggested, "files": files, "has_token": bool(tok), "free_ram": mem.get("free_ram", 0), "gpu_total": mem.get("gpu_total", 0), "gpu_free": max(0, mem.get("gpu_total", 0) - mem.get("gpu_used", 0)), "is_uma": bool(mem.get("is_uma", False))}
 
 
@@ -459,24 +460,70 @@ def _collect_status(req_host: str) -> dict:
     llm_pid = is_pid_running(state_dir / "llama.pid")
     active_name = (state_dir / "active.txt").read_text(encoding="utf-8").strip() if (state_dir / "active.txt").exists() else ""
     lport = int(llama.get("port", 8080))
+    mem_stats = read_memory_stats()
+    models_root = Path(expand_cmd(gen.get("models_dir", "~/ai/models/llm-cc")))
+    router_mem: dict[str, dict[str, int]] = {}
+
+    def _parse_slots(slots_obj, mname: str) -> dict | None:
+        if not isinstance(slots_obj, list) or not slots_obj:
+            return None
+        n_ctx = max(1, max(int(sl.get("n_ctx", 0)) for sl in slots_obj))
+        used_tok = 0
+        for sl in slots_obj:
+            pt = int(sl.get("n_prompt_tokens", 0))
+            pc = int(sl.get("n_prompt_tokens_cache", 0))
+            nt_list = sl.get("next_token") or []
+            dec = sum(int(nt.get("n_decoded", 0)) for nt in nt_list if isinstance(nt, dict))
+            used_tok = max(used_tok, max(pt, pc) + dec)
+        if mname in router_mem and router_mem[mname]["weights"] > 0:
+            weights = router_mem[mname]["weights"]
+            kv_total = max(0, router_mem[mname]["context"] + router_mem[mname]["compute"])
+        else:
+            mdir = models_root / mname
+            weights = sum(f.stat().st_size for f in mdir.iterdir() if f.is_file() and f.suffix.lower() == ".gguf") if mdir.exists() else 0
+            gpu_used = max(weights, int(mem_stats.get("gpu_used", 0)))
+            kv_total = max(0, gpu_used - weights)
+        kv_used = int(kv_total * (used_tok / n_ctx))
+        kv_free = max(0, kv_total - kv_used)
+        return {"model": mname, "total_ctx": n_ctx, "used_ctx": used_tok, "slots": len(slots_obj), "weights_bytes": weights, "kv_used_bytes": kv_used, "kv_free_bytes": kv_free}
+
     is_router = (llm_pid is not None) and (active_name == "Router Mode")
-    llama_state, ctx_info, router_models = "stopped", None, {}
+    llama_state, ctx_info, router_models, loaded_model = "stopped", None, {}, ""
     if llm_pid is not None:
         if is_router:
             mdata = _fetch_json_local(lport, "/models")
             if isinstance(mdata, dict):
                 llama_state = "ready"
+                loaded_list = []
                 for item in mdata.get("data", []):
                     if mid := item.get("id", ""):
-                        router_models[mid] = (item.get("status") or {}).get("value", "")
+                        st_obj = item.get("status") or {}
+                        st_v = st_obj.get("value", "") if isinstance(st_obj, dict) else ""
+                        router_models[mid] = st_v
+                        mem_obj = item.get("memory") or (st_obj.get("memory") if isinstance(st_obj, dict) else None)
+                        if isinstance(mem_obj, dict) and mem_obj.get("status") == "measured":
+                            bucket = mem_obj.get("effective") or mem_obj.get("max") or mem_obj.get("min")
+                            devs = bucket.get("devices", []) if isinstance(bucket, dict) else []
+                            gpu_devs = [d for d in devs if isinstance(d, dict) and d.get("kind") == "device"]
+                            use_devs = gpu_devs or [d for d in devs if isinstance(d, dict)]
+                            wb = sum(int(d.get("model", 0) or 0) for d in use_devs)
+                            cb = sum(int(d.get("context", 0) or 0) for d in use_devs)
+                            compb = sum(int(d.get("compute", 0) or 0) for d in use_devs)
+                            if wb + cb + compb > 0:
+                                router_mem[mid] = {"weights": wb, "context": cb, "compute": compb}
+                        if st_v == "loaded":
+                            loaded_list.append(mid)
+                if loaded_list:
+                    loaded_model = loaded_list[-1]
+                    ctx_info = _parse_slots(_fetch_json_local(lport, f"/slots?model={urllib.parse.quote(loaded_model)}"), loaded_model)
             else:
                 llama_state = "starting"
         else:
+            loaded_model = active_name
             slots = _fetch_json_local(lport, "/slots")
             if isinstance(slots, list):
                 llama_state = "ready"
-                used_ctx = sum(int((s.get("next_token")[0] if isinstance(s.get("next_token"), list) and s.get("next_token") else s.get("next_token") or {}).get("n_past", 0)) for s in slots)
-                ctx_info = {"total_ctx": sum(int(s.get("n_ctx", 0)) for s in slots), "used_ctx": used_ctx, "slots": len(slots)}
+                ctx_info = _parse_slots(slots, active_name)
             else:
                 llama_state = "loading" if is_port_in_use(lport) else "starting"
 
@@ -494,11 +541,11 @@ def _collect_status(req_host: str) -> dict:
     with DOWNLOAD_LOCK:
         dl = dict(DOWNLOAD_STATE)
     return {
-        "memory": read_memory_stats(),
+        "memory": mem_stats,
         "include_free_swap": bool(gen.get("include_free_swap", False)),
         "swap_warn_percent": float(gen.get("swap_warn_percent", 50)),
         "swap_crit_percent": float(gen.get("swap_crit_percent", 80)),
-        "llama": {"pid": llm_pid, "state": llama_state, "active_name": active_name if llm_pid else "", "is_router": is_router, "port": lport, "ctx_info": ctx_info, "router_models": router_models},
+        "llama": {"pid": llm_pid, "state": llama_state, "active_name": active_name if llm_pid else "", "loaded_model": loaded_model, "is_router": is_router, "port": lport, "ctx_info": ctx_info, "router_models": router_models},
         "models": _list_models(cfg),
         "services": svcs,
         "download": dl,
@@ -584,44 +631,6 @@ class LLMWebHandler(BaseHTTPRequestHandler):
                 st_copy = {k: v for k, v in INSTALL_STATE.items() if k != "proc"}
             self._send_json(200, st_copy)
             return
-        if path == "/api/general/include-free-swap":
-            llm_config.update_general_keys({"include_free_swap": bool(body.get("value", False))})
-            self._send_json(200, {"ok": True})
-            return
-        if path == "/api/install/start":
-            ok, msg = _start_web_install(str(body.get("key", "")).strip(), body)
-            self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
-            return
-        if path == "/api/install/cancel":
-            with INSTALL_LOCK:
-                INSTALL_STATE["cancelled"] = True
-                pr = INSTALL_STATE.get("proc")
-            if pr is not None:
-                try:
-                    os.killpg(os.getpgid(pr.pid), signal.SIGTERM)
-                except OSError:
-                    pass
-            self._send_json(200, {"ok": True})
-            return
-        if path == "/api/uninstall/preview":
-            k = str(body.get("key", "")).strip()
-            if not k:
-                self._send_json(400, {"error": "Missing service key"}); return
-            self._send_json(200, _uninst_mod.describe_uninstall(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False))))
-            return
-        if path == "/api/uninstall/run":
-            k = str(body.get("key", "")).strip()
-            if not k:
-                self._send_json(400, {"error": "Missing service key"}); return
-            _stop_service(cfg, k)
-            paths, cmds = _uninst_mod._collect_targets(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False)))
-            for c in cmds:
-                subprocess.run(c, check=False)
-            for p_item in paths:
-                shutil.rmtree(p_item, ignore_errors=True) if (p_item.is_dir() and not p_item.is_symlink()) else p_item.unlink(missing_ok=True)
-            _uninst_mod.remove_toml_sections((_uninst_mod.common.llm_config.get_service_section(k),))
-            self._send_json(200, {"ok": True})
-            return
         if path == "/api/config":
             cp = llm_config.ensure_config()
             self._send_json(200, {"path": str(cp), "content": cp.read_text(encoding="utf-8")})
@@ -677,6 +686,45 @@ class LLMWebHandler(BaseHTTPRequestHandler):
         state_dir = Path(expand_cmd(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc")))
         state_dir.mkdir(parents=True, exist_ok=True)
         models_dir = Path(expand_cmd(cfg.get("general", {}).get("models_dir", "~/ai/models/llm-cc")))
+
+        if path == "/api/general/include-free-swap":
+            llm_config.update_general_keys({"include_free_swap": bool(body.get("value", False))})
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/install/start":
+            ok, msg = _start_web_install(str(body.get("key", "")).strip(), body)
+            self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+            return
+        if path == "/api/install/cancel":
+            with INSTALL_LOCK:
+                INSTALL_STATE["cancelled"] = True
+                pr = INSTALL_STATE.get("proc")
+            if pr is not None:
+                try:
+                    os.killpg(os.getpgid(pr.pid), signal.SIGTERM)
+                except OSError:
+                    pass
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/uninstall/preview":
+            k = str(body.get("key", "")).strip()
+            if not k:
+                self._send_json(400, {"error": "Missing service key"}); return
+            self._send_json(200, _uninst_mod.describe_uninstall(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False))))
+            return
+        if path == "/api/uninstall/run":
+            k = str(body.get("key", "")).strip()
+            if not k:
+                self._send_json(400, {"error": "Missing service key"}); return
+            _stop_service(cfg, k)
+            paths, cmds = _uninst_mod._collect_targets(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False)))
+            for c in cmds:
+                subprocess.run(c, check=False)
+            for p_item in paths:
+                shutil.rmtree(p_item, ignore_errors=True) if (p_item.is_dir() and not p_item.is_symlink()) else p_item.unlink(missing_ok=True)
+            _uninst_mod.remove_toml_sections((_uninst_mod.common.llm_config.get_service_section(k),))
+            self._send_json(200, {"ok": True})
+            return
 
         if path == "/api/llama/start-single":
             model = str(body.get("model", "")).strip()

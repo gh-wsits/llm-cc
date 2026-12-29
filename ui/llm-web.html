@@ -270,15 +270,17 @@ async function generateToken() {
 
 function renderMemory(st) {
   const m = st.memory, tr = document.getElementById('mem-track'), leg = document.getElementById('mem-legend');
+  const incFreeSw = Boolean(st.include_free_swap);
+  const freeSwap = incFreeSw ? Math.max(0, (m.swap_total || 0) - (m.swap_used || 0)) : 0;
   const swPct = m.swap_total > 0 ? (m.swap_used / m.swap_total) * 100 : 0;
   const swCol = swPct >= st.swap_crit_percent ? '#ef4444' : (swPct >= st.swap_warn_percent ? '#f59e0b' : '#eab308');
   if (m.is_uma) {
-    const tot = m.ram_total + m.swap_used || 1;
-    tr.innerHTML = [[m.sys_ram_used,'#3b82f6'],[m.gpu_used,'#9333ea'],[m.free_ram,'rgba(180,180,185,0.28)'],[m.os_reserve,'#52525b'],[m.swap_used,swCol]]
+    const tot = m.ram_total + m.swap_used + freeSwap || 1;
+    tr.innerHTML = [[m.sys_ram_used,'#3b82f6'],[m.gpu_used,'#9333ea'],[m.free_ram,'rgba(180,180,185,0.28)'],[m.os_reserve,'#52525b'],[m.swap_used,swCol],[freeSwap,'rgba(16,185,129,0.26)']]
       .filter(x => x[0] > 0).map(([v,c]) => `<div class="bar-seg" style="width:${(v/tot*100).toFixed(2)}%;background:${c}"></div>`).join('');
   } else {
-    const ramPool = m.ram_total + m.swap_used || 1, leftW = m.has_gpu ? 63 : 100;
-    let html = [[m.sys_ram_used,'#3b82f6'],[m.free_ram,'rgba(180,180,185,0.28)'],[m.swap_used,swCol]]
+    const ramPool = m.ram_total + m.swap_used + freeSwap || 1, leftW = m.has_gpu ? 63 : 100;
+    let html = [[m.sys_ram_used,'#3b82f6'],[m.free_ram,'rgba(180,180,185,0.28)'],[m.swap_used,swCol],[freeSwap,'rgba(16,185,129,0.26)']]
       .filter(x => x[0] > 0).map(([v,c]) => `<div class="bar-seg" style="width:${(v/ramPool*leftW).toFixed(2)}%;background:${c}"></div>`).join('');
     if (m.has_gpu && m.gpu_total > 0) {
       html += `<div style="width:2%;background:#111"></div><div style="width:35%;display:flex;background:rgba(140,145,155,0.18)"><div class="bar-seg" style="width:${Math.min(100,m.gpu_used/m.gpu_total*100).toFixed(2)}%;background:#9333ea"></div></div>`;
@@ -289,16 +291,28 @@ function renderMemory(st) {
     + (m.has_gpu ? `<span><i class="dot" style="background:#9333ea"></i>${m.is_uma?'VRAM/GTT':'VRAM'}: <b>${fmtB(m.gpu_used)}</b> / ${fmtB(m.gpu_total)}</span>` : '')
     + `<span><i class="dot" style="background:#9ca3af"></i>Free: <b>${fmtB(m.free_ram)}</b></span>`
     + (m.is_uma && m.os_reserve > 0 ? `<span><i class="dot" style="background:#52525b"></i>Reserve: <b>${fmtB(m.os_reserve)}</b></span>` : '')
-    + (m.swap_total > 0 ? `<span><i class="dot" style="background:${swCol}"></i>Swap: <b>${fmtB(m.swap_used)}</b> / ${fmtB(m.swap_total)}</span>` : '');
+    + (m.swap_total > 0 ? `<span><i class="dot" style="background:${swCol}"></i>Swap: <b>${fmtB(m.swap_used)}</b> / ${fmtB(m.swap_total)}</span>` : '')
+    + (freeSwap > 0 ? `<span><i class="dot" style="background:#10b981"></i>Free Swap: <b>${fmtB(freeSwap)}</b></span>` : '');
 
   const cTr = document.getElementById('ctx-track'), cLeg = document.getElementById('ctx-legend'), ci = st.llama.ctx_info;
+  const activeMod = (ci && ci.model) || st.llama.loaded_model || (!st.llama.is_router ? st.llama.active_name : '');
   if (ci && ci.total_ctx > 0) {
     const pct = Math.min(100, (ci.used_ctx / ci.total_ctx) * 100);
-    cTr.innerHTML = `<div class="bar-seg" style="width:${pct.toFixed(2)}%;background:#22c55e"></div>`;
-    cLeg.innerHTML = `<span>KV Context: <b>${ci.used_ctx.toLocaleString()}</b> / ${ci.total_ctx.toLocaleString()} tokens (${pct.toFixed(1)}%, ${ci.slots} slot(s))</span>`;
+    const wB = ci.weights_bytes || 0, kvU = ci.kv_used_bytes || 0, kvF = ci.kv_free_bytes || 0;
+    const totV = wB + kvU + kvF;
+    if (totV > 0) {
+      cTr.innerHTML = [[wB, '#8e24aa'], [kvU, '#00897b'], [kvF, 'rgba(145,64,171,0.35)']]
+        .filter(x => x[0] > 0).map(([v, c]) => `<div class="bar-seg" style="width:${(v/totV*100).toFixed(2)}%;background:${c}"></div>`).join('');
+    } else {
+      cTr.innerHTML = `<div class="bar-seg" style="width:${pct.toFixed(2)}%;background:#00897b"></div>`;
+    }
+    cLeg.innerHTML = (activeMod ? `<span><b>${esc(activeMod)}</b> •</span>` : '')
+      + `<span><i class="dot" style="background:#8e24aa"></i>Weights: <b>${fmtB(wB)}</b></span>`
+      + `<span><i class="dot" style="background:#00897b"></i>Context Used: <b>${ci.used_ctx.toLocaleString()}</b> / ${ci.total_ctx.toLocaleString()} tok (${pct.toFixed(1)}%)</span>`
+      + `<span><i class="dot" style="background:rgba(145,64,171,0.55)"></i>Free KV Cache: <b>${fmtB(kvF)}</b></span>`;
   } else {
     cTr.innerHTML = '';
-    cLeg.innerHTML = `<span>KV Context: ${st.llama.is_router ? 'Router Mode (dynamic per model)' : 'idle'}</span>`;
+    cLeg.innerHTML = `<span>${st.llama.is_router ? (activeMod ? `<b>${esc(activeMod)}</b> (loading slots…)` : 'No model loaded') : 'No model loaded'}</span>`;
   }
 }
 
@@ -364,7 +378,7 @@ async function deleteModel() {
   if (!r.ok) alert(r.data.error || 'Delete failed'); else { selectedModel = null; poll(); }
 }
 async function toggleSvc(key, enabled) { await api('/api/services/toggle', { key, enabled }); poll(); }
-let hfData = null, hfSortCol = 'name', hfSortAsc = true, hfSelected = new Set(), hfTimer = null, instKey = '', instTimer = null, uninstKey = '';
+let hfData = null, hfSortCol = 'name', hfSortAsc = true, hfSelected = new Set(), hfTimer = null;
 function openDownloadModal() { document.getElementById('dl-modal').style.display = 'flex'; }
 function closeDownloadModal() { if (!hfTimer) document.getElementById('dl-modal').style.display = 'none'; }
 function toggleHfSort(col) { if (hfSortCol === col) hfSortAsc = !hfSortAsc; else { hfSortCol = col; hfSortAsc = (col === 'name'); } renderHfFiles(); }
@@ -401,7 +415,7 @@ function renderHfFiles(keepInputs = false) {
       </table>
     </div>
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;margin-bottom:8px;color:var(--muted)">
-      <span>Selected: <b style="color:var(--text)">${selObjs.length}</b> file(s) • Total: <b style="color:var(--text)">${totBytes>0?fmtB(totBytes):'0 B'}</b>${splitCount>1?` • <span style="color:var(--accent)">${splitCount} split shards auto-grouped</span>`:''}</span>
+      <span title="Each folder holds one model (or split set) plus optional vision mmproj">Selected: <b style="color:var(--text)">${selObjs.length}</b> file(s) • Total: <b style="color:var(--text)">${totBytes>0?fmtB(totBytes):'0 B'}</b>${splitCount>1?` • <span style="color:var(--accent)">${splitCount} split shards auto-grouped</span>`:''}</span>
       <span>${memLabel}: <b>${fmtB(availMem)}</b> ${totBytes>0?(fitOk?'<span style="color:var(--green)">(fits comfortably)</span>':'<span style="color:#f59e0b">(tight — may need partial offload)</span>'):''}</span>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
@@ -454,7 +468,9 @@ function refreshInstallPlan() {
 }
 async function openInstallModal(key, label) {
   instKey = key; document.getElementById('inst-title').textContent = 'Install ' + label; document.getElementById('inst-log').textContent = ''; document.getElementById('inst-step').textContent = '';
-  document.getElementById('btn-inst-start').disabled = false; document.getElementById('btn-inst-cancel').disabled = true;
+  const bSt = document.getElementById('btn-inst-start'), bCa = document.getElementById('btn-inst-cancel'), bCl = document.getElementById('btn-inst-close');
+  bSt.style.display = ''; bCa.style.display = ''; bSt.disabled = false; bCa.disabled = true; bCl.className = '';
+  document.getElementById('inst-step').style.color = 'var(--muted)';
   const r = await api('/api/install/options/' + encodeURIComponent(key)), d = instMeta = r.data;
   let h = `<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">1. Python Environment Method</div>`;
   h += d.has_uv ? `<div style="font-size:12px;color:var(--muted)">Detected <code>uv</code> at <code>${esc(d.uv_path)}</code>. Isolated environments will be managed via uv.</div>` : `<div style="font-size:12px;color:var(--muted);margin-bottom:6px"><code>uv</code> is not installed yet. Choose how Python packages should be installed:</div><label style="display:flex;gap:6px;font-size:12px;margin-bottom:4px;cursor:pointer"><input type="radio" name="inst-env" value="uv" checked onchange="refreshInstallPlan()" style="width:auto">Install <code>uv</code> to <code>~/.local/bin/uv</code> (Recommended, fast &amp; isolated)</label><label style="display:flex;gap:6px;font-size:12px;cursor:pointer"><input type="radio" name="inst-env" value="venv" onchange="refreshInstallPlan()" style="width:auto">Use built-in <code>python3 -m venv</code> in <code>~/.local/share/llm-cc/venvs</code></label>`;
@@ -481,7 +497,19 @@ async function runInstall() {
     const s = await api('/api/install/status');
     document.getElementById('inst-step').textContent = s.data.step || '';
     const box = document.getElementById('inst-log'); box.textContent = s.data.log || ''; box.scrollTop = box.scrollHeight;
-    if (!s.data.active) { clearInterval(instTimer); document.getElementById('btn-inst-start').disabled = false; document.getElementById('btn-inst-cancel').disabled = true; poll(); }
+    if (!s.data.active) {
+      clearInterval(instTimer); instTimer = null;
+      const stEl = document.getElementById('inst-step'), bSt = document.getElementById('btn-inst-start'), bCa = document.getElementById('btn-inst-cancel'), bCl = document.getElementById('btn-inst-close');
+      bSt.disabled = false; bCa.disabled = true;
+      if (s.data.status === 'done') {
+        stEl.style.color = 'var(--green)'; stEl.style.fontWeight = '600';
+        stEl.textContent = '✓ Installation finished successfully! You can close this dialog now.';
+        bSt.style.display = 'none'; bCa.style.display = 'none'; bCl.className = 'primary';
+      } else if (s.data.status === 'error') {
+        stEl.style.color = 'var(--red)'; stEl.style.fontWeight = '600';
+      }
+      poll();
+    }
   }, 600);
 }
 async function cancelInstall() { await api('/api/install/cancel', {}); }
@@ -577,7 +605,7 @@ async function poll() {
     const isLocal = ['127.0.0.1','localhost','::1'].includes(location.hostname);
     document.getElementById('warn-banner').style.display = (!isLocal && !st.web.token_protected) ? 'flex' : 'none';
     document.getElementById('btn-logout').style.display = st.web.token_protected ? 'inline-block' : 'none';
-    document.getElementById('hdr-status').textContent = st.llama.pid ? `${st.llama.active_name} (${st.llama.state})` : 'Idle';
+    document.getElementById('hdr-status').textContent = st.llama.pid ? `${st.llama.is_router && st.llama.loaded_model ? 'Router: ' + st.llama.loaded_model : st.llama.active_name} (${st.llama.state})` : 'Idle';
     document.getElementById('llama-badge').innerHTML = `<span class="dot st-${esc(st.llama.state)}"></span>${esc(st.llama.state)}`;
     document.getElementById('btn-stop-llm').disabled = !st.llama.pid;
     document.getElementById('btn-start-single').disabled = !selectedModel;
@@ -593,19 +621,45 @@ function switchOptTab(name, btn) {
   document.querySelectorAll('#opt-tabs button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
 }
+function bindOptionHelp() {
+  const modal = document.getElementById('opt-modal'), box = document.getElementById('opt-help-box');
+  if (!modal || modal.dataset.helpBound) return;
+  modal.dataset.helpBound = '1';
+  const show = ev => { const el = ev.target.closest('[data-help]'); if (el) { box.style.color = '#e5e7eb'; box.textContent = el.dataset.help; } };
+  modal.addEventListener('mouseover', show); modal.addEventListener('focusin', show);
+  modal.querySelectorAll('[data-help]').forEach(el => { if (!el.title) el.title = el.dataset.help; });
+}
+function validateOptionsModal(quietOk = false) {
+  const errEl = document.getElementById('opt-err'), errs = [], warns = [];
+  const swW = +document.getElementById('o-sw-warn').value, swC = +document.getElementById('o-sw-crit').value;
+  if (swW >= swC) errs.push('Swap Warn % must be lower than Swap Crit %.');
+  const ports = [['Llama Server', +document.getElementById('o-l-port').value], ['Web UI', +document.getElementById('o-w-port').value]];
+  [['webui','Open WebUI'],['whisper','Whisper STT'],['tts','Piper TTS'],['searxng','SearXNG']].forEach(([k,lbl]) => {
+    if (document.getElementById(`os-${k}-en`)?.checked) ports.push([lbl, +document.getElementById(`os-${k}-port`).value]);
+  });
+  document.querySelectorAll('.custom-opt-row').forEach(r => { if (r.querySelector('.co-en').checked) { const pt = +r.querySelector('.co-port').value; if (pt > 0) ports.push([r.querySelector('.co-lbl').value || r.querySelector('.co-id').value || 'Custom', pt]); } });
+  const seen = new Map();
+  ports.forEach(([lbl, pt]) => { if (pt < 1 || pt > 65535) errs.push(`${lbl}: invalid port ${pt}.`); else if (seen.has(pt)) errs.push(`Port conflict on ${pt}: ${seen.get(pt)} and ${lbl}.`); else seen.set(pt, lbl); });
+  if (document.getElementById('o-w-host').value.trim() === '0.0.0.0' && !document.getElementById('o-w-tok').value.trim()) warns.push('Web UI binds to 0.0.0.0 without an Access Token.');
+  if (errs.length) { errEl.style.color = 'var(--red)'; errEl.textContent = 'Errors: ' + errs.join(' '); return false; }
+  if (warns.length) { errEl.style.color = '#f59e0b'; errEl.textContent = 'Warning: ' + warns.join(' '); return true; }
+  errEl.style.color = 'var(--green)'; errEl.textContent = quietOk ? '' : 'All settings passed plausibility checks.';
+  return true;
+}
 function addCustomPreset(id, label, port, cmd, url = '', enabled = true) {
   const row = document.createElement('div');
   row.className = 'custom-opt-row';
   row.style.cssText = 'border:1px solid var(--border);border-radius:6px;padding:8px;display:grid;gap:6px';
   row.innerHTML = `<div style="display:flex;gap:6px;align-items:center">
-      <input type="checkbox" class="co-en" ${enabled?'checked':''} style="width:auto">
-      <input class="co-id" placeholder="id (e.g. comfyui)" value="${esc(id)}" style="max-width:140px">
-      <input class="co-lbl" placeholder="Label" value="${esc(label)}">
-      <input class="co-port" type="number" placeholder="Port" value="${esc(port)}" style="max-width:90px">
-      <button class="danger" onclick="this.closest('.custom-opt-row').remove()">Remove</button>
+      <input type="checkbox" class="co-en" ${enabled?'checked':''} style="width:auto" data-help="Custom Service Status: Enable or disable this custom service in Companion Services and tray.">
+      <input class="co-id" placeholder="id (e.g. comfyui)" value="${esc(id)}" style="max-width:140px" data-help="Service ID: Unique alphanumeric section key used in [services.custom.<id>] and log filenames.">
+      <input class="co-lbl" placeholder="Label" value="${esc(label)}" data-help="Display Label: Friendly name shown in Companion Services, log tabs, and llm-tray.">
+      <input class="co-port" type="number" min="0" max="65535" placeholder="Port" value="${esc(port)}" style="max-width:90px" data-help="Service Port: TCP port for socket health checks (1–65535), or 0 for background workers without a TCP port.">
+      <button type="button" class="danger" onclick="this.closest('.custom-opt-row').remove()">Remove</button>
     </div>
-    <input class="co-url" placeholder="Optional Launch URL (e.g. http://127.0.0.1:8188)" value="${esc(url)}">
-    <input class="co-cmd" placeholder="Command" value="${esc(cmd)}">`;
+    <input class="co-url" placeholder="Optional Launch URL (e.g. http://127.0.0.1:8188)" value="${esc(url)}" data-help="Launch URL: Optional web UI URL; if set, a Launch button appears next to the service switch.">
+    <input class="co-cmd" placeholder="Command" value="${esc(cmd)}" data-help="Start Command: Shell command executed when starting this custom service (supports ~ and environment variables).">`;
+  row.querySelectorAll('[data-help]').forEach(el => el.title = el.dataset.help);
   document.getElementById('opt-custom-list').appendChild(row);
 }
 async function openOptionsModal() {
@@ -615,6 +669,7 @@ async function openOptionsModal() {
   const c = lastStatus.cfg, g = c.general || {}, l = c.llama || {}, w = c.web || {}, sv = c.services || {};
   document.getElementById('o-models-dir').value = g.models_dir || '~/ai/models/llm-cc';
   document.getElementById('o-state-dir').value = g.state_dir || '~/.local/state/llm-cc';
+  document.getElementById('o-refresh').value = g.refresh_interval_ms ?? 800;
   document.getElementById('o-sw-warn').value = g.swap_warn_percent ?? 50;
   document.getElementById('o-sw-crit').value = g.swap_crit_percent ?? 80;
   document.getElementById('o-br-lbl').value = g.browser_label || '';
@@ -637,22 +692,24 @@ async function openOptionsModal() {
   document.getElementById('o-w-tok').value = w.token || '';
   const ui = (sv.ui||{})['open-webui']||{}, wh = (sv.stt||{}).whisper||{}, tt = (sv.tts||{}).piper||{}, sx = (sv.search||{}).searxng||{};
   document.getElementById('opt-services').innerHTML = [
-    ['webui','Open WebUI',ui,3000,'command',ui.command||'open-webui serve --port 3000'],
-    ['whisper','Whisper STT',wh,8081,'model',wh.model||'~/ai/whisper/ggml-large-v3-turbo.bin'],
-    ['tts','Piper TTS',tt,8082,'voices_dir',tt.voices_dir||'~/ai/piper-voices'],
-    ['searxng','SearXNG Search',sx,8888,'working_dir',sx.working_dir||'~/ai/searxng']
-  ].map(([k,lbl,sc,dp,fk,fv]) => `<div style="border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:8px;display:grid;gap:6px">
-    <div style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="os-${k}-en" ${sc.enabled!==false?'checked':''} style="width:auto"><b>${lbl}</b><input id="os-${k}-port" type="number" value="${sc.port??dp}" style="max-width:90px;margin-left:auto"></div>
-    <input id="os-${k}-extra" value="${esc(fv)}" data-fkey="${fk}"></div>`).join('');
+    ['webui','Open WebUI',ui,3000,'command',ui.command||'open-webui serve --port 3000','Open WebUI: Local ChatGPT-style frontend wired automatically to llama-server, Whisper, Piper, and SearXNG.','Launch Command: Shell command used to start Open WebUI (default: open-webui serve --port 3000).'],
+    ['whisper','Whisper STT',wh,8081,'model',wh.model||'~/ai/whisper/ggml-large-v3-turbo.bin','Whisper STT: Local OpenAI-compatible speech-to-text transcription server.','Whisper Model Path: Path to the GGML or faster-whisper model file/directory.'],
+    ['tts','Piper TTS',tt,8082,'voices_dir',tt.voices_dir||'~/ai/piper-voices','Piper TTS: Fast local neural text-to-speech proxy (/v1/audio/speech) with automatic language routing.','Voices Directory: Folder containing Piper .onnx voice models and .onnx.json metadata files.'],
+    ['searxng','SearXNG Search',sx,8888,'working_dir',sx.working_dir||'~/ai/searxng','SearXNG Search: Privacy-respecting local metasearch engine with JSON API output for Open WebUI web search.','Working Directory: Installation directory of SearXNG containing .venv and settings.yml (default: ~/ai/searxng).']
+  ].map(([k,lbl,sc,dp,fk,fv,htEn,htEx]) => `<div style="border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:8px;display:grid;gap:6px">
+    <div style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="os-${k}-en" ${sc.enabled!==false?'checked':''} style="width:auto" data-help="${esc(htEn)}" title="${esc(htEn)}"><b>${lbl}</b><input id="os-${k}-port" type="number" min="1" max="65535" value="${sc.port??dp}" style="max-width:90px;margin-left:auto" data-help="${esc(lbl)} Port: TCP port monitored by the socket health indicator (default: ${dp})." title="${esc(lbl)} Port (default: ${dp})"></div>
+    <input id="os-${k}-extra" value="${esc(fv)}" data-fkey="${fk}" data-help="${esc(htEx)}" title="${esc(htEx)}"></div>`).join('');
   document.getElementById('opt-custom-list').innerHTML = '';
   Object.entries(sv.custom || {}).forEach(([cid, cc]) => addCustomPreset(cid, cc.label||cid, cc.port||8090, cc.command||'', cc.url||'', cc.enabled!==false));
   document.getElementById('opt-err').textContent = '';
+  bindOptionHelp();
   document.getElementById('opt-modal').style.display = 'flex';
   } catch (err) { alert('Options error: ' + err); }
 }
 
 
 async function saveOptionsModal() {
+  if (!validateOptionsModal(true)) return;
   const q = v => '"' + String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"') + '"';
   const c = lastStatus.cfg || {}, g = c.general || {}, sv = c.services || {};
   const ui = (sv.ui||{})['open-webui']||{}, wh = (sv.stt||{}).whisper||{}, tt = (sv.tts||{}).piper||{}, sx = (sv.search||{}).searxng||{};
@@ -661,7 +718,7 @@ async function saveOptionsModal() {
     '[general]',
     `models_dir = ${q(document.getElementById('o-models-dir').value.trim())}`,
     `state_dir = ${q(document.getElementById('o-state-dir').value.trim())}`,
-    `refresh_interval_ms = ${g.refresh_interval_ms || 800}`,
+    `refresh_interval_ms = ${Math.max(200, +document.getElementById('o-refresh').value || 800)}`,
     `include_free_swap = ${g.include_free_swap ? 'true' : 'false'}`,
     `swap_warn_percent = ${+document.getElementById('o-sw-warn').value || 50}`,
     `swap_crit_percent = ${+document.getElementById('o-sw-crit').value || 80}`,
