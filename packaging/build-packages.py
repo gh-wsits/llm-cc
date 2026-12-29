@@ -60,9 +60,30 @@ def build_rpm(ver: str, out: Path) -> Path | None:
             dst = out / rpms[0].name; shutil.copy2(rpms[0], dst); return dst
     return None
 
+def build_appimage(ver: str, out: Path) -> Path | None:
+    tool = shutil.which("appimagetool")
+    if not tool:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        appdir = Path(tmp) / "LLM_Control_Center.AppDir"
+        stage(appdir)
+        shutil.copy2(ROOT / "share/llm-cc.desktop", appdir / "llm-cc.desktop")
+        shutil.copy2(ROOT / "docs/logo.svg", appdir / "llm-cc.svg")
+        (appdir / ".DirIcon").symlink_to("llm-cc.svg")
+        apprun = appdir / "AppRun"
+        apprun.write_text('#!/usr/bin/env bash\nHERE="$(dirname "$(readlink -f "${0}")")"\nexport PATH="$HERE/usr/bin:$PATH"\nexec "$HERE/usr/bin/llm-cc" "$@"\n', encoding="utf-8")
+        apprun.chmod(0o755)
+        dst = out / f"LLM_Control_Center-{ver}-x86_64.AppImage"
+        env = dict(**__import__("os").environ, ARCH="x86_64", APPIMAGE_EXTRACT_AND_RUN="1")
+        subprocess.run([tool, "--no-appstream", str(appdir), str(dst)], check=True, env=env)
+        dst.chmod(0o755)
+        return dst
+
 if __name__ == "__main__":
     v = sys.argv[1].lstrip("v") if len(sys.argv) > 1 else "2.0.0"
     dist = ROOT / "dist"; dist.mkdir(exist_ok=True)
     print("DEB:", build_deb(v, dist))
     rpm = build_rpm(v, dist)
     print("RPM:", rpm if rpm else "skipped (no rpmbuild)")
+    appimg = build_appimage(v, dist)
+    print("AppImage:", appimg if appimg else "skipped (no appimagetool)")

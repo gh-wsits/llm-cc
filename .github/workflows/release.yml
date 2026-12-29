@@ -15,7 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: |
+          sudo apt-get update && sudo apt-get install -y rpm
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
       - id: v
         run: |
           T="${{ github.event.inputs.tag || github.ref_name }}"
@@ -30,4 +34,5 @@ jobs:
           files: |
             dist/*.deb
             dist/*.rpm
+            dist/*.AppImage
             dist/PKGBUILD
