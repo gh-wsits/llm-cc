@@ -548,8 +548,7 @@ function closeInstallModal() { if (instTimer) clearInterval(instTimer); document
 async function openUninstallModal(key, label) { uninstKey = key; document.getElementById('uninst-title').textContent = 'Uninstall ' + label; document.getElementById('uninst-data').checked = false; document.getElementById('uninst-modal').style.display = 'flex'; previewUninstall(); }
 async function previewUninstall() {
   const r = await api('/api/uninstall/preview', { key: uninstKey, include_data: document.getElementById('uninst-data').checked });
-  document.getElementById('uninst-targets').textContent = [...(r.data.cmds||[]), ...(r.data.paths||[])].join('
-') || 'Only config section will be removed.';
+  document.getElementById('uninst-targets').textContent = [...(r.data.cmds||[]), ...(r.data.paths||[])].join('\n') || 'Only config section will be removed.';
 }
 async function runUninstall() { await api('/api/uninstall/run', { key: uninstKey, include_data: document.getElementById('uninst-data').checked }); document.getElementById('uninst-modal').style.display = 'none'; poll(); }
 async function startHfDl(repo_id) {
