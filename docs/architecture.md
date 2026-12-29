@@ -17,7 +17,7 @@
 | `bin/llm-config` | Shared TOML loader (`~/.config/llm-cc/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter |
 | `bin/llm-run` & `bin/llm-router` | Wrappers around `llama-server` for single-model mode and dynamic `--models-preset` multi-model routing |
 | `bin/tts-run`, `bin/whisper-run`, `bin/websearch-run` | Local service runners for Piper TTS, Whisper STT, and SearXNG |
-| `bin/llm-downloader.py`, `bin/llm-installer*.py`, `bin/llm-uninstaller.py` | Hugging Face GGUF downloader and companion service installer/uninstaller |
+| `bin/llm-downloader.py`, `bin/llm-installer*.py`, `bin/llm-uninstaller.py`, `bin/llm-options*.py` | Hugging Face GGUF downloader, service installer/uninstaller, and validated Options dialog |
 
 ---
 
