@@ -13,9 +13,27 @@ import tomllib
 CONFIG_DIR = Path.home() / ".config/llm-cc"
 CONFIG_FILE = CONFIG_DIR / "config.toml"
 
-_REPO_EXAMPLE = Path(__file__).resolve().parent.parent / "config/config.example.toml"
-_SHARE_EXAMPLE = Path.home() / ".local/share/llm-cc/config.example.toml"
-EXAMPLE_FILE = _REPO_EXAMPLE if _REPO_EXAMPLE.exists() else _SHARE_EXAMPLE
+SHARE_DIRS = [
+    Path.home() / ".local/share/llm-cc",
+    Path("/usr/local/share/llm-cc"),
+    Path("/usr/share/llm-cc"),
+]
+
+def resolve_share_file(repo_rel: str) -> Path:
+    repo_candidate = Path(__file__).resolve().parent.parent / repo_rel
+    if repo_candidate.exists():
+        return repo_candidate
+    name = Path(repo_rel).name
+    bin_sibling = Path(__file__).resolve().parent / name
+    if bin_sibling.exists():
+        return bin_sibling
+    for d in SHARE_DIRS:
+        cand = d / name
+        if cand.exists():
+            return cand
+    return SHARE_DIRS[0] / name
+
+EXAMPLE_FILE = resolve_share_file("config/config.example.toml")
 
 LAST_ERROR: str | None = None
 
@@ -92,8 +110,7 @@ def get_custom_services(cfg: dict) -> dict[str, dict]:
 SHARE_DIR = Path.home() / ".local/share/llm-cc"
 
 def load_share_module(mod_name: str, filename: str):
-    local = Path(__file__).resolve().parent / filename
-    target = local if local.exists() else (SHARE_DIR / filename)
+    target = resolve_share_file(f"bin/{filename}")
     spec = importlib.util.spec_from_file_location(mod_name, str(target))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

@@ -1,0 +1,33 @@
+name: Release Packages
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v2.0.0)'
+        required: true
+        default: 'v2.0.0'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - id: v
+        run: |
+          T="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=$T" >> "$GITHUB_OUTPUT"
+          echo "ver=${T#v}" >> "$GITHUB_OUTPUT"
+      - run: |
+          python3 packaging/build-packages.py "${{ steps.v.outputs.ver }}"
+          cp packaging/arch/PKGBUILD dist/PKGBUILD
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          files: |
+            dist/*.deb
+            dist/*.rpm
+            dist/PKGBUILD

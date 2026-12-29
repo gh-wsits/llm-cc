@@ -23,11 +23,8 @@ _spec.loader.exec_module(llm_config)
 is_pid_running = llm_config.is_pid_running
 is_port_in_use = llm_config.is_port_in_use
 
-_LOGO_CANDIDATES = [
-    Path(__file__).resolve().parent.parent / "docs/logo.svg",
-    Path.home() / ".local/share/llm-cc/logo.svg",
-]
-_LOGO_PATH = next((str(p) for p in _LOGO_CANDIDATES if p.exists()), None)
+_logo_p = llm_config.resolve_share_file("docs/logo.svg")
+_LOGO_PATH = str(_logo_p) if _logo_p.exists() else None
 
 class LLMTray:
     def __init__(self):

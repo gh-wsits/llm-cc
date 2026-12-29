@@ -31,8 +31,7 @@ llm_installer = llm_config.load_share_module("llm_installer", "llm-installer.py"
 llm_uninstaller = llm_config.load_share_module("llm_uninstaller", "llm-uninstaller.py")
 llm_options = llm_config.load_share_module("llm_options", "llm-options.py")
 
-_LOCAL_UI = Path(__file__).resolve().parent.parent / "ui/llm-cc.ui"
-UI_FILE = _LOCAL_UI if _LOCAL_UI.exists() else Path.home() / ".local/share/llm-cc/llm-cc.ui"
+UI_FILE = llm_config.resolve_share_file("ui/llm-cc.ui")
 
 
 def format_bytes(num_bytes: int) -> str:
@@ -107,11 +106,8 @@ expand_cmd = llm_config.expand
 is_port_in_use = llm_config.is_port_in_use
 is_pid_running = llm_config.is_pid_running
 
-_LOGO_CANDIDATES = [
-    Path(__file__).resolve().parent.parent / "docs/logo.svg",
-    Path.home() / ".local/share/llm-cc/logo.svg",
-]
-_LOGO_PATH = next((str(p) for p in _LOGO_CANDIDATES if p.exists()), None)
+_logo_p = llm_config.resolve_share_file("docs/logo.svg")
+_LOGO_PATH = str(_logo_p) if _logo_p.exists() else None
 
 class LLMControlCenter:
     def __init__(self):
