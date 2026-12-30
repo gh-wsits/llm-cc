@@ -5,13 +5,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 def stage(dst_root: Path) -> int:
-    for d in ("usr/bin", "usr/share/llm-cc", "usr/share/icons/hicolor/scalable/apps", "usr/share/applications", "usr/share/doc/llm-cc"):
+    for d in ("usr/bin", "usr/share/llm-cc", "usr/lib/systemd/user", "usr/share/icons/hicolor/scalable/apps", "usr/share/applications", "usr/share/doc/llm-cc"):
         (dst_root / d).mkdir(parents=True, exist_ok=True)
     for f in sorted((ROOT / "bin").iterdir()):
         if f.is_file():
             t = dst_root / ("usr/share/llm-cc" if f.suffix == ".py" else "usr/bin") / f.name
             shutil.copy2(f, t); t.chmod(0o644 if f.suffix == ".py" else 0o755)
-    for rel, sub in [("ui/llm-cc.ui", "usr/share/llm-cc/llm-cc.ui"), ("ui/llm-web.html", "usr/share/llm-cc/llm-web.html"), ("config/config.example.toml", "usr/share/llm-cc/config.example.toml"), ("docs/logo.svg", "usr/share/llm-cc/logo.svg"), ("docs/logo.svg", "usr/share/icons/hicolor/scalable/apps/llm-cc.svg"), ("share/llm-cc.desktop", "usr/share/applications/llm-cc.desktop"), ("LICENSE", "usr/share/doc/llm-cc/LICENSE")]:
+    for rel, sub in [("ui/llm-cc.ui", "usr/share/llm-cc/llm-cc.ui"), ("ui/llm-web.html", "usr/share/llm-cc/llm-web.html"), ("config/config.example.toml", "usr/share/llm-cc/config.example.toml"), ("docs/logo.svg", "usr/share/llm-cc/logo.svg"), ("docs/logo.svg", "usr/share/icons/hicolor/scalable/apps/llm-cc.svg"), ("share/llm-cc.desktop", "usr/share/applications/llm-cc.desktop"), ("share/systemd/llm-web.service", "usr/lib/systemd/user/llm-web.service"), ("LICENSE", "usr/share/doc/llm-cc/LICENSE")]:
         shutil.copy2(ROOT / rel, dst_root / sub); (dst_root / sub).chmod(0o644)
     return max(1, sum(p.stat().st_size for p in dst_root.rglob("*") if p.is_file()) // 1024)
 

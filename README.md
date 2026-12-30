@@ -15,7 +15,7 @@
 
 Running local LLMs with `llama.cpp` gives you full privacy, zero subscription costs, and complete control over quantization and context sizes—but managing CLI flags, switching between models, tracking unified memory/VRAM limits, and starting companion services (WebUI, speech-to-text, text-to-speech, private web search) quickly becomes tedious in multiple terminal windows.
 
-**LLM Control Center (`llm-cc`)** brings everything into one clean, responsive interface—available both as a native **GTK3 desktop app (`llm-cc`)** and a **zero-dependency headless Web UI (`llm-web` / `llm-cc --web`)** for servers, Proxmox LXCs, or remote browsers without heavy Electron overhead.
+**LLM Control Center (`llm-cc`)** brings everything into one clean, responsive interface—available both as a native **GTK3 desktop app (`llm-cc`)** and a **zero-dependency headless Web UI (`llm-cc --web`)** for servers, Proxmox LXCs, or remote browsers without heavy Electron overhead.
 
 ---
 
@@ -50,7 +50,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 3. **Launch the app:** Ensure `~/.local/bin` is in your `PATH`, then open **LLM Control Center** from your application menu or run:
    ```bash
    llm-cc          # Desktop GTK3 Control Center
-   llm-web         # Headless Web Control Center (or: llm-cc --web) -> http://127.0.0.1:8099
+   llm-cc --web    # Headless Web Control Center -> http://127.0.0.1:8099
    ```
 4. **Download & start your first model:**
    * Click **Download Model**, enter a Hugging Face repository ID (e.g. `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`), click **Fetch Files**, select a `.gguf` file, and click **Download & Create Config**.
@@ -62,7 +62,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 For deeper technical details, configuration references, and diagnostics, see the guides in [`docs/`](docs/):
 
-* **[Visual GUI Tour (Desktop & Web Screenshots)](docs/gui-tour.md)** — Side-by-side walkthrough of the GTK3 desktop window and the headless Web UI (`llm-web`), GGUF downloader, service installer, and custom frontend presets.
+* **[Visual GUI Tour (Desktop & Web Screenshots)](docs/gui-tour.md)** — Side-by-side walkthrough of the GTK3 desktop window and the headless Web UI (`llm-cc --web`), GGUF downloader, service installer, and custom frontend presets.
 * **[System Architecture & Process Lifecycle](docs/architecture.md)** — Component overview, `~/.local/state/llm-cc/` coordination, process groups, AMD UMA/GTT memory accounting, and Open WebUI zero-config auto-wiring.
 * **[Configuration Reference (`config.toml` & `model.conf`)](docs/configuration.md)** — Complete reference for `[general]`, `[llama]`, `[services.<function>.<technology>]`, multilingual Piper voice mapping, and per-model parameters.
 * **[Companion Services, Installer & Uninstaller](docs/services-and-installer.md)** — `uv` vs. `venv` environments, OpenAI-compatible STT/TTS proxies (`whisper-run` & `tts-run`), SearXNG setup, and external binary safeguards.
@@ -127,14 +127,15 @@ In the lower section of the left control panel, you can install, start, stop, or
 * Left-clicking the tray icon focuses the existing **LLM Control Center** window (single-instance); right-clicking lets you toggle Router Mode or individual companion services without opening the main window.
 * **Quit Protection:** Closing the last active monitor (either the main window when the tray is off, or quitting the tray when the window is closed) while `llama-server` or companion services are still running prompts you to **Stop All & Quit**, **Keep Running & Quit**, or **Cancel**.
 
-### 6. Headless Web Control Center (`llm-web` / `llm-cc --web`)
+### 6. Headless Web Control Center (`llm-cc --web`)
 
 ![LLM Control Center Web UI](docs/screenshot-web.png)
 
 * **Zero Extra Dependencies:** Built purely on Python's standard library (`ThreadingHTTPServer`) and a self-contained web UI (`ui/llm-web.html`)—runs on headless Linux servers, Proxmox LXCs, macOS, or WSL without GTK3 or X11/Wayland.
 * **Full Feature Parity & Shared State:** Coordinates directly with `llm-cc` and `llm-tray` via `~/.local/state/llm-cc/`, exposing the exact same memory/VRAM bars, model controls, `model.conf` editor, Hugging Face GGUF downloader (sortable table, split-shard grouping, VRAM/RAM fit check, HF token status), interactive companion service installer/uninstaller (`uv`/`venv`, Whisper models, Piper voices, exact removal previews), Options dialog with live parameter help & validation, and incremental live logs.
 * **LAN Binding & Token Auth (`[web]`):** Configure `host = "0.0.0.0"`, `port = 8099`, and `token = "<secret>"` in `config.toml` (or pass `--host`, `--port`, `--token` on the CLI, or click **Generate & Enable Token** directly in the web banner).
-* **Themes & Custom Palette Editor:** While the GTK3 desktop app automatically follows your desktop's system GTK theme (light or dark), `llm-web` lets you switch between **System (Auto)**, 11 built-in light and dark presets (*Catppuccin*, *Cool Grey Light*, *Dark*, *Dracula*, *Gruvbox*, *Light*, *Nord*, *Solarized*, *Tokyo Night*), or a custom `[web.custom_theme]` palette under **Options → Web UI Theme**.
+* **Themes & Custom Palette Editor:** While the GTK3 desktop app automatically follows your desktop's system GTK theme (light or dark), `llm-cc --web` lets you switch between **System (Auto)**, 11 built-in light and dark presets (*Catppuccin*, *Cool Grey Light*, *Dark*, *Dracula*, *Gruvbox*, *Light*, *Nord*, *Solarized*, *Tokyo Night*), or a custom `[web.custom_theme]` palette under **Options → Web UI Theme**.
+* **User-Space Background Service & Boot Autostart:** Under **Options → Web UI** (GTK3) or **Options → Web UI & Auth** (Web UI), install `llm-cc --web` as a user-space background service (`systemd --user`, `cron @reboot`, `launchd`, or XDG fallback—no `sudo`/root required) and optionally enable `loginctl enable-linger` so the Web UI starts on system boot before login while leaving running AI backends untouched.
 
 ---
 
@@ -186,17 +187,17 @@ All components are modular and can also be invoked directly from the terminal or
 
 <details>
 <summary><strong>Why is VRAM usage higher than the .gguf file size on disk?</strong></summary>
-<br>
+
 The `.gguf` file size only reflects the compressed model weights. At runtime, `llama-server` also allocates the **KV cache** for your configured `CTX_SIZE`, compute scratch buffers, and (for Vision models) the `mmproj` image encoder. Tip: adding `-ctk q8_0 -ctv q8_0` to `EXTRA_ARGS` (or `global_extra_args`) cuts KV-cache memory roughly in half with minimal quality impact.
 </details>
 <details>
 <summary><strong>What happens if I load a model that exceeds my free physical RAM/VRAM?</strong></summary>
-<br>
-On Linux systems with Unified Memory (such as AMD Strix Halo), the kernel will start paging memory into **Swap** (indicated in orange/red on the memory bar), which slows token generation dramatically. If both physical RAM and Swap are exhausted, the Linux OOM killer will terminate `llama-server` (`Killed` in the log tab). Keep an eye on the **Free** segment before launching large models or high context sizes.
+
+On Linux systems with Unified Memory (such as AMD Strix Halo), the kernel will start paging memory into **Swap** (indicated in orange/red on the memory bar), which slows token generation dramatically. If both physical RAM and Swap are exhausted, the Linux OOM killer will terminate `llama-server` (`Killed` in the log tab). Keep an eye on the **Free** segment before launching large models or high context sizes. When running multiple models in Router Mode (`router_models_max > 1`), set `router_memory_margin_mib` (`--models-memory-margin`, e.g. `8192`–`12288` MiB on AMD UMA systems) in **Options → Llama Server** so `llama-server` automatically evicts older models before memory runs dry.
 </details>
 <details>
 <summary><strong>Why do some models (such as Gemma 3) answer from training data even when Web Search is enabled in Open WebUI?</strong></summary>
-<br>
+
 Starting with **Open WebUI v0.14+**, web search is executed via **Native Function Calling** (the built-in `search_web` tool) rather than legacy prompt-injected search queries. Models whose GGUF chat template in `llama.cpp` does not support native OpenAI-style tool calls (such as **Gemma 3**) will not invoke `search_web` and will answer from training weights instead. For reliable web search and tool use, select a model with native tool-calling support (such as **Qwen 3**, **Llama 3.1/3.3**, **Mistral/Devstral**, or **GPT-OSS**) and keep `--jinja` enabled in `llama-server` (included in `llm-cc`'s default flags). See [Troubleshooting & Diagnostics](docs/troubleshooting.md#4-web-search-is-toggled-on-but-answers-come-from-training-data) for verification steps.
 </details>
 

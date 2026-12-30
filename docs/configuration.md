@@ -22,11 +22,11 @@ Global settings live in `~/.config/llm-cc/config.toml` (auto-created from `confi
 | `model_conf_expanded` | `false` | Remembers whether the `model.conf` editor expander is open |
 | `paned_position` | *(auto)* | Saved vertical divider position above the log panel |
 
-#### `[web]` — Headless Web Control Center (`llm-web`)
+#### `[web]` — Headless Web Control Center (`llm-cc --web`)
 
 | Key | Default | Description |
 | :--- | :--- | :--- |
-| `host` | `127.0.0.1` | Bind address for `llm-web` (use `0.0.0.0` for LAN access on headless servers) |
+| `host` | `127.0.0.1` | Bind address for `llm-cc --web` (use `0.0.0.0` for LAN access on headless servers) |
 | `port` | `8099` | TCP port for the web UI and REST API |
 | `token` | `""` | Optional access token (enforces login session cookie + `Authorization: Bearer <token>`) |
 | `theme` | `"system"` | Web UI theme (`"system"`, `"custom"`, or any preset listed in **Options → Web UI Theme**) |

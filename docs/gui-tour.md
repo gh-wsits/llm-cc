@@ -10,7 +10,7 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ![LLM Control Center Main Window](screenshot.png)
 
-**Headless Web UI (`llm-web` / `llm-cc --web`):**
+**Headless Web UI (`llm-cc --web`):**
 
 ![LLM Control Center Web UI](screenshot-web.png)
 

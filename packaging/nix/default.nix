@@ -56,6 +56,7 @@ stdenv.mkDerivation rec {
     install -m644 ui/llm-cc.ui ui/llm-web.html config/config.example.toml docs/logo.svg "$out/share/llm-cc/"
     install -Dm644 docs/logo.svg "$out/share/icons/hicolor/scalable/apps/llm-cc.svg"
     install -Dm644 share/llm-cc.desktop "$out/share/applications/llm-cc.desktop"
+    install -Dm644 share/systemd/llm-web.service "$out/lib/systemd/user/llm-web.service"
     install -Dm644 LICENSE "$out/share/licenses/llm-cc/LICENSE"
 
     runHook postInstall

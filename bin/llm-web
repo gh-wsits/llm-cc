@@ -27,6 +27,20 @@ import urllib.request
 S = chr(47)
 U_HF = "https:" + S + S + "huggingface.co"
 
+def _load_autostart():
+    if "llm_autostart" in sys.modules:
+        return sys.modules["llm_autostart"]
+    for c in (Path(__file__).resolve().parent / "llm-autostart.py", Path.home() / ".local/share/llm-cc/llm-autostart.py", Path("/usr/local/share/llm-cc/llm-autostart.py"), Path("/usr/share/llm-cc/llm-autostart.py")):
+        if c.exists():
+            spec = importlib.util.spec_from_file_location("llm_autostart", str(c))
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["llm_autostart"] = mod
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+_autostart_mod = _load_autostart()
+
 def _load_llm_config():
     if "llm_config" in sys.modules:
         return sys.modules["llm_config"]
@@ -560,7 +574,7 @@ def _collect_status(req_host: str) -> dict:
         "models": _list_models(cfg),
         "services": svcs,
         "download": dl,
-        "web": {"host": web_cfg["host"], "port": web_cfg["port"], "token_protected": bool(_active_token(cfg))},
+        "web": {"host": web_cfg["host"], "port": web_cfg["port"], "token_protected": bool(_active_token(cfg)), "autostart": (_autostart_mod.get_autostart_status() if _autostart_mod else None)},
         "cfg": cfg,
         "config_error": llm_config.LAST_ERROR or "",
     }
@@ -735,6 +749,37 @@ class LLMWebHandler(BaseHTTPRequestHandler):
                 shutil.rmtree(p_item, ignore_errors=True) if (p_item.is_dir() and not p_item.is_symlink()) else p_item.unlink(missing_ok=True)
             _uninst_mod.remove_toml_sections((_uninst_mod.common.llm_config.get_service_section(k),))
             self._send_json(200, {"ok": True})
+            return
+
+        if path == "/api/autostart/start":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.start_autostart_service()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/stop":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.stop_autostart_service()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/install":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.install_autostart()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/remove":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.remove_autostart()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/linger":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.enable_systemd_linger()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
             return
 
         if path == "/api/llama/start-single":

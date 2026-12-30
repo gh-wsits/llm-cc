@@ -12,6 +12,20 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
+def _load_autostart():
+    if "llm_autostart" in sys.modules:
+        return sys.modules["llm_autostart"]
+    for c in (Path(__file__).resolve().parent / "llm-autostart.py", Path.home() / ".local/share/llm-cc/llm-autostart.py", Path("/usr/local/share/llm-cc/llm-autostart.py"), Path("/usr/share/llm-cc/llm-autostart.py")):
+        if c.exists():
+            spec = importlib.util.spec_from_file_location("llm_autostart", str(c))
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["llm_autostart"] = mod
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+_autostart_mod = _load_autostart()
+
 def _load_options_services():
     if "llm_options_services" in sys.modules:
         return sys.modules["llm_options_services"]
@@ -95,6 +109,7 @@ class LLMOptionsDialog(OptionsServicesMixin):
         content.pack_start(help_frame, False, False, 0)
 
         self._build_general_tab()
+        self._build_web_tab()
         self._build_llama_tab()
         self._build_default_model_tab()
         self._build_services_tab()
@@ -176,6 +191,81 @@ class LLMOptionsDialog(OptionsServicesMixin):
         self.ent_browser_url = Gtk.Entry(text=str(gen.get("browser_url", "")), placeholder_text="Default: http://localhost:<webui-port>")
         r = self._add_row(g, r, "Browser Button URL:", self.ent_browser_url, "Custom target URL opened by the browser button (leave empty for http://localhost:<webui-port>).")
         self.nb.append_page(sw, Gtk.Label(label="General"))
+
+    def _build_web_tab(self):
+        import secrets
+        web = self.cfg.get("web", {})
+        sw, g = self._make_scrolled_grid()
+        r = 0
+        self.ent_web_host = Gtk.Entry(text=str(web.get("host", "127.0.0.1")))
+        r = self._add_row(g, r, "Web Bind Host:", self.ent_web_host, "Interface for llm-cc --web (127.0.0.1 = local only, 0.0.0.0 = LAN/VPN — set an access token when exposing!).")
+        self.spn_web_port = Gtk.SpinButton.new_with_range(1, 65535, 1)
+        self.spn_web_port.set_value(int(web.get("port", 8099) or 8099))
+        r = self._add_row(g, r, "Web Port:", self.spn_web_port, "TCP port for the built-in Python HTTP control server (default: 8099).")
+        tok_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.ent_web_tok = Gtk.Entry(text=str(web.get("token", "") or ""), placeholder_text="Leave empty to disable auth")
+        btn_rnd = Gtk.Button(label="Random")
+        btn_rnd.connect("clicked", lambda *_: self.ent_web_tok.set_text(secrets.token_hex(16)))
+        tok_box.pack_start(self.ent_web_tok, True, True, 0)
+        tok_box.pack_start(btn_rnd, False, False, 0)
+        r = self._add_row(g, r, "Access Token:", tok_box, "Bearer/cookie secret protecting the Web UI API (leave empty to disable authentication).")
+        self.cmb_web_theme = Gtk.ComboBoxText()
+        for tid, tlabel in [("system","System (Auto)"),("catppuccin-latte","Catppuccin Latte"),("catppuccin-mocha","Catppuccin Mocha"),("cool-grey-light","Cool Grey Light"),("dark","Dark (Default)"),("dracula","Dracula"),("gruvbox-dark","Gruvbox Dark"),("light","Light"),("nord","Nord"),("solarized-dark","Solarized Dark"),("solarized-light","Solarized Light"),("tokyo-night","Tokyo Night"),("custom","Custom (config.toml)")]:
+            self.cmb_web_theme.append(tid, tlabel)
+        if not self.cmb_web_theme.set_active_id(str(web.get("theme", "system") or "system").strip().lower()):
+            self.cmb_web_theme.set_active_id("system")
+        r = self._add_row(g, r, "Web UI Theme:", self.cmb_web_theme, "Color palette used by llm-cc --web (System Auto, 11 built-in presets, or Custom [web.custom_theme]).")
+        g.attach(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=6, margin_bottom=4), 0, r, 2, 1)
+        r += 1
+        hdr_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        hdr_lbl = Gtk.Label(xalign=0.0)
+        hdr_lbl.set_markup(f"<b>Background Service &amp; Boot Autostart (llm-cc --web)</b>")
+        hdr_box.pack_start(hdr_lbl, True, True, 0)
+        self.btn_as_install = Gtk.Button(label="Start on Login (Install)")
+        self.btn_as_install.get_style_context().add_class("suggested-action")
+        self._bind_help(self.btn_as_install, "Start on Login (Install Service)", "Registers llm-cc --web as a user-space background service (systemd --user, or cron @reboot / launchd fallback) inside your home directory—no root/sudo privileges required.")
+        self.btn_as_install.connect("clicked", lambda *_: self._run_autostart_btn("install"))
+        self.btn_as_linger = Gtk.Button(label="Start at Boot (Enable Linger)")
+        self._bind_help(self.btn_as_linger, "Start at Boot Without Login (Enable Linger)", "Runs loginctl enable-linger in user space (no root required on standard systemd setups) so llm-cc --web starts immediately when the machine boots—before any login—and stays running after logout.")
+        self.btn_as_linger.connect("clicked", lambda *_: self._run_autostart_btn("linger"))
+        self.btn_as_toggle = Gtk.Button(label="Stop")
+        self._bind_help(self.btn_as_toggle, "Start / Stop Web UI Service", "Starts or stops only the llm-cc --web background service while keeping autostart configured. Running AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG) stay running untouched and are automatically re-detected when llm-cc or llm-cc --web is opened again.")
+        self.btn_as_toggle.connect("clicked", lambda *_: self._run_autostart_btn(getattr(self, "_as_toggle_act", "stop")))
+        self.btn_as_remove = Gtk.Button(label="Remove")
+        self.btn_as_remove.get_style_context().add_class("destructive-action")
+        self._bind_help(self.btn_as_remove, "Remove Service", "Stops llm-cc --web, disables autostart, and deletes the user-space service/autostart file. Running AI backends are not affected and are automatically re-detected next time.")
+        self.btn_as_remove.connect("clicked", lambda *_: self._run_autostart_btn("remove"))
+        for b in (self.btn_as_install, self.btn_as_linger, self.btn_as_toggle, self.btn_as_remove):
+            hdr_box.pack_start(b, False, False, 0)
+        g.attach(hdr_box, 0, r, 2, 1); r += 1
+        info_grid = Gtk.Grid(row_spacing=4, column_spacing=14, margin_top=4)
+        self.lbl_as_backend, self.lbl_as_status, self.lbl_as_linger, self.lbl_as_target = Gtk.Label(xalign=0.0), Gtk.Label(xalign=0.0), Gtk.Label(xalign=0.0), Gtk.Label(xalign=0.0, selectable=True)
+        for idx, (kt, vl) in enumerate([("Service Manager:", self.lbl_as_backend), ("Service Status:", self.lbl_as_status), ("Boot Without Login:", self.lbl_as_linger), ("Service Target:", self.lbl_as_target)]):
+            kl = Gtk.Label(label=kt, xalign=0.0); kl.get_style_context().add_class("dim-label")
+            info_grid.attach(kl, 0, idx, 1, 1); info_grid.attach(vl, 1, idx, 1, 1)
+        g.attach(info_grid, 0, r, 2, 1); r += 1
+        self.lbl_as_msg = Gtk.Label(xalign=0.0, wrap=True, margin_top=4); self.lbl_as_msg.get_style_context().add_class("dim-label")
+        g.attach(self.lbl_as_msg, 0, r, 2, 1)
+        self._refresh_autostart_ui()
+        self.nb.append_page(sw, Gtk.Label(label="Web UI"))
+
+    def _refresh_autostart_ui(self):
+        if not _autostart_mod:
+            self.lbl_as_backend.set_text("Unavailable"); return
+        st = _autostart_mod.get_autostart_status()
+        self.lbl_as_backend.set_text(st.get("label", "—"))
+        self.lbl_as_status.set_text(("Installed & Running (starts automatically on login)" if st.get("active") else "Installed (Stopped)") if st.get("installed") else "Not installed (manual start only)")
+        self.lbl_as_linger.set_text(("Enabled (starts on system boot even without login)" if st.get("linger") else "Disabled (starts only after user login; stops on logout)") if st.get("backend") == "systemd" else ("Supported via @reboot (starts on system boot without login)" if st.get("backend") == "cron" else "Login session only"))
+        self.lbl_as_target.set_text(st.get("unit_path", "—"))
+        inst, act = bool(st.get("installed")), bool(st.get("active"))
+        self.btn_as_remove.set_sensitive(inst); self.btn_as_toggle.set_visible(inst)
+        self.btn_as_toggle.set_label("Stop" if act else "Start"); self._as_toggle_act = "stop" if act else "start"
+        self.btn_as_linger.set_visible(st.get("backend") == "systemd" and bool(st.get("can_linger")) and not bool(st.get("linger")))
+
+    def _run_autostart_btn(self, action: str):
+        fn = getattr(_autostart_mod, {"install": "install_autostart", "linger": "enable_systemd_linger", "start": "start_autostart_service", "stop": "stop_autostart_service", "remove": "remove_autostart"}.get(action, ""), None) if _autostart_mod else None
+        if fn:
+            _, msg = fn(); self.lbl_as_msg.set_text(msg); self._refresh_autostart_ui()
 
     def _build_llama_tab(self):
         ll = self.cfg.get("llama", {})

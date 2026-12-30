@@ -59,7 +59,7 @@
   </div>
 </header>
 <div id="warn-banner" class="banner" style="display:none">
-  <span>⚠ <b>Security notice:</b> <code>llm-web</code> is exposed on a non-loopback interface without an access token.</span>
+  <span>⚠ <b>Security notice:</b> <code>llm-cc --web</code> is exposed on a non-loopback interface without an access token.</span>
   <button class="primary" onclick="generateToken()">Generate &amp; Enable Token</button>
 </div>
 <main class="main">
@@ -225,6 +225,25 @@
       <label>Web Bind Host</label><input id="o-w-host" data-help="Web Bind Host: Interface for the headless Web UI (127.0.0.1 = local only, 0.0.0.0 = LAN/VPN — set an access token when exposing!)." placeholder="127.0.0.1 or 0.0.0.0">
       <label>Web Port</label><input id="o-w-port" data-help="Web Port: TCP port for the built-in Python HTTP control server (default: 8099)." type="number">
       <label>Access Token</label><div style="display:flex;gap:6px"><input id="o-w-tok" data-help="Access Token: Bearer/cookie secret protecting the Web UI API (leave empty to disable authentication)." placeholder="Leave empty to disable auth"><button onclick="document.getElementById('o-w-tok').value=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)">Random</button></div>
+      <div style="grid-column:1/-1;margin-top:8px;padding-top:10px;border-top:1px solid var(--border)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <div style="font-size:12px;font-weight:600">Background Service &amp; Boot Autostart</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="btn-as-install" class="primary" onclick="runAutostartAction('install')" data-help="Start on Login (Install Service): Registers llm-cc --web as a user-space background service (systemd --user, or cron @reboot / launchd fallback) inside your home directory—no root or sudo privileges required. Starts automatically on login and restarts if it crashes.">Start on Login (Install)</button>
+            <button id="btn-as-linger" style="display:none" onclick="runAutostartAction('linger')" data-help="Start at Boot Without Login (Enable Linger): Runs loginctl enable-linger in user space (no root required on standard systemd setups) so llm-cc --web starts immediately when the machine boots—before any login—and stays active after logout.">Start at Boot (Enable Linger)</button>
+            <button id="btn-as-remove" class="danger" onclick="runAutostartAction('remove')" data-help="Remove Service: Disables autostart, deletes the user-space service file, and stops the llm-cc --web server (closing this web interface). Running AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG) continue running untouched and are automatically re-detected the next time you open llm-cc or llm-cc --web.">Remove</button>
+          </div>
+        </div>
+        <table id="o-as-table" style="font-size:12px;background:transparent;border:none">
+          <tbody>
+            <tr><td style="width:170px;color:var(--muted)">Service Manager</td><td id="o-as-backend">—</td></tr>
+            <tr><td style="color:var(--muted)">Service Status</td><td id="o-as-status">—</td></tr>
+            <tr id="o-as-linger-row"><td style="color:var(--muted)">Boot Without Login</td><td id="o-as-linger">—</td></tr>
+            <tr><td style="color:var(--muted)">Service Target</td><td id="o-as-path" style="font-family:monospace;font-size:11.5px;word-break:break-all">—</td></tr>
+          </tbody>
+        </table>
+        <div id="o-as-msg" style="font-size:11.5px;color:var(--muted);margin-top:6px"></div>
+      </div>
     </div>
     <div id="opt-theme" class="opt-pane opt-pane-box" style="display:none">
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
@@ -274,7 +293,7 @@
       </div>
       <div id="opt-custom-list" style="display:grid;gap:8px"></div>
     </div>
-    <div style="margin-top:10px;border:1px solid var(--border);border-radius:6px;padding:8px 10px;background:#101216">
+    <div style="margin-top:10px;border:1px solid var(--border);border-radius:6px;padding:8px 10px;background:var(--log-bg)">
       <div style="font-size:11px;font-weight:600;color:var(--accent);margin-bottom:2px">Parameter Help</div>
       <div id="opt-help-box" style="font-size:12px;color:var(--muted);min-height:32px;line-height:1.4">Focus or hover over any parameter field to view its explanation and recommended range.</div>
     </div>
@@ -378,6 +397,45 @@ function readCustomThemeInputs() {
     if (el && el.value.trim()) out[key] = el.value.trim();
   }
   return out;
+}
+function renderAutostartBox(as) {
+  const bEl = document.getElementById('o-as-backend');
+  if (!bEl) return;
+  if (!as) { bEl.textContent = 'Unavailable'; return; }
+  bEl.textContent = as.label;
+  const stEl = document.getElementById('o-as-status');
+  if (as.installed) {
+    stEl.innerHTML = as.active
+      ? '<span style="color:var(--green);font-weight:600">Installed &amp; Running</span> (starts automatically on login)'
+      : '<span style="color:var(--amber);font-weight:600">Installed (Stopped)</span>';
+  } else {
+    stEl.textContent = 'Not installed (manual start only)';
+  }
+  const lRow = document.getElementById('o-as-linger-row');
+  const lEl = document.getElementById('o-as-linger');
+  if (as.backend === 'systemd') {
+    lRow.style.display = '';
+    lEl.innerHTML = as.linger
+      ? '<span style="color:var(--green);font-weight:600">Enabled</span> (starts on system boot even without login)'
+      : '<span style="color:var(--muted)">Disabled</span> (starts only after user login; stops on logout)';
+  } else if (as.backend === 'cron') {
+    lRow.style.display = '';
+    lEl.textContent = 'Supported via @reboot (starts on system boot without login)';
+  } else {
+    lRow.style.display = 'none';
+  }
+  document.getElementById('o-as-path').textContent = as.unit_path || '—';
+  document.getElementById('btn-as-remove').disabled = !as.installed;
+  const bLinger = document.getElementById('btn-as-linger');
+  bLinger.style.display = (as.backend === 'systemd' && as.can_linger && !as.linger) ? 'inline-block' : 'none';
+}
+async function runAutostartAction(act) {
+  const msg = document.getElementById('o-as-msg');
+  msg.textContent = 'Working…';
+  const r = await api('/api/autostart/' + act, {});
+  msg.textContent = r.data.message || r.data.error || '';
+  if (r.data.autostart) renderAutostartBox(r.data.autostart);
+  poll();
 }
 let selectedModel = null, activeLog = 'llama', logOffsets = {}, logBuffers = {}, lastStatus = null, instKey = '', instTimer = null, uninstKey = '';
 const fmtB = b => { for (const u of ['B','KB','MB','GB','TB']) { if (b < 1024) return b.toFixed(1)+' '+u; b /= 1024; } return b.toFixed(1)+' PB'; };
@@ -770,9 +828,8 @@ function bindOptionHelp() {
   const modal = document.getElementById('opt-modal'), box = document.getElementById('opt-help-box');
   if (!modal || modal.dataset.helpBound) return;
   modal.dataset.helpBound = '1';
-  const show = ev => { const el = ev.target.closest('[data-help]'); if (el) { box.style.color = '#e5e7eb'; box.textContent = el.dataset.help; } };
+  const show = ev => { const el = ev.target.closest('[data-help]'); if (el) { box.style.color = 'var(--text)'; box.textContent = el.dataset.help; } };
   modal.addEventListener('mouseover', show); modal.addEventListener('focusin', show);
-  modal.querySelectorAll('[data-help]').forEach(el => { if (!el.title) el.title = el.dataset.help; });
 }
 function validateOptionsModal(quietOk = false) {
   const errEl = document.getElementById('opt-err'), errs = [], warns = [];
@@ -837,6 +894,8 @@ async function openOptionsModal() {
   document.getElementById('o-w-host').value = w.host || '127.0.0.1';
   document.getElementById('o-w-port').value = w.port ?? 8099;
   document.getElementById('o-w-tok').value = w.token || '';
+  document.getElementById('o-as-msg').textContent = '';
+  renderAutostartBox((lastStatus && lastStatus.web && lastStatus.web.autostart) || null);
   const ui = (sv.ui||{})['open-webui']||{}, wh = (sv.stt||{}).whisper||{}, tt = (sv.tts||{}).piper||{}, sx = (sv.search||{}).searxng||{};
   document.getElementById('opt-services').innerHTML = [
     ['webui','Open WebUI',ui,3000,'command',ui.command||'open-webui serve --port 3000','Open WebUI: Local ChatGPT-style frontend wired automatically to llama-server, Whisper, Piper, and SearXNG.','Launch Command: Shell command used to start Open WebUI (default: open-webui serve --port 3000).'],

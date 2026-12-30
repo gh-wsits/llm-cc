@@ -268,6 +268,8 @@ class OptionsServicesMixin:
                 used_ports.setdefault(port, []).append(name)
 
         _reg_port(int(self.spn_llama_port.get_value()), "llama-server")
+        if hasattr(self, "spn_web_port"):
+            _reg_port(int(self.spn_web_port.get_value()), "Web UI")
         _reg_port(int(self.spn_webui_port.get_value()), "Open WebUI")
         _reg_port(int(self.spn_wh_port.get_value()), "Whisper STT")
         _reg_port(int(self.spn_tts_port.get_value()), "Piper TTS")
@@ -322,6 +324,12 @@ class OptionsServicesMixin:
                     lines.append(f"{k} = {'true' if v else 'false'}")
                 elif isinstance(v, int):
                     lines.append(f"{k} = {v}")
+        if hasattr(self, "ent_web_host"):
+            web_old = self.cfg.get("web", {})
+            lines.extend(["", "[web]", f"host = {_toml_quote(self.ent_web_host.get_text().strip() or '127.0.0.1')}", f"port = {int(self.spn_web_port.get_value())}", f"token = {_toml_quote(self.ent_web_tok.get_text().strip())}", f"theme = {_toml_quote(self.cmb_web_theme.get_active_id() or 'system')}"])
+            ct = web_old.get("custom_theme") if isinstance(web_old, dict) else None
+            if isinstance(ct, dict) and ct:
+                lines.extend(["", "[web.custom_theme]"] + [f"{ck} = {_toml_quote(str(cv))}" for ck, cv in ct.items()])
         if self.ent_browser_lbl.get_text().strip():
             lines.append(f"browser_label = {_toml_quote(self.ent_browser_lbl.get_text().strip())}")
         if self.ent_browser_url.get_text().strip():
