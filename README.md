@@ -59,6 +59,23 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 
 ---
 
+## Platform & Hardware Compatibility
+
+`llm-cc` is primarily developed and tested on **Linux (`x86_64`)** desktop systems—specifically on **AMD Unified Memory (UMA / Strix Halo)** hardware. Because the codebase is written in pure Python 3.11+ without compiled native extensions, the headless Web UI (`llm-cc --web`) is designed to run across a wide range of platforms, though several environments have not yet been verified on physical hardware:
+
+| Platform / Hardware | Status | Notes |
+| :--- | :--- | :--- |
+| **Linux (`x86_64`) — Desktop (GTK3 & Web UI)** | **Tested (Primary)** | Verified on Wayland & X11 desktop environments; full support for AMD UMA/GTT memory & VRAM accounting. |
+| **Linux (`x86_64`) — NVIDIA & Intel GPUs** | **Implemented / Untested** | Dedicated VRAM telemetry via `nvidia-smi` (NVIDIA) and DRM sysfs (Intel) is implemented, but not yet verified on physical hardware. |
+| **Linux (`x86_64`) — Headless Servers & Proxmox LXC/VM** | **Designed / Test Pending** | `llm-cc --web` requires only Python 3.11+ (no GTK3/X11) and supports `systemd --user` + `loginctl enable-linger` or `cron @reboot`. *(Proxmox verification coming soon.)* |
+| **Linux (`aarch64` / ARM64)** | **Designed / Untested** | Pure Python runtime works on ARM64; pre-built `.deb` / `.rpm` / Nix packages are architecture-independent (`noarch` / `all`), while the `.AppImage` currently targets `x86_64`. |
+| **macOS (Apple Silicon & Intel)** | **Designed / Untested** | `llm-cc --web` runs with Python 3.11+ and includes `launchd` user-agent autostart support; hardware memory telemetry currently falls back gracefully on non-Linux hosts. |
+| **Windows (WSL2)** | **Designed / Untested** | Supported inside a WSL2 Linux distribution using `llm-cc --web` (and `systemd` or `cron @reboot` inside WSL2). |
+
+> **Hardware & Platform Reports Welcome:** Because we do not have physical access to every GPU vendor, ARM64 board, or macOS/WSL2 setup, **test reports, bug reports with logs from `~/.local/state/llm-cc/`, and pull requests** from other architectures are greatly appreciated!
+
+---
+
 ## Documentation
 
 For deeper technical details, configuration references, and diagnostics, see the guides in [`docs/`](docs/):
