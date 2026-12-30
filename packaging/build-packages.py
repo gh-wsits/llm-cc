@@ -81,13 +81,13 @@ def build_appimage(ver: str, out: Path) -> Path | None:
 
 def build_nix(ver: str, out: Path) -> Path:
     tpl = (ROOT / "packaging/nix/default.nix").read_text(encoding="utf-8")
-    rendered = tpl.replace('version ? "2.3.0"', f'version ? "{ver}"')
+    rendered = tpl.replace('version ? "2.4.0"', f'version ? "{ver}"')
     dst = out / "llm-cc.nix"
     dst.write_text(rendered, encoding="utf-8")
     return dst
 
 if __name__ == "__main__":
-    v = sys.argv[1].lstrip("v") if len(sys.argv) > 1 else "2.3.0"
+    v = sys.argv[1].lstrip("v") if len(sys.argv) > 1 else "2.4.0"
     dist = ROOT / "dist"; dist.mkdir(exist_ok=True)
     print("DEB:", build_deb(v, dist))
     rpm = build_rpm(v, dist)
