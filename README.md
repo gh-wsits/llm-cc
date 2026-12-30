@@ -41,12 +41,13 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
      # Nix / NixOS (Flake directly from GitHub, or with downloaded llm-cc.nix)
      nix run github:gh-wsits/llm-cc
      ```
-   * **Or install from source:**
+   * **Or install from source (Linux Desktop, Headless Servers, macOS & WSL2):**
      ```bash
      git clone https://github.com/gh-wsits/llm-cc.git
      cd llm-cc
      ./install.sh   # or ./install.sh --dev for symlinks
      ```
+     > **Headless Linux, macOS, and Windows (WSL2):** The Web UI (`llm-cc --web`) uses only the Python 3.11+ standard library—no GTK3, PyGObject, or X11/Wayland dependencies are required.
 3. **Launch the app:** Ensure `~/.local/bin` is in your `PATH`, then open **LLM Control Center** from your application menu or run:
    ```bash
    llm-cc          # Desktop GTK3 Control Center
