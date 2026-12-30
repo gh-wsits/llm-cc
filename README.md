@@ -5,7 +5,7 @@
 <h1 align="center">LLM Control Center (<code>llm-cc</code>)</h1>
 
 <p align="center">
-  A lightweight <strong>GTK3 Desktop &amp; Headless Web Control Center</strong> for running local <code>llama.cpp</code> models and optional companion AI services on Linux.<br/>
+  A lightweight <strong>GTK3 Desktop &amp; Headless Web Control Center</strong> for running local <code>llama.cpp</code> models and optional companion AI services.<br/>
   <em>Built in collaborative pair-programming with Gemini as AI co-developer and sparring partner.</em>
 </p>
 
@@ -15,7 +15,10 @@
 
 Running local LLMs with `llama.cpp` gives you full privacy, zero subscription costs, and complete control over quantization and context sizes—but managing CLI flags, switching between models, tracking unified memory/VRAM limits, and starting companion services (WebUI, speech-to-text, text-to-speech, private web search) quickly becomes tedious in multiple terminal windows.
 
-**LLM Control Center (`llm-cc`)** brings everything into one clean, responsive interface—available both as a native **GTK3 desktop app (`llm-cc`)** and a **zero-dependency headless Web UI (`llm-cc --web`)** for servers, Proxmox LXCs, or remote browsers without heavy Electron overhead.
+**LLM Control Center (`llm-cc`)** brings everything into one clean, responsive interface without heavy Electron overhead:
+
+* **Native GTK3 Desktop App (`llm-cc`):** Lightweight Linux desktop interface with native theme integration, live log tabs, and an optional desktop system tray applet.
+* **Zero-Dependency Headless Web UI (`llm-cc --web` / `llm-web`):** Browser-based control center built purely on Python's standard library for servers, Proxmox LXCs, Docker containers, macOS, Windows WSL, or remote access.
 
 ---
 
@@ -114,8 +117,8 @@ Each model folder stores its own shell-compatible `model.conf` file. Selecting a
 
 ### 3. Server Control & Segmented Memory Bar
 
-* **Start Model (Single-Model Mode):** Launches `llama-server` (`llm-run`) with the exact parameters of the selected model and its Vision projector (if present).
 * **Start Router (Multi-Model Router Mode):** Launches `llama-server --models-preset` (`llm-router`), dynamically generating a preset file for all models in `models_dir` so clients like Open WebUI can switch models on the fly.
+* **Start Model (Single-Model Mode):** Launches `llama-server` (`llm-run`) with the exact parameters of the selected model and its Vision projector (if present).
 * **Stop `<Model>` / Stop Router:** Cleanly terminates the running `llama-server` process group.
 * **Segmented Memory & Swap Bar:**
   * **RAM (Blue):** Active operating system & application memory.
@@ -133,23 +136,23 @@ In the lower section of the left control panel, you can install, start, stop, or
 * **Whisper Speech-to-Text (`whisper-run`, default port `8081`):** OpenAI-compatible `/v1/audio/transcriptions` proxy around `whisper-server` (or an auto-installed `faster-whisper` wrapper).
 * **Piper Text-to-Speech (`tts-run`, default port `8082`):** Local FastAPI OpenAI-compatible `/v1/audio/speech` server powered by Piper ONNX voices, using `lingua-language-detector` to switch voices sentence-by-sentence when responses mix languages.
 * **SearXNG Search (`websearch-run`, default port `8888`):** Self-hosted meta-search engine for privacy-preserving web search / RAG in Open WebUI.
-* **Custom Services & Presets (`[services.custom.<id>]`):** Add pre-configured templates for **ComfyUI**, **Automatic1111 WebUI**, **InvokeAI**, **LiteLLM Proxy**, or **MCP OpenAPI Proxy** (or any custom command) via **⚙ Settings → Options… → Custom Services → Add Preset…**—complete with optional **Launch** URL buttons, log tabs, and `llm-tray` integration.
+* **Custom Services & Presets (`[services.custom.<id>]`):** Add pre-configured templates for **ComfyUI**, **Automatic1111 WebUI**, **InvokeAI**, **LiteLLM Proxy**, or **MCP OpenAPI Proxy** (or any custom command) via **⚙ Settings → Options… → Custom Services → Add Preset…**—complete with **Launch** URL buttons, log tabs, and `llm-tray` integration.
 * **In-App Installer & Uninstaller (GTK3 & Web UI):** Uninstalled built-in services show an **Install** button for one-click `uv`/`venv` setup; installed services show a trash icon next to their switch for clean removal with an exact path preview.
 * **Right Panel — Live Logs & Settings Toolbar:**
   * Each active component writes to its own tab (`llama-server`, `Open WebUI`, `Whisper Speech-to-Text`, `Piper Text-to-Speech`, `SearXNG Search`, and `custom_<id>`), read incrementally by byte offset with auto-follow and **Jump to Bottom**.
   * The toolbar above the log tabs provides **Tray Icon**, **Clear Log**, **Jump to Bottom**, **Hide/Show Logs**, and the **⚙ Settings** menu (**Options…**, **Reload Config & Models**, **Edit config.toml…**).
 
-### 5. System Tray Applet (`llm-tray`) & Quit Safeguards
+### 5. System Tray Applet (`llm-tray`, GTK3 Desktop) & Quit Safeguards
 
 * Enable **Tray Icon** above the log tabs to launch `llm-tray` in your desktop panel.
 * Left-clicking the tray icon focuses the existing **LLM Control Center** window (single-instance); right-clicking lets you toggle Router Mode or individual companion services without opening the main window.
-* **Quit Protection:** Closing the last active monitor (either the main window when the tray is off, or quitting the tray when the window is closed) while `llama-server` or companion services are still running prompts you to **Stop All & Quit**, **Keep Running & Quit**, or **Cancel**.
+* **Quit Protection & Automatic Re-Attach:** Closing the last active monitor (either the main window when the tray is off, or quitting the tray when the window is closed) while `llama-server` or companion services are still running prompts you to **Stop All & Quit**, **Keep Running & Quit**, or **Cancel**. When you reopen `llm-cc`, `llm-tray`, or `llm-web` later, all running processes and logs are automatically re-adopted via `~/.local/state/llm-cc/` so the UI always reflects live state.
 
 ### 6. Headless Web Control Center (`llm-cc --web`)
 
 ![LLM Control Center Web UI](docs/screenshot-web.png)
 
-* **Zero Extra Dependencies:** Built purely on Python's standard library (`ThreadingHTTPServer`) and a self-contained web UI (`ui/llm-web.html`)—runs on headless Linux servers, Proxmox LXCs, macOS, or WSL without GTK3 or X11/Wayland.
+* **Zero Extra Dependencies:** Built purely on Python's standard library (`ThreadingHTTPServer`) and a self-contained web UI (`ui/llm-web.html`)—runs on headless Linux servers, Proxmox LXCs, Docker containers, macOS, Windows WSL, or remote browsers without GTK3 or X11/Wayland.
 * **Full Feature Parity & Shared State:** Coordinates directly with `llm-cc` and `llm-tray` via `~/.local/state/llm-cc/`, exposing the exact same memory/VRAM bars, model controls, `model.conf` editor, Hugging Face GGUF downloader (sortable table, split-shard grouping, VRAM/RAM fit check, HF token status), interactive companion service installer/uninstaller (`uv`/`venv`, Whisper models, Piper voices, exact removal previews), Options dialog with live parameter help & validation, and incremental live logs.
 * **LAN Binding & Token Auth (`[web]`):** Configure `host = "0.0.0.0"`, `port = 8099`, and `token = "<secret>"` in `config.toml` (or pass `--host`, `--port`, `--token` on the CLI, or click **Generate & Enable Token** directly in the web banner).
 * **Themes & Custom Palette Editor:** While the GTK3 desktop app automatically follows your desktop's system GTK theme (light or dark), `llm-cc --web` lets you switch between **System (Auto)**, 11 built-in light and dark presets (*Catppuccin*, *Cool Grey Light*, *Dark*, *Dracula*, *Gruvbox*, *Light*, *Nord*, *Solarized*, *Tokyo Night*), or a custom `[web.custom_theme]` palette under **Options → Web UI Theme**.
@@ -189,7 +192,7 @@ All components are modular and can also be invoked directly from the terminal or
 | :--- | :--- |
 | `llm-cc` | Launches the main GTK3 Control Center window (single-instance). |
 | `llm-web` | Convenience alias for `llm-cc --web` (launches the headless Web Control Center without GTK3/X11 dependencies). |
-| `llm-tray` | Launches the system tray applet synchronized via `~/.local/state/llm-cc`. |
+| `llm-tray` | Launches the GTK3 desktop system tray applet synchronized via `~/.local/state/llm-cc`. |
 | `llm-run <model-name>` | Starts `llama-server` for a single model directory using its `model.conf`. |
 | `llm-router` | Generates a `--models-preset` INI file for all models and starts `llama-server` in router mode. |
 | `tts-run` | Starts the multi-language Piper TTS FastAPI server. |

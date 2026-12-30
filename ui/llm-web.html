@@ -847,7 +847,9 @@ function validateOptionsModal(quietOk = false) {
   errEl.style.color = 'var(--green)'; errEl.textContent = quietOk ? '' : 'All settings passed plausibility checks.';
   return true;
 }
-function addCustomPreset(id, label, port, cmd, url = '', enabled = true) {
+function addCustomPreset(id, label, port, cmd, url = null, enabled = true) {
+  const pNum = Number(port) || 0;
+  if (url === null) url = pNum > 0 ? `http://127.0.0.1:${pNum}` : '';
   const row = document.createElement('div');
   row.className = 'custom-opt-row';
   row.style.cssText = 'border:1px solid var(--border);border-radius:6px;padding:8px;display:grid;gap:6px';
@@ -860,6 +862,28 @@ function addCustomPreset(id, label, port, cmd, url = '', enabled = true) {
     </div>
     <input class="co-url" placeholder="Optional Launch URL (e.g. http://127.0.0.1:8188)" value="${esc(url)}" data-help="Launch URL: Optional web UI URL; if set, a Launch button appears next to the service switch.">
     <input class="co-cmd" placeholder="Command" value="${esc(cmd)}" data-help="Start Command: Shell command executed when starting this custom service (supports ~ and environment variables).">`;
+  const portEl = row.querySelector('.co-port');
+  const urlEl = row.querySelector('.co-url');
+  const cmdEl = row.querySelector('.co-cmd');
+  let lastAutoUrl = url === `http://127.0.0.1:${pNum}` ? url : '';
+  portEl.addEventListener('input', () => {
+    const pv = Number(portEl.value) || 0;
+    const nextUrl = pv > 0 ? `http://127.0.0.1:${pv}` : '';
+    if (urlEl.value.trim() === lastAutoUrl) {
+      urlEl.value = nextUrl;
+      lastAutoUrl = nextUrl;
+    }
+  });
+  cmdEl.addEventListener('input', () => {
+    const m = cmdEl.value.match(/(?:--port(?:=|\s+)|-p\s+)(\d{1,5})\b/);
+    if (m) {
+      const pv = Number(m[1]);
+      if (pv >= 1 && pv <= 65535 && Number(portEl.value) !== pv) {
+        portEl.value = String(pv);
+        portEl.dispatchEvent(new Event('input'));
+      }
+    }
+  });
   row.querySelectorAll('[data-help]').forEach(el => el.title = el.dataset.help);
   document.getElementById('opt-custom-list').appendChild(row);
 }

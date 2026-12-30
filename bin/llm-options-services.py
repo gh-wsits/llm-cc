@@ -9,6 +9,7 @@ import tomllib
 
 import gi
 gi.require_version("Gtk", "3.0")
+import re
 from gi.repository import Gtk
 
 def _expand(p: str) -> str:
@@ -125,6 +126,14 @@ class OptionsServicesMixin:
         r = self._add_row(g, r, "Secret Key:", self.ent_sx_sec, "Cryptographic secret key written into SearXNG settings.yml.")
         self.nb.append_page(sw, Gtk.Label(label="Companion Services"))
 
+    CUSTOM_PRESETS = {
+        "comfyui": ("ComfyUI", 8188, "http://127.0.0.1:8188", "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"),
+        "a1111": ("Automatic1111 WebUI", 7860, "http://127.0.0.1:7860", "~/ai/stable-diffusion-webui/webui.sh --api --port 7860"),
+        "invokeai": ("InvokeAI", 9090, "http://127.0.0.1:9090", "~/ai/InvokeAI/.venv/bin/invokeai-web --port 9090"),
+        "litellm": ("LiteLLM Proxy", 4000, "http://127.0.0.1:4000", "litellm --port 4000"),
+        "mcpo": ("MCP OpenAPI Proxy", 8095, "http://127.0.0.1:8095", "uvx mcpo --port 8095"),
+    }
+
     def _on_preset_changed(self, combo: Gtk.ComboBoxText):
         pid = combo.get_active_id()
         if not pid or pid not in self.CUSTOM_PRESETS:
@@ -172,7 +181,9 @@ class OptionsServicesMixin:
                     self._add_custom_entry(str(cid), bool(raw.get("enabled", True)), str(raw.get("label", cid)), int(raw.get("port", 0) or 0), str(raw.get("command", "")), url=str(raw.get("url", "") or "").strip(), expanded=False)
         self.nb.append_page(vbox, Gtk.Label(label="Custom Services"))
 
-    def _add_custom_entry(self, cid: str = "", enabled: bool = True, label: str = "", port: int = 8090, command: str = "", url: str = "", expanded: bool = False):
+    def _add_custom_entry(self, cid: str = "", enabled: bool = True, label: str = "", port: int = 8090, command: str = "", url: str | None = None, expanded: bool = False):
+        if url is None:
+            url = f"http://127.0.0.1:{port}" if port > 0 else ""
         disp_title = f"{label or cid or 'New Custom Service'}  ({'Enabled' if enabled else 'Disabled'} • Port {port})"
         exp = Gtk.Expander(label=f"<b>{disp_title}</b>", expanded=expanded, use_markup=True)
         g = Gtk.Grid(row_spacing=8, column_spacing=12, margin_start=14, margin_end=8, margin_top=8, margin_bottom=6)
@@ -205,9 +216,28 @@ class OptionsServicesMixin:
             t = f"{ent_lbl.get_text().strip() or ent_id.get_text().strip() or 'New Custom Service'}  ({st} • Port {int(spn_port.get_value())})"
             exp.set_label(f"<b>{t}</b>")
 
+        last_auto_url = [url if url == f"http://127.0.0.1:{port}" else ""]
+
+        def _on_port_changed(*_):
+            p_val = int(spn_port.get_value())
+            cur_u = ent_url.get_text().strip()
+            new_u = f"http://127.0.0.1:{p_val}" if p_val > 0 else ""
+            if cur_u == last_auto_url[0]:
+                ent_url.set_text(new_u)
+                last_auto_url[0] = new_u
+            _update_title()
+
+        def _on_cmd_changed(*_):
+            m = re.search(r"(?:--port(?:=|\s+)|-p\s+)(\d{1,5})\b", ent_cmd.get_text())
+            if m:
+                p_val = int(m.group(1))
+                if 1 <= p_val <= 65535 and int(spn_port.get_value()) != p_val:
+                    spn_port.set_value(p_val)
+
         ent_lbl.connect("changed", _update_title)
         ent_id.connect("changed", _update_title)
-        spn_port.connect("value-changed", _update_title)
+        spn_port.connect("value-changed", _on_port_changed)
+        ent_cmd.connect("changed", _on_cmd_changed)
         chk_en.connect("toggled", _update_title)
         rec = {"expander": exp, "id": ent_id, "label": ent_lbl, "port": spn_port, "url": ent_url, "enabled": chk_en, "cmd": ent_cmd}
         self.custom_rows.append(rec)
