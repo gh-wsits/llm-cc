@@ -258,10 +258,10 @@ def _start_web_install(key: str, opts: dict) -> tuple[bool, str]:
 
 def _service_descriptors(cfg: dict) -> list[dict]:
     builtins = [
-        ("webui", "Open WebUI", 3000, "webui.pid", "webui.log"),
-        ("whisper", "Whisper Speech-to-Text", 8081, "whisper.pid", "whisper.log"),
         ("tts", "Piper Text-to-Speech", 8082, "tts.pid", "tts.log"),
+        ("whisper", "Whisper Speech-to-Text", 8081, "whisper.pid", "whisper.log"),
         ("searxng", "SearXNG Search", 8888, "searxng.pid", "searxng.log"),
+        ("webui", "Open WebUI", 3000, "webui.pid", "webui.log"),
     ]
     out = []
     for key, def_lbl, def_port, pid_name, log_name in builtins:

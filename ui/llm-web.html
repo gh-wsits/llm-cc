@@ -21,7 +21,8 @@
   button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
   button:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  button.danger { background: rgba(239,68,68,0.16); border-color: var(--red); color: #fca5a5; }
+  button.danger { background: rgba(239,68,68,0.12); border-color: var(--red); color: var(--red); font-weight: 500; }
+  button.danger:hover { background: rgba(239,68,68,0.22); }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   input, textarea, select { background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 13px; width: 100%; }
   .bars { padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
@@ -39,8 +40,9 @@
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
   tr.model-row { cursor: pointer; } tr.model-row:hover { background: rgba(255,255,255,0.04); } tr.model-row.selected { background: rgba(59,130,246,0.18); }
   .form-grid { display: grid; grid-template-columns: 185px 1fr; gap: 7px 12px; align-items: center; margin-top: 8px; }
-  .svc-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); gap: 8px; }
-  .svc-row:last-child { border-bottom: none; }
+  #services-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  @media (max-width: 680px) { #services-list { grid-template-columns: 1fr; } }
+  .svc-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; gap: 8px; min-width: 0; }
   .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .log-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   pre#log-box { flex: 1; margin: 0; background: var(--log-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
@@ -536,22 +538,23 @@ function renderModels(st) {
 }
 
 function renderServices(st) {
+  const lt = String.fromCharCode(60);
   document.getElementById('services-list').innerHTML = st.services.map(s => {
     const canInstall = !s.custom && !s.installed;
     const canUninstall = !s.custom && s.installed && !s.pid;
-    const launchCell = (s.url && s.status==='ready') ? `<a href="${esc(s.url)}" target="_blank" style="text-decoration:none"><button style="width:100%">Launch</button></a>` : '<span></span>';
+    const launchBtn = (s.url && s.status==='ready') ? `${lt}a href="${esc(s.url)}" target="_blank" style="text-decoration:none">${lt}button style="padding:4px 9px"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-2px;margin-right:4px"><path d="M9 2v2h2.59L6.29 9.29l1.42 1.42L13 5.41V8h2V2H9zM3 4c-1.1 0-2 .9-2 2v7c0 1.1.9 2 2 2h7c1.1 0 2-.9 2-2V9h-2v4H3V6h4V4H3z"/></svg>Launch${lt}/button>${lt}/a>` : '';
     const mainBtn = canInstall
-      ? `<button class="primary" style="width:100%" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install</button>`
-      : `<button class="${s.pid?'danger':'primary'}" style="width:100%" ${!s.enabled?'disabled':''} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid?'Stop':'Start'}</button>`;
-    const delCell = canUninstall
-      ? `<button class="danger" style="width:100%;padding:6px 0" title="Uninstall ${esc(s.label)}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')">🗑</button>`
-      : '<span></span>';
-    return `<div class="svc-row" title="${esc(s.label)} (Port ${s.port||'—'})">
-      <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="dot st-${esc(s.status)}"></span><b>${esc(s.label)}</b> <small style="color:var(--muted)">:${s.port||'—'}</small></div>
-      <div style="display:grid;grid-template-columns:76px 82px 36px;gap:8px;align-items:center;flex-shrink:0">
-        ${launchCell}${mainBtn}${delCell}
-      </div>
-    </div>`;
+      ? `${lt}button class="primary" style="min-width:68px;padding:4px 10px" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install${lt}/button>`
+      : `${lt}button class="${s.pid?'danger':'primary'}" style="min-width:68px;padding:4px 10px" ${!s.enabled?'disabled':''} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid?'Stop':'Start'}${lt}/button>`;
+    const delBtn = canUninstall
+      ? `${lt}button class="danger" style="padding:5px 8px;display:inline-flex;align-items:center;justify-content:center" title="Uninstall ${esc(s.label)}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="display:block"><path d="M6 1v1H2v2h12V2h-4V1H6zm-3 4v9c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V5H3zm3 2h1v6H6V7zm3 0h1v6H9V7z"/></svg>${lt}/button>`
+      : '';
+    return `${lt}div class="svc-row" title="${esc(s.label)} (Port ${s.port||'—'})">
+      ${lt}div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${lt}span class="dot st-${esc(s.status)}">${lt}/span>${lt}b>${esc(s.label)}${lt}/b> ${lt}small style="color:var(--muted)">:${s.port||'—'}${lt}/small>${lt}/div>
+      ${lt}div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+        ${launchBtn}${mainBtn}${delBtn}
+      ${lt}/div>
+    ${lt}/div>`;
   }).join('');
 }
 async function toggleFreeSwap(val) { await api('/api/general/include-free-swap', { value: val }); poll(); }

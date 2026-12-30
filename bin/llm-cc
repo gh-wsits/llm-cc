@@ -88,7 +88,10 @@ class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin
             b".svc-status-ok { color: #2e7d32; }\n"
             b".svc-status-warn { color: #ef6c00; }\n"
             b".svc-status-err { color: #c62828; }\n"
-            b".svc-status-off { opacity: 0.45; }"
+            b".svc-status-off { opacity: 0.45; }\n"
+            b".cc-card { background-color: @theme_base_color; border: 1px solid @borders; border-radius: 10px; padding: 12px 14px; }\n"
+            b".cc-card-title { font-weight: bold; font-size: 9pt; opacity: 0.72; letter-spacing: 0.6px; }\n"
+            b".svc-tile { background-color: @theme_bg_color; border: 1px solid @borders; border-radius: 7px; padding: 6px 10px; margin: 2px; }"
         )
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(),
@@ -134,10 +137,9 @@ class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin
         self.lbl_models_path: Gtk.Label = self.builder.get_object("lbl_models_path")
         self.lbl_models_path.set_text(f"Models: {self.models_dir}")
 
-        for fr_id in ("exp_model_conf", "frame_services"):
-            lw = self.builder.get_object(fr_id).get_label_widget()
-            if lw:
-                lw.set_markup(f"<b>{lw.get_text()}</b>")
+        exp_lw = self.builder.get_object("exp_model_conf").get_label_widget()
+        if exp_lw:
+            exp_lw.set_markup(f"{chr(60)}b>{exp_lw.get_text()}{chr(60)}/b>")
         exp_conf = self.builder.get_object("exp_model_conf")
         if exp_conf is not None:
             exp_conf.set_expanded(bool(gen.get("model_conf_expanded", False)))
@@ -154,6 +156,11 @@ class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin
         self.ctx_da.connect("draw", self._on_draw_context)
         self.lbl_ctx_legend = self.builder.get_object("lbl_ctx_legend")
         self.lbl_ctx_header = self.builder.get_object("lbl_ctx_header")
+        for hdr_id in ("lbl_mem_header", "lbl_ctx_header"):
+            hl = self.builder.get_object(hdr_id)
+            if hl:
+                hl.set_text(hl.get_text().upper())
+                hl.get_style_context().add_class("cc-card-title")
         self._ctx_info: dict | None = None
         self._syncing_free_swap = True
         chk_fswap = self.builder.get_object("chk_include_free_swap")

@@ -125,6 +125,8 @@ class ServicesUIMixin:
             btn_un = getattr(self, "_uninst_btns", {}).get(key)
             if btn_un is not None:
                 btn_un.set_tooltip_text(f"Uninstall {disp_name}")
+                btn_un.set_relief(Gtk.ReliefStyle.NORMAL)
+                btn_un.get_style_context().add_class("destructive-action")
 
     def _setup_services(self):
         self.service_defs = {
@@ -167,6 +169,9 @@ class ServicesUIMixin:
             },
         }
         for key, svc in self.service_defs.items():
+            svc["box"].set_hexpand(True)
+            svc["box"].get_style_context().add_class("svc-tile")
+            svc["label"].set_hexpand(True)
             dot = Gtk.Image.new_from_icon_name("media-playback-stop-symbolic", Gtk.IconSize.MENU)
             dot.set_valign(Gtk.Align.CENTER)
             dot.get_style_context().add_class("svc-status-off")
@@ -175,16 +180,8 @@ class ServicesUIMixin:
             dot.show()
             svc["dot"] = dot
             svc["switch"].connect("notify::active", self._on_service_switch, key)
-        self._sg_left = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-        self._sg_right = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self._sync_custom_services()
         self._apply_service_states()
-        sg_left = self._sg_left
-        sg_left.add_widget(self.builder.get_object("lbl_svc_tts"))
-        sg_left.add_widget(self.builder.get_object("lbl_svc_searxng"))
-        sg_right = self._sg_right
-        sg_right.add_widget(self.builder.get_object("lbl_svc_whisper"))
-        sg_right.add_widget(self.builder.get_object("lbl_svc_webui"))
 
     def _sync_custom_services(self):
         grid = self.builder.get_object("services_grid")
@@ -224,10 +221,12 @@ class ServicesUIMixin:
                     self._reflow_log_tabs()
                 continue
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
+            box.set_hexpand(True)
+            box.get_style_context().add_class("svc-tile")
             dot = Gtk.Image.new_from_icon_name("media-playback-stop-symbolic", Gtk.IconSize.MENU)
             dot.set_valign(Gtk.Align.CENTER)
             dot.get_style_context().add_class("svc-status-off")
-            lbl = Gtk.Label(label=ci["label"], xalign=0.0)
+            lbl = Gtk.Label(label=ci["label"], xalign=0.0, hexpand=True)
             ctrl_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
             ctrl_box.set_valign(Gtk.Align.CENTER)
             sw = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -245,7 +244,6 @@ class ServicesUIMixin:
             btn_launch.set_visible(bool(ci.get("url")))
             col, row = idx % 2, 2 + (idx // 2)
             grid.attach(box, col, row, 1, 1)
-            (self._sg_left if col == 0 else self._sg_right).add_widget(lbl)
             self.service_defs[k] = {
                 "box": box, "label": lbl, "switch": sw, "dot": dot, "launch_btn": btn_launch,
                 "pid": self.state_dir / f"{k}.pid", "log": self.state_dir / f"{k}.log",
