@@ -199,6 +199,7 @@ On Linux systems with Unified Memory (such as AMD Strix Halo), the kernel will s
 <br>
 Starting with **Open WebUI v0.14+**, web search is executed via **Native Function Calling** (the built-in `search_web` tool) rather than legacy prompt-injected search queries. Models whose GGUF chat template in `llama.cpp` does not support native OpenAI-style tool calls (such as **Gemma 3**) will not invoke `search_web` and will answer from training weights instead. For reliable web search and tool use, select a model with native tool-calling support (such as **Qwen 3**, **Llama 3.1/3.3**, **Mistral/Devstral**, or **GPT-OSS**) and keep `--jinja` enabled in `llama-server` (included in `llm-cc`'s default flags). See [Troubleshooting & Diagnostics](docs/troubleshooting.md#4-web-search-is-toggled-on-but-answers-come-from-training-data) for verification steps.
 </details>
+
 ### Upstream Dependencies
 
 | Component | Upstream Project | Notes |
