@@ -7,3 +7,4 @@ Icon=llm-cc
 Terminal=false
 Categories=Development;Utility;
 Keywords=LLM;AI;llama.cpp;Whisper;TTS;
+StartupWMClass=llm-cc

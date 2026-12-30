@@ -121,6 +121,9 @@ class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin
 
         hb.show_all()
         self.window.set_titlebar(hb)
+        GLib.set_prgname("llm-cc")
+        GLib.set_application_name("LLM Control Center")
+        Gtk.Window.set_default_icon_name("llm-cc")
         self.window.set_title("LLM Control Center")
         if _LOGO_PATH:
             self.window.set_icon_from_file(_LOGO_PATH)
