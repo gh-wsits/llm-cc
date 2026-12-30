@@ -9,12 +9,13 @@
 | Binary / Module | Role & Responsibilities |
 | :--- | :--- |
 | `bin/llm-cc` | Single-instance GTK3 Control Center core window, tray toggle, options/about dialogs, quit safeguards, and status polling loop |
-| `bin/llm-telemetry.py` | Memory/VRAM accounting (DRM sysfs for AMD/Intel + `nvidia-smi` fallback for NVIDIA), Cairo segmented bars, and async `/slots` + `/models` context polling (`TelemetryMixin`) |
+| `bin/llm-sysinfo.py` | Headless memory/VRAM accounting (DRM sysfs for AMD/Intel + `nvidia-smi` fallback for NVIDIA), free-memory summaries, and `model.conf` parsing (shared across GTK3 & Web UI without GTK dependencies) |
+| `bin/llm-telemetry.py` | Cairo segmented memory/VRAM & multi-model context bars plus async `/slots` + `/models` polling (`TelemetryMixin`) |
 | `bin/llm-logs.py` | Multi-row live log tabs, dynamic tab reflow, and incremental byte-offset log reader (`LogsMixin`) |
 | `bin/llm-services-ui.py` | Companion services grid, custom service presets, Open WebUI auto-wiring, and install/uninstall callbacks (`ServicesUIMixin`) |
 | `bin/llm-models-ui.py` | Model table, `model.conf` editor, and `llama-server` single/router mode controls (`ModelsUIMixin`) |
 | `bin/llm-tray` | System tray icon (`Gtk.StatusIcon`) synchronized via `~/.local/state/llm-cc/` for toggling Router Mode and services in the background |
-| `bin/llm-web` & `ui/llm-web.html` | Headless, zero-dependency Web Control Center (`llm-cc --web`) with token/cookie auth, REST API, and browser UI sharing the same state directory |
+| `bin/llm-web`, `bin/llm-web-backend.py` & `ui/llm-web.html` | Headless, zero-dependency Web Control Center (`llm-cc --web`) with token/cookie auth, REST API, headless backend logic, and browser UI sharing the same state directory |
 | `bin/llm-config` | Shared TOML loader (`~/.config/llm-cc/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter |
 | `bin/llm-run` & `bin/llm-router` | Wrappers around `llama-server` for single-model mode and dynamic `--models-preset` multi-model routing |
 | `bin/tts-run`, `bin/whisper-run`, `bin/websearch-run` | Local service runners for Piper TTS, Whisper STT, and SearXNG |

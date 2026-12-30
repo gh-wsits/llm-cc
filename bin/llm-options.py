@@ -5,7 +5,6 @@ import importlib.machinery
 import importlib.util
 from pathlib import Path
 import os
-import shutil
 import sys
 
 import gi

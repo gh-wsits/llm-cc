@@ -38,12 +38,7 @@ def _urlopen_hf(req_url: str, timeout: int = 15):
             return urllib.request.urlopen(urllib.request.Request(req_url, headers=anon_headers), timeout=timeout)
         raise
 
-def _fmt_bytes(n: int) -> str:
-    for u in ("B", "KB", "MB", "GB", "TB"):
-        if n < 1024.0:
-            return f"{n:.1f} {u}"
-        n /= 1024.0
-    return f"{n:.1f} PB"
+_fmt_bytes = llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py").format_bytes
 
 class ModelDownloadDialog(Gtk.Dialog):
     def __init__(self, parent_win: Gtk.Window, models_dir: Path, llama_cfg: dict, on_complete):
@@ -119,25 +114,7 @@ class ModelDownloadDialog(Gtk.Dialog):
         self.show_all()
 
     def _read_free_mem_summary(self) -> tuple[str, int]:
-        try:
-            import importlib.util
-            tel_p = Path(__file__).resolve().parent / "llm-telemetry.py"
-            if not tel_p.exists():
-                tel_p = Path.home() / ".local/share/llm-cc/llm-telemetry.py"
-            if tel_p.exists():
-                spec = importlib.util.spec_from_file_location("llm_telemetry", str(tel_p))
-                mod = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(mod)
-                st = mod.read_memory_stats()
-                if st.get("has_gpu") and not st.get("is_uma") and st.get("gpu_total", 0) > 0:
-                    free_b = max(0, int(st["gpu_total"]) - int(st.get("gpu_used", 0)))
-                    return "Free Dedicated VRAM", free_b
-                free_b = max(0, int(st.get("free_ram", 0)))
-                lbl = "Free Unified RAM" if st.get("is_uma") else "Free System RAM"
-                return lbl, free_b
-        except Exception:
-            pass
-        return "Free Memory", 0
+        return llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py").get_free_memory_summary()
 
     def _update_fit_summary(self):
         if not hasattr(self, "lbl_fit_summary"):

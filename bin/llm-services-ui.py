@@ -3,22 +3,16 @@
 
 import importlib.machinery
 import importlib.util
-import json
-import os
 from pathlib import Path
 import shlex
 import shutil
-import signal
-import subprocess
-import threading
 import urllib.parse
 import urllib.request
 import webbrowser
 
 import gi
 gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, Pango
+from gi.repository import Gtk
 
 import sys
 if "llm_config" in sys.modules:

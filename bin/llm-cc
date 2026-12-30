@@ -3,17 +3,9 @@
 
 import importlib.machinery
 import importlib.util
-import json
 import os
 from pathlib import Path
-import shlex
 import shutil
-import signal
-import subprocess
-import threading
-import urllib.parse
-import urllib.request
-import webbrowser
 
 import sys
 if "--web" in sys.argv[1:]:

@@ -5,7 +5,6 @@ from pathlib import Path
 import os
 import shlex
 import shutil
-import tomllib
 
 import gi
 gi.require_version("Gtk", "3.0")

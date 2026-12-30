@@ -3,22 +3,14 @@
 
 import importlib.machinery
 import importlib.util
-import json
-import os
 from pathlib import Path
 import shlex
 import shutil
-import signal
-import subprocess
-import threading
-import urllib.parse
-import urllib.request
-import webbrowser
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, Pango
+from gi.repository import Gdk, Gtk, Pango
 
 import sys
 if "llm_config" in sys.modules:
@@ -112,28 +104,8 @@ class ModelsUIMixin:
             self.models_tree.append_column(col)
 
     def _parse_model_conf(self, conf_path: Path) -> dict:
-        data = {
-            "DESCRIPTION": "",
-            "CTX_SIZE": str(self.llama_cfg.get("default_ctx_size", 32768)),
-            "TEMP": str(self.llama_cfg.get("default_temp", 0.7)),
-            "TOP_P": str(self.llama_cfg.get("default_top_p", 0.9)),
-            "TOP_K": str(self.llama_cfg.get("default_top_k", 40)),
-            "MIN_P": str(self.llama_cfg.get("default_min_p", 0.05)),
-            "CACHE_REUSE": str(self.llama_cfg.get("default_cache_reuse", 256)),
-            "EXTRA_ARGS": "",
-        }
-        if not conf_path.exists():
-            return data
-        for line in conf_path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            k, v = k.strip(), v.strip()
-            if len(v) >= 2 and v[0] == v[-1] and v[0] in ('"', "'"):
-                v = v[1:-1]
-            data[k] = v
-        return data
+        sysinfo = llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py")
+        return sysinfo.parse_model_conf(conf_path, self.llama_cfg)
 
     def _get_selected_model_name(self) -> str | None:
         model, treeiter = self.models_tree.get_selection().get_selected()
