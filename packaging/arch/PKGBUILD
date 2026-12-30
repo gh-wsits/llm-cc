@@ -8,7 +8,7 @@ license=('AGPL-3.0-or-later')
 depends=('python' 'python-gobject' 'gtk3')
 optdepends=('llama.cpp: local GGUF inference server' 'ffmpeg: audio transcoding for Whisper STT')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('8ca5131740fbda8333b8edd7f028aa28ef837c32082d7cedfe055af231487ab6')
+sha256sums=('153fac42a4e59ea78af8b63991e93b89e01a6b661b229796d180b41ef4fb1469')
 
 package() {
   cd "${srcdir}/${pkgname}-${pkgver}"
