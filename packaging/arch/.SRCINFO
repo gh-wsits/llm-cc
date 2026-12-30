@@ -11,6 +11,6 @@ pkgbase = llm-cc
 	optdepends = llama.cpp: local GGUF inference server
 	optdepends = ffmpeg: audio transcoding for Whisper STT
 	source = llm-cc-2.4.0.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v2.4.0.tar.gz
-	sha256sums = 8b49a9d5740aaf0080cff49d2145f03f2700826411a0b6e07f649f9e3efdf16c
+	sha256sums = 885c3be8b58c83b5a213347882b4c663ca4a451035b9a6caebb0c8304e76c345
 
 pkgname = llm-cc
