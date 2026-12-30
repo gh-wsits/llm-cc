@@ -7,7 +7,7 @@
 , wrapGAppsHook3
 , makeWrapper
 , src ? null
-, version ? "2.2.0"
+, version ? "2.3.0"
 }:
 
 let

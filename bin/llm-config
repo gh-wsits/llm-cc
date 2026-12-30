@@ -249,10 +249,13 @@ def build_webui_env(cfg: dict) -> dict[str, str]:
 def get_web_cfg(cfg: dict) -> dict:
     raw = cfg.get("web", {})
     raw = raw if isinstance(raw, dict) else {}
+    ct = raw.get("custom_theme", {})
     return {
         "host": str(raw.get("host", "127.0.0.1")).strip() or "127.0.0.1",
         "port": int(raw.get("port", 8099) or 8099),
         "token": str(raw.get("token", "") or "").strip(),
+        "theme": str(raw.get("theme", "system") or "system").strip().lower(),
+        "custom_theme": {str(k): str(v) for k, v in ct.items()} if isinstance(ct, dict) else {},
     }
 
 

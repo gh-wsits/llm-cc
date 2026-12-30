@@ -29,6 +29,8 @@ Global settings live in `~/.config/llm-cc/config.toml` (auto-created from `confi
 | `host` | `127.0.0.1` | Bind address for `llm-web` (use `0.0.0.0` for LAN access on headless servers) |
 | `port` | `8099` | TCP port for the web UI and REST API |
 | `token` | `""` | Optional access token (enforces login session cookie + `Authorization: Bearer <token>`) |
+| `theme` | `"system"` | Web UI theme (`"system"`, `"custom"`, or any preset listed in **Options → Web UI Theme**) |
+| `[web.custom_theme]` | `{}` | Optional CSS hex color overrides (`bg`, `panel`, `panel_2`, `border`, `text`, `muted`, `accent`, `input_bg`, `log_bg`) | Optional table of custom CSS hex colors (`bg`, `panel`, `panel_2`, `border`, `text`, `muted`, `accent`, `input_bg`, `log_bg`) editable via **Options → Web UI Theme** |
 
 #### `[llama]` — `llama-server` & Router Mode
 

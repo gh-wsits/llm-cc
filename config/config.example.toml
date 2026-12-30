@@ -83,3 +83,17 @@ host = "127.0.0.1"
 port = 8099
 # Optional API/UI access token (strongly recommended when binding to 0.0.0.0):
 token = ""
+# Web UI color theme: "system", "catppuccin-latte", "catppuccin-mocha", "cool-grey-light", "dark", "dracula", "gruvbox-dark", "light", "nord", "solarized-dark", "solarized-light", "tokyo-night", or "custom"
+theme = "system"
+
+# Optional custom palette when theme = "custom":
+# [web.custom_theme]
+# bg = "#eef0f3"
+# panel = "#f7f8fa"
+# panel_2 = "#e6e9ef"
+# border = "#cfd5de"
+# text = "#1f242d"
+# muted = "#5a6475"
+# accent = "#1580f0"
+# input_bg = "#ffffff"
+# log_bg = "#f2f4f7"

@@ -22,6 +22,7 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 | **Model & KV Context Bar** | Breaks down loaded model weights, active KV context tokens (`/slots`), and pre-allocated KV cache—stacking individual bars for every loaded model in Router Mode. |
 | **Left Panel — Companion Services** | Install, toggle, or uninstall **Open WebUI**, **Whisper STT**, **Piper TTS**, **SearXNG**, and custom services with live status dots—plus a **Launch** button for web UIs once reachable. |
 | **Right Panel — Multi-Row Live Logs** | Incremental log streaming in automatically wrapping tabs so narrowing the window never clips controls. |
+| **Appearance & Themes** | The GTK3 desktop window automatically inherits your desktop's active system theme (light or dark); the headless Web UI includes **System (Auto)**, 11 light/dark presets, and a live custom color editor under **Options → Web UI Theme**. |
 
 ---
 

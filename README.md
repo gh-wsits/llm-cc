@@ -134,6 +134,7 @@ In the lower section of the left control panel, you can install, start, stop, or
 * **Zero Extra Dependencies:** Built purely on Python's standard library (`ThreadingHTTPServer`) and a self-contained web UI (`ui/llm-web.html`)—runs on headless Linux servers, Proxmox LXCs, macOS, or WSL without GTK3 or X11/Wayland.
 * **Full Feature Parity & Shared State:** Coordinates directly with `llm-cc` and `llm-tray` via `~/.local/state/llm-cc/`, exposing the exact same memory/VRAM bars, model controls, `model.conf` editor, Hugging Face GGUF downloader (sortable table, split-shard grouping, VRAM/RAM fit check, HF token status), interactive companion service installer/uninstaller (`uv`/`venv`, Whisper models, Piper voices, exact removal previews), Options dialog with live parameter help & validation, and incremental live logs.
 * **LAN Binding & Token Auth (`[web]`):** Configure `host = "0.0.0.0"`, `port = 8099`, and `token = "<secret>"` in `config.toml` (or pass `--host`, `--port`, `--token` on the CLI, or click **Generate & Enable Token** directly in the web banner).
+* **Themes & Custom Palette Editor:** While the GTK3 desktop app automatically follows your desktop's system GTK theme (light or dark), `llm-web` lets you switch between **System (Auto)**, 11 built-in light and dark presets (*Catppuccin*, *Cool Grey Light*, *Dark*, *Dracula*, *Gruvbox*, *Light*, *Nord*, *Solarized*, *Tokyo Night*), or a custom `[web.custom_theme]` palette under **Options → Web UI Theme**.
 
 ---
 
