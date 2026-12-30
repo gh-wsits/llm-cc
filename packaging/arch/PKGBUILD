@@ -1,5 +1,5 @@
 pkgname=llm-cc
-pkgver=2.4.0
+pkgver=2.4.1
 pkgrel=1
 pkgdesc="Native GTK3 Control Center for local llama.cpp models and companion AI services"
 arch=('any')
@@ -8,7 +8,7 @@ license=('AGPL-3.0-or-later')
 depends=('python' 'python-gobject' 'gtk3')
 optdepends=('llama.cpp: local GGUF inference server' 'ffmpeg: audio transcoding for Whisper STT')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('885c3be8b58c83b5a213347882b4c663ca4a451035b9a6caebb0c8304e76c345')
+sha256sums=('9175bb838338add19c54634a552949590bad9db8a7317c67bd18483cb596e94e')
 
 package() {
   cd "${srcdir}/${pkgname}-${pkgver}"
