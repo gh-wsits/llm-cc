@@ -40,9 +40,14 @@
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
   tr.model-row { cursor: pointer; } tr.model-row:hover { background: rgba(255,255,255,0.04); } tr.model-row.selected { background: rgba(59,130,246,0.18); }
   .form-grid { display: grid; grid-template-columns: 185px 1fr; gap: 7px 12px; align-items: center; margin-top: 8px; }
-  #services-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-  @media (max-width: 680px) { #services-list { grid-template-columns: 1fr; } }
-  .svc-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; gap: 8px; min-width: 0; }
+  #services-list { display: flex; flex-direction: column; gap: 6px; }
+  .svc-sep { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 6px 2px 2px 2px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .svc-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; gap: 10px; min-width: 0; }
+  .svc-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  .svc-slot-launch { width: 78px; display: inline-flex; justify-content: flex-end; }
+  .svc-slot-main { width: 72px; }
+  .svc-slot-main button { width: 100%; padding: 4px 8px; }
+  .svc-slot-del { width: 30px; height: 26px; display: inline-flex; align-items: center; justify-content: center; }
   .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .log-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   pre#log-box { flex: 1; margin: 0; background: var(--log-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
@@ -58,10 +63,11 @@
   <div class="toolbar">
     <button onclick="openOptionsModal()">Options…</button><button onclick="openConfigModal()">Edit config.toml…</button>
     <button id="btn-logout" style="display:none" onclick="doLogout()">Lock / Logout</button>
+    <button class="danger" onclick="shutdownServerPrompt()" title="Stop the llm-cc background server">Stop Server</button>
   </div>
 </header>
 <div id="warn-banner" class="banner" style="display:none">
-  <span>⚠ <b>Security notice:</b> <code>llm-cc --web</code> is exposed on a non-loopback interface without an access token.</span>
+  <span>⚠ <b>Security notice:</b> <code>llm-cc</code> is exposed on a non-loopback interface without an access token.</span>
   <button class="primary" onclick="generateToken()">Generate &amp; Enable Token</button>
 </div>
 <main class="main">
@@ -84,7 +90,7 @@
       </details>
     </div>
     <div class="card">
-      <h3><span>Server Control</span><span id="llama-badge">Stopped</span></h3>
+      <h3><span>Model Control</span><span id="llama-badge">Stopped</span></h3>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="primary" id="btn-start-router" onclick="startRouter()">Start Router</button>
         <button id="btn-start-single" onclick="startSingle()">Start Model</button>
@@ -118,7 +124,7 @@
 <div id="login-modal" class="modal-bg">
   <div class="modal" style="max-width:400px">
     <h3 style="margin-top:0">Authentication Required</h3>
-    <p style="color:var(--muted)">Enter the <code>[web] token</code> configured on this host:</p>
+    <p style="color:var(--muted)">Enter the <code>[ui] token</code> configured on this host:</p>
     <input id="login-token" type="password" placeholder="Access token" onkeydown="if(event.key==='Enter')doLogin()">
     <p id="login-err" style="color:var(--red);font-size:12px;min-height:16px"></p>
     <div style="text-align:right"><button class="primary" onclick="doLogin()">Unlock</button></div>
@@ -192,8 +198,8 @@
     <h3 style="margin-top:0;margin-bottom:8px">LLM Control Center — Options</h3>
     <div class="log-tabs" id="opt-tabs">
       <button class="active" onclick="switchOptTab('general',this)">General</button>
-      <button onclick="switchOptTab('web',this)">Web UI &amp; Auth</button>
-      <button onclick="switchOptTab('theme',this)">Web UI Theme</button>
+      <button onclick="switchOptTab('web',this)">UI &amp; Auth</button>
+      <button onclick="switchOptTab('theme',this)">UI Theme</button>
       <button onclick="switchOptTab('llama',this)">Llama Server</button>
       <button onclick="switchOptTab('services',this)">Companion Services</button>
       <button onclick="switchOptTab('custom',this)">Custom Services</button>
@@ -223,16 +229,17 @@
       <label>Default Min-P</label><input id="o-l-minp" type="number" min="0" max="1" step="0.01" data-help="Default Min-P: Fallback minimum relative token probability threshold (--min-p, default: 0.05).">
     </div>
     <div id="opt-web" class="opt-pane opt-pane-box form-grid" style="display:none">
-      <label>Web Bind Host</label><input id="o-w-host" data-help="Web Bind Host: Interface for the headless Web UI (127.0.0.1 = local only, 0.0.0.0 = LAN/VPN — set an access token when exposing!)." placeholder="127.0.0.1 or 0.0.0.0">
-      <label>Web Port</label><input id="o-w-port" data-help="Web Port: TCP port for the built-in Python HTTP control server (default: 8099)." type="number">
+      <label>Bind Host</label><input id="o-w-host" data-help="Bind Host: Interface for the headless Web UI (127.0.0.1 = local only, 0.0.0.0 = LAN/VPN — set an access token when exposing!)." placeholder="127.0.0.1 or 0.0.0.0">
+      <label>UI Port</label><input id="o-w-port" data-help="UI Port: TCP port for the built-in Python HTTP control server (default: 8099)." type="number">
       <label>Access Token</label><div style="display:flex;gap:6px"><input id="o-w-tok" data-help="Access Token: Bearer/cookie secret protecting the Web UI API (leave empty to disable authentication)." placeholder="Leave empty to disable auth"><button onclick="document.getElementById('o-w-tok').value=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)">Random</button></div>
       <div style="grid-column:1/-1;margin-top:8px;padding-top:10px;border-top:1px solid var(--border)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
           <div style="font-size:12px;font-weight:600">Background Service &amp; Boot Autostart</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button id="btn-as-install" class="primary" onclick="runAutostartAction('install')" data-help="Start on Login (Install Service): Registers llm-cc --web as a user-space background service (systemd --user, or cron @reboot / launchd fallback) inside your home directory—no root or sudo privileges required. Starts automatically on login and restarts if it crashes.">Start on Login (Install)</button>
-            <button id="btn-as-linger" style="display:none" onclick="runAutostartAction('linger')" data-help="Start at Boot Without Login (Enable Linger): Runs loginctl enable-linger in user space (no root required on standard systemd setups) so llm-cc --web starts immediately when the machine boots—before any login—and stays active after logout.">Start at Boot (Enable Linger)</button>
-            <button id="btn-as-remove" class="danger" onclick="runAutostartAction('remove')" data-help="Remove Service: Disables autostart, deletes the user-space service file, and stops the llm-cc --web server (closing this web interface). Running AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG) continue running untouched and are automatically re-detected the next time you open llm-cc or llm-cc --web.">Remove</button>
+            <button id="btn-as-install" class="primary" onclick="runAutostartAction('install')" data-help="Start on Login (Install Service): Registers llm-cc as a user-space background service (systemd --user, or cron @reboot / launchd fallback) inside your home directory—no root or sudo privileges required. Starts automatically on login and restarts if it crashes.">Start on Login (Install)</button>
+            <button id="btn-as-linger" style="display:none" onclick="runAutostartAction('linger')" data-help="Start at Boot Without Login (Enable Linger): Runs loginctl enable-linger in user space (no root required on standard systemd setups) so llm-cc starts immediately when the machine boots—before any login—and stays active after logout.">Start at Boot (Enable Linger)</button>
+            <button onclick="shutdownServerPrompt()">Stop Server Now</button>
+            <button id="btn-as-remove" class="danger" onclick="runAutostartAction('remove')" data-help="Remove Service: Disables autostart, deletes the user-space service file, and stops the llm-cc server (closing this web interface). Running AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG) continue running untouched and are automatically re-detected the next time you open llm-cc or llm-cc.">Remove</button>
           </div>
         </div>
         <table id="o-as-table" style="font-size:12px;background:transparent;border:none">
@@ -249,7 +256,7 @@
     <div id="opt-theme" class="opt-pane opt-pane-box" style="display:none">
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
         <span style="font-size:12px;color:var(--muted)">Active Theme:</span>
-        <select id="o-theme" style="width:auto;min-width:165px" onchange="applyWebTheme(this.value, readCustomThemeInputs())" data-help="Active Web UI Theme: Choose System (Auto), a built-in palette, or Custom ([web.custom_theme] in config.toml).">
+        <select id="o-theme" style="width:auto;min-width:165px" onchange="applyWebTheme(this.value, readCustomThemeInputs())" data-help="Active UI Theme: Choose System (Auto), a built-in palette, or Custom ([ui.custom_theme] in config.toml).">
           <option value="system">System (Auto)</option>
           <option value="catppuccin-latte">Catppuccin Latte</option>
           <option value="catppuccin-mocha">Catppuccin Mocha</option>
@@ -431,7 +438,7 @@ function renderAutostartBox(as) {
   bLinger.style.display = (as.backend === 'systemd' && as.can_linger && !as.linger) ? 'inline-block' : 'none';
 }
 async function runAutostartAction(act) {
-  if (act === 'remove' && !confirm('Remove the llm-cc --web background service?\n\nThis will close this Web UI connection. Any running llama-server, companion services, or custom services will keep running untouched and will be automatically re-detected the next time you open llm-cc or llm-cc --web.')) return;
+  if (act === 'remove' && !confirm('Remove the llm-cc background service?\n\nThis will close this Web UI connection. Any running llama-server, companion services, or custom services will keep running untouched and will be automatically re-detected the next time you open llm-cc or llm-cc.')) return;
   const msg = document.getElementById('o-as-msg');
   msg.textContent = 'Working…';
   const r = await api('/api/autostart/' + act, {});
@@ -539,23 +546,41 @@ function renderModels(st) {
 
 function renderServices(st) {
   const lt = String.fromCharCode(60);
-  document.getElementById('services-list').innerHTML = st.services.map(s => {
+  const builtinOrder = ["whisper", "tts", "searxng", "webui"];
+  const visibleBuiltins = st.services
+    .filter(s => !s.custom && s.enabled)
+    .sort((a, b) => {
+      const ia = builtinOrder.indexOf(a.key), ib = builtinOrder.indexOf(b.key);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  const customSvcs = st.services.filter(s => s.custom);
+  const renderRow = s => {
     const canInstall = !s.custom && !s.installed;
-    const canUninstall = !s.custom && s.installed && !s.pid;
-    const launchBtn = (s.url && s.status==='ready') ? `${lt}a href="${esc(s.url)}" target="_blank" style="text-decoration:none">${lt}button style="padding:4px 9px"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-2px;margin-right:4px"><path d="M9 2v2h2.59L6.29 9.29l1.42 1.42L13 5.41V8h2V2H9zM3 4c-1.1 0-2 .9-2 2v7c0 1.1.9 2 2 2h7c1.1 0 2-.9 2-2V9h-2v4H3V6h4V4H3z"/></svg>Launch${lt}/button>${lt}/a>` : '';
-    const mainBtn = canInstall
-      ? `${lt}button class="primary" style="min-width:68px;padding:4px 10px" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install${lt}/button>`
-      : `${lt}button class="${s.pid?'danger':'primary'}" style="min-width:68px;padding:4px 10px" ${!s.enabled?'disabled':''} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid?'Stop':'Start'}${lt}/button>`;
-    const delBtn = canUninstall
-      ? `${lt}button class="danger" style="padding:5px 8px;display:inline-flex;align-items:center;justify-content:center" title="Uninstall ${esc(s.label)}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="display:block"><path d="M6 1v1H2v2h12V2h-4V1H6zm-3 4v9c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V5H3zm3 2h1v6H6V7zm3 0h1v6H9V7z"/></svg>${lt}/button>`
-      : '';
-    return `${lt}div class="svc-row" title="${esc(s.label)} (Port ${s.port||'—'})">
-      ${lt}div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${lt}span class="dot st-${esc(s.status)}">${lt}/span>${lt}b>${esc(s.label)}${lt}/b> ${lt}small style="color:var(--muted)">:${s.port||'—'}${lt}/small>${lt}/div>
-      ${lt}div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
-        ${launchBtn}${mainBtn}${delBtn}
+    const canDelete = !s.pid && (s.custom || s.installed);
+    const launchHtml = (s.url && s.status === "ready")
+      ? `${lt}a href="${esc(s.url)}" target="_blank" style="text-decoration:none;width:100%">${lt}button style="width:100%;padding:4px 8px">${lt}svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-1px;margin-right:4px">${lt}path d="M9 2v2h2.59L6.29 9.29l1.42 1.42L13 5.41V8h2V2H9zM3 4c-1.1 0-2 .9-2 2v7c0 1.1.9 2 2 2h7c1.1 0 2-.9 2-2V9h-2v4H3V6h4V4H3z"/>${lt}/svg>Launch${lt}/button>${lt}/a>`
+      : "";
+    const mainHtml = canInstall
+      ? `${lt}button class="primary" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install${lt}/button>`
+      : `${lt}button class="${s.pid ? "danger" : "primary"}" ${!s.enabled ? "disabled" : ""} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid ? "Stop" : "Start"}${lt}/button>`;
+    const delTitle = s.custom ? `Remove ${esc(s.label)}` : `Uninstall ${esc(s.label)}`;
+    const delHtml = canDelete
+      ? `${lt}button class="danger" style="width:100%;height:100%;padding:0;display:inline-flex;align-items:center;justify-content:center" title="${delTitle}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')">${lt}svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">${lt}path d="M6 1v1H2v2h12V2h-4V1H6zm-3 4v9c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V5H3zm3 2h1v6H6V7zm3 0h1v6H9V7z"/>${lt}/svg>${lt}/button>`
+      : "";
+    return `${lt}div class="svc-row" title="${esc(s.label)} (Port ${s.port || "—"})">
+      ${lt}div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${lt}span class="dot st-${esc(s.status)}">${lt}/span>${lt}b>${esc(s.label)}${lt}/b> ${lt}small style="color:var(--muted)">:${s.port || "—"}${lt}/small>${lt}/div>
+      ${lt}div class="svc-actions">
+        ${lt}span class="svc-slot-launch">${launchHtml}${lt}/span>
+        ${lt}span class="svc-slot-main">${mainHtml}${lt}/span>
+        ${lt}span class="svc-slot-del">${delHtml}${lt}/span>
       ${lt}/div>
     ${lt}/div>`;
-  }).join('');
+  };
+  let out = visibleBuiltins.map(renderRow).join("");
+  if (customSvcs.length) {
+    out += `${lt}div class="svc-sep">Custom Services${lt}/div>` + customSvcs.map(renderRow).join("");
+  }
+  document.getElementById("services-list").innerHTML = out || `${lt}div style="color:var(--muted);font-size:13px">No active companion services enabled${lt}/div>`;
 }
 async function toggleFreeSwap(val) { await api('/api/general/include-free-swap', { value: val }); poll(); }
 
@@ -860,7 +885,7 @@ function addCustomPreset(id, label, port, cmd, url = null, enabled = true) {
   row.innerHTML = `<div style="display:flex;gap:6px;align-items:center">
       <input type="checkbox" class="co-en" ${enabled?'checked':''} style="width:auto" data-help="Custom Service Status: Enable or disable this custom service in Companion Services and tray.">
       <input class="co-id" placeholder="id (e.g. comfyui)" value="${esc(id)}" style="max-width:140px" data-help="Service ID: Unique alphanumeric section key used in [services.custom.<id>] and log filenames.">
-      <input class="co-lbl" placeholder="Label" value="${esc(label)}" data-help="Display Label: Friendly name shown in Companion Services, log tabs, and llm-tray.">
+      <input class="co-lbl" placeholder="Label" value="${esc(label)}" data-help="Display Label: Friendly name shown in Companion Services, and log tabs.">
       <input class="co-port" type="number" min="0" max="65535" placeholder="Port" value="${esc(port)}" style="max-width:90px" data-help="Service Port: TCP port for socket health checks (1–65535), or 0 for background workers without a TCP port.">
       <button type="button" class="danger" onclick="this.closest('.custom-opt-row').remove()">Remove</button>
     </div>
@@ -891,11 +916,51 @@ function addCustomPreset(id, label, port, cmd, url = null, enabled = true) {
   row.querySelectorAll('[data-help]').forEach(el => el.title = el.dataset.help);
   document.getElementById('opt-custom-list').appendChild(row);
 }
+let _geoTimer = null, _lastGeo = "";
+function saveWindowGeometry() {
+  const w = window.outerWidth || 0, h = window.outerHeight || 0;
+  const x = Math.max(0, window.screenX || 0), y = Math.max(0, window.screenY || 0);
+  if (w < 600 || h < 400) return;
+  const sig = `${x},${y},${w},${h}`;
+  if (sig === _lastGeo) return;
+  _lastGeo = sig;
+  api("/api/ui/geometry", { x, y, w, h });
+}
+function queueSaveGeometry() {
+  clearTimeout(_geoTimer);
+  _geoTimer = setTimeout(saveWindowGeometry, 400);
+}
+(async function restoreWindowGeometry() {
+  try {
+    const r = await api("/api/ui/geometry");
+    if (r.ok && r.data && r.data.w >= 600 && r.data.h >= 400 && (r.data.x > 0 || r.data.y > 0)) {
+      if (window.screenX <= 5 && window.screenY <= 5) {
+        window.moveTo(r.data.x, r.data.y);
+      }
+    }
+  } catch (_) {}
+})();
+window.addEventListener("resize", queueSaveGeometry);
+window.addEventListener("beforeunload", saveWindowGeometry);
+setInterval(saveWindowGeometry, 3000);
+
+async function shutdownServerPrompt() {
+  const ok = confirm("Stop the llm-cc background server?\n\nRunning AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG) stay active unless you stop them in the next step.");
+  if (!ok) return;
+  const stopAll = confirm("Also stop all currently running AI backends?\n\nOK = Stop All & Exit\nCancel = Keep AI Backends Running & Stop llm-cc");
+  const r = await api("/api/server/shutdown", { stop_services: stopAll });
+  if (r.ok) {
+    document.body.innerHTML = "<div style=\"max-width:520px;margin:14vh auto;padding:24px;border:1px solid var(--border);border-radius:12px;background:var(--panel)\"><h2 style=\"margin-top:0\">llm-cc Server Stopped</h2><p>" + (stopAll ? "All AI services and the llm-cc background server have been stopped." : "The llm-cc background server has been stopped. Any active AI services continue running in the background.") + "</p><p style=\"color:var(--muted);font-size:13px\">Run <code>llm-cc --app</code> or <code>llm-cc --open</code> anytime to reopen.</p></div>";
+  } else {
+    alert("Failed to stop server: " + (r.data.error || r.status));
+  }
+}
+
 async function openOptionsModal() {
   try {
   if (!lastStatus || !lastStatus.cfg) await poll();
   if (!lastStatus || !lastStatus.cfg) { alert('Status not loaded yet.'); return; }
-  const c = lastStatus.cfg, g = c.general || {}, l = c.llama || {}, w = c.web || {}, sv = c.services || {};
+  const c = lastStatus.cfg, g = c.general || {}, l = c.llama || {}, w = c.ui || {}, sv = c.services || {};
   document.getElementById('o-models-dir').value = g.models_dir || '~/ai/models/llm-cc';
   document.getElementById('o-state-dir').value = g.state_dir || '~/.local/state/llm-cc';
   document.getElementById('o-refresh').value = g.refresh_interval_ms ?? 800;
@@ -957,12 +1022,12 @@ async function saveOptionsModal() {
     `swap_crit_percent = ${+document.getElementById('o-sw-crit').value || 80}`,
     ...(document.getElementById('o-br-lbl').value.trim() ? [`browser_label = ${q(document.getElementById('o-br-lbl').value.trim())}`] : []),
     ...(document.getElementById('o-br-url').value.trim() ? [`browser_url = ${q(document.getElementById('o-br-url').value.trim())}`] : []),
-    '', '[web]',
+    '', '[ui]',
     `host = ${q(document.getElementById('o-w-host').value.trim() || '127.0.0.1')}`,
     `port = ${+document.getElementById('o-w-port').value || 8099}`,
     `token = ${q(document.getElementById('o-w-tok').value.trim())}`,
     `theme = ${q(document.getElementById('o-theme').value || 'system')}`,
-    ...(() => { const ct = readCustomThemeInputs(); return (document.getElementById('o-theme').value === 'custom' || (c.web && c.web.custom_theme && Object.keys(c.web.custom_theme).length)) && Object.keys(ct).length ? ['', '[web.custom_theme]', ...Object.entries(ct).map(([k, v]) => `${k} = ${q(v)}`)] : []; })(),
+    ...(() => { const ct = readCustomThemeInputs(); return (document.getElementById('o-theme').value === 'custom' || (c.web && c.web.custom_theme && Object.keys(c.web.custom_theme).length)) && Object.keys(ct).length ? ['', '[ui.custom_theme]', ...Object.entries(ct).map(([k, v]) => `${k} = ${q(v)}`)] : []; })(),
     '', '[llama]',
     `binary = ${q(document.getElementById('o-l-bin').value.trim())}`,
     `host = ${q(document.getElementById('o-l-host').value.trim() || '0.0.0.0')}`,

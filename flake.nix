@@ -1,5 +1,5 @@
 {
-  description = "LLM Control Center (llm-cc) - Native GTK3 Control Center for local llama.cpp models";
+  description = "LLM Control Center (llm-cc) - Zero-dependency Control Center for local llama.cpp models";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -14,7 +14,7 @@
       packages = forAllSystems (pkgs: rec {
         llm-cc = pkgs.callPackage ./packaging/nix/default.nix {
           src = self;
-          version = "2.0.3";
+          version = "2.5.0";
         };
         default = llm-cc;
       });
@@ -29,7 +29,7 @@
       overlays.default = final: prev: {
         llm-cc = final.callPackage ./packaging/nix/default.nix {
           src = self;
-          version = "2.0.3";
+          version = "2.5.0";
         };
       };
 
@@ -37,7 +37,6 @@
         default = pkgs.mkShell {
           packages = [
             (pkgs.python3.withPackages (ps: [ ps.pygobject3 ]))
-            pkgs.gtk3
             pkgs.gobject-introspection
           ];
         };

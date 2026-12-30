@@ -1,531 +1,487 @@
 #!/usr/bin/env python3
-"""GTK3 Control Center for local llama.cpp and companion AI services."""
+"""Headless, dependency-free Web Control Center for llm-cc (Python stdlib only)."""
 
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.machinery
 import importlib.util
+import json
 import os
 from pathlib import Path
 import shutil
 import signal
-
-import sys
-if "--web" in sys.argv[1:]:
-    _web_args = [a for a in sys.argv[1:] if a != "--web"]
-    _web_candidates = [
-        Path(__file__).resolve().parent / "llm-web",
-        Path.home() / ".local/bin/llm-web",
-        Path("/usr/local/bin/llm-web"),
-        Path("/usr/bin/llm-web"),
-    ]
-    _which_web = shutil.which("llm-web")
-    if _which_web:
-        _web_candidates.insert(0, Path(_which_web))
-    _web_bin = next((c for c in _web_candidates if c.exists()), _web_candidates[0])
-    os.execv(sys.executable, [sys.executable, str(_web_bin), *_web_args])
-
-import gi
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, Pango
-
-_CFG_MOD_PATH = Path(__file__).resolve().parent / "llm-config"
-if not _CFG_MOD_PATH.exists():
-    _CFG_MOD_PATH = Path.home() / ".local/share/llm-cc/llm-config"
-_loader = importlib.machinery.SourceFileLoader("llm_config", str(_CFG_MOD_PATH))
-_spec = importlib.util.spec_from_file_location("llm_config", str(_CFG_MOD_PATH), loader=_loader)
-import sys
 import subprocess
-llm_config = importlib.util.module_from_spec(_spec)
-sys.modules["llm_config"] = llm_config
-_spec.loader.exec_module(llm_config)
-
-llm_downloader = llm_config.load_share_module("llm_downloader", "llm-downloader.py")
-llm_installer = llm_config.load_share_module("llm_installer", "llm-installer.py")
-llm_uninstaller = llm_config.load_share_module("llm_uninstaller", "llm-uninstaller.py")
-llm_options = llm_config.load_share_module("llm_options", "llm-options.py")
-
-expand_cmd = llm_config.expand
-is_port_in_use = llm_config.is_port_in_use
-is_pid_running = llm_config.is_pid_running
-
-_telemetry_mod = llm_config.load_share_module("llm_telemetry", "llm-telemetry.py")
-_logs_mod = llm_config.load_share_module("llm_logs", "llm-logs.py")
-_services_mod = llm_config.load_share_module("llm_services_ui", "llm-services-ui.py")
-_models_mod = llm_config.load_share_module("llm_models_ui", "llm-models-ui.py")
-
-format_bytes = _telemetry_mod.format_bytes
-read_memory_stats = _telemetry_mod.read_memory_stats
-TelemetryMixin = _telemetry_mod.TelemetryMixin
-LogsMixin = _logs_mod.LogsMixin
-ServicesUIMixin = _services_mod.ServicesUIMixin
-ModelsUIMixin = _models_mod.ModelsUIMixin
-
-UI_FILE = llm_config.resolve_share_file("ui/llm-cc.ui")
-
-_logo_p = llm_config.resolve_share_file("docs/logo.svg")
-_LOGO_PATH = str(_logo_p) if _logo_p.exists() else None
+import sys
+import socket
+import time
+import tomllib
+import webbrowser
+import urllib.parse
 
 
-class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin):
-    def __init__(self):
-        self.cfg = llm_config.load_config()
-        gen = self.cfg.get("general", {})
-        self.models_dir = Path(llm_config.expand(gen.get("models_dir", "~/ai/models/llm-cc")))
-        self.state_dir = Path(llm_config.expand(gen.get("state_dir", "~/.local/state/llm-cc")))
-        self.state_dir.mkdir(parents=True, exist_ok=True)
-        self.refresh_ms = int(gen.get("refresh_interval_ms", 800))
+def _load_llm_config():
+    if "llm_config" in sys.modules:
+        return sys.modules["llm_config"]
+    candidates = [
+        Path(__file__).resolve().parent / "llm-config",
+        Path(__file__).resolve().parent.parent / "bin/llm-config",
+        Path.home() / ".local/bin/llm-config",
+        Path("/usr/local/bin/llm-config"),
+        Path("/usr/bin/llm-config"),
+    ]
+    which_cfg = shutil.which("llm-config")
+    if which_cfg:
+        candidates.insert(0, Path(which_cfg))
+    target = next((c for c in candidates if c.exists()), candidates[0])
+    loader = importlib.machinery.SourceFileLoader("llm_config", str(target))
+    spec = importlib.util.spec_from_file_location("llm_config", str(target), loader=loader)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    sys.modules["llm_config"] = mod
+    spec.loader.exec_module(mod)
+    return mod
 
-        self.llama_cfg = self.cfg.get("llama", {})
-        self.services_cfg = self.cfg.get("services", {})
-        self._syncing_switches = False
-        self.log_views: dict[str, dict] = {}
 
-        css = Gtk.CssProvider()
-        css.load_from_data(
-            b"#log_view { font-family: monospace; font-size: 9pt; }\n"
-            b"button.active-mode-btn { background-image: none; background-color: @success_color; color: #ffffff; font-weight: bold; }\n"
-            b"button.active-mode-btn:hover { opacity: 0.9; }\n"
-            b".svc-status-ok { color: #2e7d32; }\n"
-            b".svc-status-warn { color: #ef6c00; }\n"
-            b".svc-status-err { color: #c62828; }\n"
-            b".svc-status-off { opacity: 0.45; }\n"
-            b".cc-card { background-color: @theme_base_color; border: 1px solid @borders; border-radius: 10px; padding: 12px 14px; }\n"
-            b".cc-card-title { font-weight: bold; font-size: 9pt; opacity: 0.72; letter-spacing: 0.6px; }\n"
-            b".svc-tile { background-color: @theme_bg_color; border: 1px solid @borders; border-radius: 7px; padding: 6px 10px; margin: 2px; }"
-        )
-        Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(),
-            css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-        self.builder = Gtk.Builder.new_from_file(str(UI_FILE))
-        self.window: Gtk.Window = self.builder.get_object("main_window")
-        hb = Gtk.HeaderBar()
-        hb.set_title("LLM Control Center")
-        hb.set_subtitle("Local llama.cpp & Companion Services")
-        hb.set_show_close_button(True)
+llm_config = _load_llm_config()
+_wb = llm_config.load_share_module("llm_cc_backend", "llm-cc-backend.py")
+globals().update({k: v for k, v in vars(_wb).items() if not k.startswith("__")})
 
-        self.btn_options = Gtk.MenuButton()
-        opt_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        opt_box.pack_start(Gtk.Image.new_from_icon_name("emblem-system-symbolic", Gtk.IconSize.BUTTON), False, False, 0)
-        opt_box.pack_start(Gtk.Label(label="Settings"), False, False, 0)
-        self.btn_options.add(opt_box)
-        self.btn_options.set_tooltip_text("Application options, settings dialog, tray icon, and configuration")
-        hb.pack_start(self.btn_options)
 
-        self.btn_toggle_logs = Gtk.Button(label="◂ Hide Logs")
-        self.btn_toggle_logs.set_tooltip_text("Collapse or expand the right-hand Logs panel")
-        hb.pack_end(self.btn_toggle_logs)
+class LLMControlHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
 
-        hb.show_all()
-        self.window.set_titlebar(hb)
-        GLib.set_prgname("llm-cc")
-        GLib.set_application_name("LLM Control Center")
-        Gtk.Window.set_default_icon_name("llm-cc")
-        self.window.set_title("LLM Control Center")
-        if _LOGO_PATH:
-            self.window.set_icon_from_file(_LOGO_PATH)
-        self.gui_pid_file = self.state_dir / "gui.pid"
-        self.gui_pid_file.write_text(str(os.getpid()), encoding="utf-8")
-        signal.signal(signal.SIGUSR1, lambda *_: GLib.idle_add(lambda: self.window.present() and False))
-        self.window.connect("delete-event", self._on_window_delete)
-        self.window.connect("destroy", self._on_window_destroy)
+    def log_message(self, fmt, *args):
+        if os.environ.get("LLM_CC_WEB_VERBOSE") == "1":
+            super().log_message(fmt, *args)
 
-        self.models_store: Gtk.ListStore = self.builder.get_object("models_store")
-        self.models_tree: Gtk.TreeView = self.builder.get_object("models_tree")
-        self.lbl_llm_status: Gtk.Label = self.builder.get_object("lbl_llm_status")
-        self.lbl_status_msg: Gtk.Label = self.builder.get_object("lbl_status_msg")
-        self.lbl_models_path: Gtk.Label = self.builder.get_object("lbl_models_path")
-        self.lbl_models_path.set_text(f"Models: {self.models_dir}")
+    def _send_json(self, status: int, payload: dict, hdrs: dict[str, str] | None = None):
+        raw = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (hdrs or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(raw)
 
-        exp_lw = self.builder.get_object("exp_model_conf").get_label_widget()
-        if exp_lw:
-            exp_lw.set_markup(f"{chr(60)}b>{exp_lw.get_text()}{chr(60)}/b>")
-        exp_conf = self.builder.get_object("exp_model_conf")
-        if exp_conf is not None:
-            exp_conf.set_expanded(bool(gen.get("model_conf_expanded", False)))
-            exp_conf.connect("notify::expanded", lambda e, _: self._persist_general_bool("model_conf_expanded", e.get_expanded()))
-        self._setup_tree_columns()
-        self._setup_services()
-        self._setup_log_tabs()
-        self._connect_signals()
-
-        self.mem_stats = read_memory_stats()
-        self.mem_da = self.builder.get_object("mem_drawing_area")
-        self.mem_da.connect("draw", self._on_draw_memory)
-        self.ctx_da = self.builder.get_object("ctx_drawing_area")
-        self.ctx_da.connect("draw", self._on_draw_context)
-        self.lbl_ctx_legend = self.builder.get_object("lbl_ctx_legend")
-        self.lbl_ctx_header = self.builder.get_object("lbl_ctx_header")
-        for hdr_id in ("lbl_mem_header", "lbl_ctx_header"):
-            hl = self.builder.get_object(hdr_id)
-            if hl:
-                hl.set_text(hl.get_text().upper())
-                hl.get_style_context().add_class("cc-card-title")
-        self._ctx_info: dict | None = None
-        self._syncing_free_swap = True
-        chk_fswap = self.builder.get_object("chk_include_free_swap")
-        chk_fswap.set_active(bool(gen.get("include_free_swap", False)))
-        chk_fswap.connect("toggled", self._on_include_free_swap_toggled)
-        self._syncing_free_swap = False
-        self._init_memory_legend()
-        self._setup_window_geometry()
-        self.refresh_models()
-        self.poll_status()
-        GLib.timeout_add(self.refresh_ms, self.poll_status)
-
-    def _setup_window_geometry(self):
-        gen = self.cfg.get("general", {})
-        remember = bool(gen.get("remember_window_size", True))
-        w = int(gen.get("window_width", 1800)) if remember else 1760
-        h = int(gen.get("window_height", 1020)) if remember else 1020
-        pos = int(gen.get("paned_position", 800)) if remember else 860
-        self.window.set_default_size(w, h)
-        self.window.resize(w, h)
-        paned = self.builder.get_object("main_hpaned")
-        if paned is not None:
-            paned.set_position(pos)
-            if remember:
-                paned.connect("notify::position", self._on_geometry_changed)
-        self._geom_save_id = None
-        if remember:
-            self.window.connect("configure-event", self._on_geometry_changed)
-
-    def _on_geometry_changed(self, *args):
-        if getattr(self, "_suppress_geom_save", False):
-            return False
-        if getattr(self, "_geom_save_id", None):
-            GLib.source_remove(self._geom_save_id)
-        self._geom_save_id = GLib.timeout_add(500, self._save_window_geometry)
-        return False
-
-    def _save_window_geometry(self):
-        self._geom_save_id = None
-        cur_w, h = self.window.get_size()
-        paned = self.builder.get_object("main_hpaned")
-        if getattr(self, "_logs_collapsed", False):
-            w = getattr(self, "_saved_full_width", int(self.cfg.get("general", {}).get("window_width", 1760)))
-            pos = getattr(self, "_saved_paned_pos", int(self.cfg.get("general", {}).get("paned_position", 820)))
-        else:
-            w = cur_w
-            pos = paned.get_position() if paned is not None else 860
-        llm_config.update_general_keys({"remember_window_size": True, "window_width": w, "window_height": h, "paned_position": pos})
-        return False
-
-    def _check_config_error(self, on_reload: bool = False):
-        err = getattr(llm_config, "LAST_ERROR", None)
-        if err:
-            self.set_status("Config error — see dialog for details.")
-            note = (
-                "Previous valid configuration remains active. Fix the file and click Reload."
-                if on_reload
-                else "Fallback defaults are active. Fix the file and click Reload."
-            )
-            dlg = Gtk.MessageDialog(
-                transient_for=self.window,
-                modal=True, use_header_bar=True,
-                message_type=Gtk.MessageType.ERROR,
-                buttons=Gtk.ButtonsType.OK,
-                text="Configuration Error (config.toml)",
-            )
-            dlg.format_secondary_text(f"{err}\n\n{note}")
-            dlg.run()
-            dlg.destroy()
-
-    def _get_running_items(self) -> list[str]:
-        running = []
-        if is_pid_running(self.state_dir / "llama.pid") is not None:
-            act = (self.state_dir / "active.txt").read_text(encoding="utf-8").strip() if (self.state_dir / "active.txt").exists() else "llama-server"
-            running.append(f"LLM ({act})")
-        for key, svc in self.service_defs.items():
-            if is_pid_running(svc["pid"]) is not None:
-                lbl = svc["label"].get_label() if hasattr(svc["label"], "get_label") else svc["label"].get_text()
-                running.append(lbl)
-        return running
-
-    def _stop_all_managed(self):
-        self._stop_process(self.state_dir / "llama.pid")
-        (self.state_dir / "active.txt").unlink(missing_ok=True)
-        for svc in self.service_defs.values():
-            self._stop_process(svc["pid"])
-
-    def _on_window_delete(self, *_):
-        # Only warn if tray is NOT running (otherwise tray keeps supervising the services)
-        if not self._is_tray_running():
-            active = self._get_running_items()
-            if active:
-                dlg = Gtk.MessageDialog(
-                    transient_for=self.window,
-                    modal=True, use_header_bar=True,
-                    message_type=Gtk.MessageType.WARNING,
-                    buttons=Gtk.ButtonsType.NONE,
-                    text="Services Still Running",
-                )
-                dlg.format_secondary_text(
-                    "The following managed processes are still running in the background:\n\n• "
-                    + "\n• ".join(active)
-                )
-                dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
-                if shutil.which("llm-tray"):
-                    btn_tray = dlg.add_button("Move to Tray", Gtk.ResponseType.APPLY)
-                    btn_tray.get_style_context().add_class("suggested-action")
-                dlg.add_button("Keep Running & Quit", Gtk.ResponseType.NO)
-                btn_stop = dlg.add_button("Stop All & Quit", Gtk.ResponseType.YES)
-                btn_stop.get_style_context().add_class("destructive-action")
-                resp = dlg.run()
-                dlg.destroy()
-                if resp == Gtk.ResponseType.APPLY:
-                    if not self._is_tray_running() and shutil.which("llm-tray"):
-                        proc = subprocess.Popen(["llm-tray"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
-                        (self.state_dir / "tray.pid").write_text(str(proc.pid), encoding="utf-8")
-                    return False
-                if resp == Gtk.ResponseType.YES:
-                    self._stop_all_managed()
-                elif resp != Gtk.ResponseType.NO:
-                    return True
-        return False
-
-    def _on_window_destroy(self, *_):
-        self.gui_pid_file.unlink(missing_ok=True)
-        Gtk.main_quit()
-
-    def set_status(self, message: str):
-        self.lbl_status_msg.set_text(message)
-
-    def _connect_signals(self):
-        self.models_tree.get_selection().connect("changed", self._on_model_selected)
-        self.builder.get_object("btn_start_single").connect("clicked", self._on_start_single)
-        btn_router = self.builder.get_object("btn_start_router")
-        btn_router.set_tooltip_text("Start llama.cpp in multi-model router mode: loads and switches models on demand via API requests")
-        btn_router.connect("clicked", self._on_start_router)
-        btn_stop = self.builder.get_object("btn_stop_llm")
-        btn_stop.connect("clicked", self._on_stop_llm)
-        stop_lbl = btn_stop.get_child()
-        if isinstance(stop_lbl, Gtk.Label):
-            stop_lbl.set_ellipsize(Pango.EllipsizeMode.END)
-            stop_lbl.set_max_width_chars(24)
-        self.builder.get_object("btn_download_model").connect("clicked", self._on_open_download_dialog)
-        self.builder.get_object("btn_delete_model").connect("clicked", self._on_delete_model)
-        self.builder.get_object("btn_save_conf").connect("clicked", self._on_save_conf)
-        self.btn_open_browser = self.builder.get_object("btn_open_browser")
-        self.btn_open_browser.set_image(Gtk.Image.new_from_icon_name("web-browser-symbolic", Gtk.IconSize.BUTTON))
-        self.btn_open_browser.set_always_show_image(True)
-        self.btn_open_browser.connect("clicked", self._on_open_browser)
-        self._update_browser_button()
-        self._syncing_tray = False
-        self._setup_options_menu()
-        self.builder.get_object("btn_log_bottom").connect("clicked", self._on_jump_bottom)
-        btn_clr = self.builder.get_object("btn_log_clear")
-        btn_clr.set_label("Clear Log")
-        btn_clr.set_tooltip_text("Truncate the active log file and clear the view")
-        btn_clr.connect("clicked", self._on_clear_log)
-        self.btn_toggle_logs.connect("clicked", self._on_toggle_logs)
-        self._uninst_btns = {}
-        self._sg_svc_controls = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-        for svc_key in ("tts", "whisper", "searxng", "webui"):
-            btn_inst = self.builder.get_object(f"btn_install_{svc_key}")
-            if btn_inst is not None:
-                btn_inst.connect("clicked", self._on_install_service, svc_key)
-            stk = self.builder.get_object(f"stk_{svc_key}")
-            sw = self.builder.get_object(f"sw_{svc_key}")
-            if stk is not None and sw is not None:
-                stk.set_homogeneous(True)
-                stk.remove(sw)
-                hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-                hbox.set_valign(Gtk.Align.CENTER)
-                hbox.pack_start(sw, False, False, 0)
-                if svc_key == "webui" and getattr(self, "btn_open_browser", None) is not None:
-                    p_old = self.btn_open_browser.get_parent()
-                    if p_old is not None:
-                        p_old.remove(self.btn_open_browser)
-                    self.btn_open_browser.set_margin_start(0)
-                    hbox.pack_start(self.btn_open_browser, False, False, 0)
-                btn_un = Gtk.Button.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.BUTTON)
-                btn_un.set_relief(Gtk.ReliefStyle.NONE)
-                btn_un.set_tooltip_text(f"Uninstall {svc_key} service")
-                btn_un.connect("clicked", self._on_uninstall_service, svc_key)
-                hbox.pack_start(btn_un, False, False, 0)
-                hbox.show_all()
-                stk.add_named(hbox, "switch")
-                self._sg_svc_controls.add_widget(stk)
-                self._uninst_btns[svc_key] = btn_un
-
-    def _spawn_process(self, cmd: list[str], pid_file: Path, log_file: Path, extra_env: dict[str, str] | None = None) -> bool:
-        resolved = [expand_cmd(c) for c in cmd]
-        if not resolved:
-            return False
-        if not shutil.which(resolved[0]) and not Path(resolved[0]).exists():
-            self.set_status(f"Error: Executable '{resolved[0]}' not found.")
-            return False
-        log_file.parent.mkdir(parents=True, exist_ok=True)
-        log_file.write_text("", encoding="utf-8")
-        env = os.environ.copy()
-        if extra_env:
-            env.update(extra_env)
+    def _read_json(self) -> dict:
         try:
-            with open(log_file, "ab") as lf:
-                proc = subprocess.Popen(
-                    resolved,
-                    stdout=lf,
-                    stderr=subprocess.STDOUT,
-                    stdin=subprocess.DEVNULL,
-                    env=env,
-                    start_new_session=True,
-                )
-            pid_file.write_text(str(proc.pid), encoding="utf-8")
-            return True
-        except OSError as exc:
-            self.set_status(f"Failed to start {resolved[0]}: {exc}")
-            return False
+            cl = int(self.headers.get("Content-Length", "0") or "0")
+            data = json.loads(self.rfile.read(min(cl, 2097152)).decode("utf-8")) if cl > 0 else {}
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
 
-    def _stop_process(self, pid_file: Path):
-        pid = is_pid_running(pid_file)
-        if pid is not None:
-            try:
-                os.killpg(os.getpgid(pid), signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-        pid_file.unlink(missing_ok=True)
-
-    def _setup_options_menu(self):
-        btn_opt = self.btn_options
-        if btn_opt is None:
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path, qs = parsed.path, urllib.parse.parse_qs(parsed.query)
+        if path in ("/", "/index.html"):
+            raw = (UI_FILE.read_text(encoding="utf-8") if UI_FILE.exists() else "<h1>llm-cc</h1><p>Missing ui/llm-cc.html</p>").encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
             return
-        menu = Gtk.Menu()
+        if path == "/logo.svg":
+            logo = llm_config.resolve_share_file("docs/logo.svg")
+            if not logo.exists():
+                self.send_error(404)
+                return
+            raw = logo.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+        cfg = llm_config.load_config()
+        token = _active_token(cfg)
+        if path == "/api/auth/state":
+            self._send_json(200, {"authenticated": _is_authenticated(self, token), "token_required": bool(token)})
+            return
+        if not _is_authenticated(self, token):
+            self._send_json(401, {"error": "Unauthorized", "token_required": True})
+            return
+        if path == "/api/status":
+            self._send_json(200, _collect_status(self.headers.get("Host", "")))
+            return
+        if path.startswith("/api/install/options/"):
+            k = path[len("/api/install/options/"):].strip()
+            scfg = llm_config.get_service_cfg(cfg, k)
+            uv_p = _inst_common.find_uv()
+            self._send_json(200, {
+                "key": k, "uv_path": uv_p or "", "has_uv": bool(uv_p), "scfg": scfg,
+                "whisper_models": _inst_common.WHISPER_MODELS, "piper_voices": _inst_common.PIPER_VOICE_CATALOG,
+                "quality_info": _inst_common.QUALITY_INFO, "language_labels": _inst_common.LANGUAGE_LABELS,
+                "native_whisper": _inst_common.detect_native_whisper(llm_config.get_service_cfg(cfg, "whisper")) or "",
+            })
+            return
+        if path == "/api/install/status":
+            with INSTALL_LOCK:
+                st_copy = {k: v for k, v in INSTALL_STATE.items() if k != "proc"}
+            self._send_json(200, st_copy)
+            return
+        if path == "/api/ui/geometry":
+            wf = Path(expand_cmd(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc"))) / "window.json"
+            data = {}
+            if wf.exists():
+                try: data = json.loads(wf.read_text(encoding="utf-8"))
+                except Exception: pass
+            self._send_json(200, data)
+            return
+        if path == "/api/config":
+            cp = llm_config.ensure_config()
+            self._send_json(200, {"path": str(cp), "content": cp.read_text(encoding="utf-8")})
+            return
+        if path.startswith("/api/logs/"):
+            key = re.sub(r"[^A-Za-z0-9._-]+", "", path[len("/api/logs/"):])
+            lf = Path(expand_cmd(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc"))) / f"{key}.log"
+            if not lf.exists():
+                self._send_json(200, {"offset": 0, "text": ""})
+                return
+            req_off = int((qs.get("offset") or ["0"])[0]) if (qs.get("offset") or ["0"])[0].isdigit() else 0
+            sz = lf.stat().st_size
+            if req_off == 0 or req_off > sz:
+                req_off = max(0, sz - 65536)
+            with open(lf, "rb") as fp:
+                fp.seek(req_off)
+                chunk = fp.read(262144)
+                new_off = fp.tell()
+            self._send_json(200, {"offset": new_off, "text": chunk.decode("utf-8", errors="replace")})
+            return
+        self.send_error(404)
 
-        mi_settings = Gtk.MenuItem(label="Options…")
-        mi_settings.connect("activate", self._on_open_options)
-        menu.append(mi_settings)
 
-        self.mi_tray_icon = Gtk.CheckMenuItem(label="Tray Icon")
-        self.mi_tray_icon.set_active(self._is_tray_running())
-        self.mi_tray_icon.connect("toggled", self._on_tray_toggled)
-        menu.append(self.mi_tray_icon)
+    def do_POST(self):
+        path = urllib.parse.urlparse(self.path).path
+        body = self._read_json()
+        cfg = llm_config.load_config()
+        token = _active_token(cfg)
 
-        menu.append(Gtk.SeparatorMenuItem())
+        if path == "/api/auth/login":
+            sub = str(body.get("token", "")).strip()
+            if not token or hmac.compare_digest(sub, token):
+                hdrs = {"Set-Cookie": f"{COOKIE_NAME}={_make_session_cookie(token)}; Path=/; HttpOnly; SameSite=Strict"} if token else {}
+                self._send_json(200, {"ok": True}, hdrs=hdrs)
+            else:
+                self._send_json(401, {"ok": False, "error": "Invalid access token"})
+            return
+        if path == "/api/auth/logout":
+            self._send_json(200, {"ok": True}, hdrs={"Set-Cookie": f"{COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"})
+            return
+        if not _is_authenticated(self, token):
+            self._send_json(401, {"error": "Unauthorized", "token_required": True})
+            return
+        if path == "/api/auth/generate-token":
+            if CLI_TOKEN_OVERRIDE is not None:
+                self._send_json(400, {"ok": False, "error": "Token is overridden via --token CLI flag"})
+                return
+            new_tok = secrets.token_urlsafe(24)
+            llm_config.update_ui_keys({"token": new_tok})
+            self._send_json(200, {"ok": True, "token": new_tok}, hdrs={"Set-Cookie": f"{COOKIE_NAME}={_make_session_cookie(new_tok)}; Path=/; HttpOnly; SameSite=Strict"})
+            return
 
-        mi_reload = Gtk.MenuItem(label="Reload Config & Models")
-        mi_reload.connect("activate", self._on_refresh)
-        menu.append(mi_reload)
+        state_dir = Path(expand_cmd(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc")))
+        state_dir.mkdir(parents=True, exist_ok=True)
+        models_dir = Path(expand_cmd(cfg.get("general", {}).get("models_dir", "~/ai/models/llm-cc")))
 
-        mi_edit = Gtk.MenuItem(label="Edit config.toml…")
-        mi_edit.connect("activate", self._on_open_config)
-        menu.append(mi_edit)
+        if path == "/api/general/include-free-swap":
+            llm_config.update_general_keys({"include_free_swap": bool(body.get("value", False))})
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/install/start":
+            ok, msg = _start_web_install(str(body.get("key", "")).strip(), body)
+            self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+            return
+        if path == "/api/install/cancel":
+            with INSTALL_LOCK:
+                INSTALL_STATE["cancelled"] = True
+                pr = INSTALL_STATE.get("proc")
+            if pr is not None:
+                try:
+                    os.killpg(os.getpgid(pr.pid), signal.SIGTERM)
+                except OSError:
+                    pass
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/uninstall/preview":
+            k = str(body.get("key", "")).strip()
+            if not k:
+                self._send_json(400, {"error": "Missing service key"}); return
+            self._send_json(200, _uninst_mod.describe_uninstall(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False))))
+            return
+        if path == "/api/uninstall/run":
+            k = str(body.get("key", "")).strip()
+            if not k:
+                self._send_json(400, {"error": "Missing service key"}); return
+            _stop_service(cfg, k)
+            paths, cmds = _uninst_mod._collect_targets(k, llm_config.get_service_cfg(cfg, k), bool(body.get("include_data", False)))
+            for c in cmds:
+                subprocess.run(c, check=False)
+            for p_item in paths:
+                shutil.rmtree(p_item, ignore_errors=True) if (p_item.is_dir() and not p_item.is_symlink()) else p_item.unlink(missing_ok=True)
+            sec = f"services.custom.{k[len('custom_'):]}" if k.startswith("custom_") else _uninst_mod.common.llm_config.get_service_section(k)
+            _uninst_mod.remove_toml_sections((sec,))
+            self._send_json(200, {"ok": True})
+            return
 
-        menu.append(Gtk.SeparatorMenuItem())
+        if path == "/api/autostart/start":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.start_autostart_service()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/stop":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.stop_autostart_service()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/install":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.install_autostart()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/remove":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.remove_autostart()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
+        if path == "/api/autostart/linger":
+            if not _autostart_mod:
+                self._send_json(500, {"ok": False, "error": "llm-autostart.py not found"}); return
+            ok, msg = _autostart_mod.enable_systemd_linger()
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg, "autostart": _autostart_mod.get_autostart_status()})
+            return
 
-        mi_about = Gtk.MenuItem(label="About")
-        mi_about.connect("activate", self._on_open_about)
-        menu.append(mi_about)
+        if path == "/api/llama/start-single":
+            model = str(body.get("model", "")).strip()
+            if not model or not (models_dir / model).is_dir():
+                self._send_json(400, {"ok": False, "error": "Model directory not found"})
+                return
+            _stop_detached(state_dir / "llama.pid")
+            (state_dir / "active.txt").write_text(f"{model}\n", encoding="utf-8")
+            ok, msg = _spawn_detached([_resolve_bin("llm-run"), model], state_dir / "llama.pid", state_dir / "llama.log")
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg})
+            return
+        if path == "/api/llama/start-router":
+            _stop_detached(state_dir / "llama.pid")
+            (state_dir / "active.txt").write_text("ROUTER\n", encoding="utf-8")
+            ok, msg = _spawn_detached([_resolve_bin("llm-router")], state_dir / "llama.pid", state_dir / "llama.log")
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg})
+            return
+        if path == "/api/llama/stop":
+            _stop_detached(state_dir / "llama.pid")
+            (state_dir / "active.txt").unlink(missing_ok=True)
+            self._send_json(200, {"ok": True})
+            return
 
-        menu.show_all()
-        btn_opt.set_popup(menu)
-        btn_opt.connect("clicked", self._sync_options_menu_state)
-
-    def _sync_options_menu_state(self, *_):
-        if hasattr(self, "mi_tray_icon"):
-            self._syncing_tray = True
-            self.mi_tray_icon.set_active(self._is_tray_running())
-            self._syncing_tray = False
-
-    def _on_open_options(self, *_):
-        def _after_save():
-            self._on_refresh()
-            self.set_status("Saved options to config.toml and reloaded configuration.")
-        llm_options.open_options_dialog(self.window, self.cfg, on_saved=_after_save)
-
-    def _on_open_config(self, *_):
-        cfg_path = llm_config.ensure_config()
-        subprocess.Popen(["xdg-open", str(cfg_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    def _on_open_about(self, *_):
-        about = Gtk.AboutDialog(transient_for=self.window, modal=True, use_header_bar=True)
-        about.set_program_name("LLM Control Center")
-        about.set_version("2.4.0")
-        about.set_comments(
-            "Native GTK3 Control Center for local llama.cpp models\n"
-            "and optional companion AI services on Linux."
-        )
-        about.set_website("https://github.com")
-        about.set_website_label("GitHub Repository (gh-wsits/llm-cc)")
-        about.set_license_type(Gtk.License.AGPL_3_0)
-        about.set_wrap_license(True)
-        if _LOGO_PATH:
+        if path == "/api/models/config":
+            model = str(body.get("model", "")).strip()
+            m_dir = models_dir / model
+            if not model or not m_dir.is_dir():
+                self._send_json(400, {"ok": False, "error": "Model directory not found"})
+                return
+            c = body.get("conf") or {}
+            lines = [
+                f'DESCRIPTION="{str(c.get("DESCRIPTION", "")).replace(chr(34), chr(92)+chr(34))}"',
+                f'CTX_SIZE={int(c.get("CTX_SIZE", 32768))}', f'CACHE_REUSE={int(c.get("CACHE_REUSE", 256))}',
+                f'TEMP={float(c.get("TEMP", 0.7))}', f'TOP_P={float(c.get("TOP_P", 0.9))}',
+                f'TOP_K={int(c.get("TOP_K", 40))}', f'MIN_P={float(c.get("MIN_P", 0.05))}',
+                f'EXTRA_ARGS="{str(c.get("EXTRA_ARGS", "")).replace(chr(34), chr(92)+chr(34))}"',
+            ]
+            (m_dir / "model.conf").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/models/delete":
+            model = str(body.get("model", "")).strip()
+            m_dir = (models_dir / model).resolve()
+            if not model or m_dir.parent != models_dir.resolve() or not m_dir.is_dir():
+                self._send_json(400, {"ok": False, "error": "Invalid model directory"})
+                return
+            active_name = (state_dir / "active.txt").read_text(encoding="utf-8").strip() if (state_dir / "active.txt").exists() else ""
+            if is_pid_running(state_dir / "llama.pid") is not None and active_name == model:
+                self._send_json(409, {"ok": False, "error": "Stop the active model before deleting it"})
+                return
+            shutil.rmtree(m_dir)
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/services/toggle":
+            key = str(body.get("key", "")).strip()
+            ok, msg = _start_service(cfg, key) if body.get("enabled", False) else (_stop_service(cfg, key) or True, "Stopped")
+            self._send_json(200 if ok else 500, {"ok": ok, "message": msg})
+            return
+        if path == "/api/hf/search":
+            ok, payload = _hf_search(str(body.get("repo_id", "")))
+            self._send_json(200 if ok else 400, payload)
+            return
+        if path == "/api/hf/download":
+            ok, msg = _start_hf_download(cfg, str(body.get("repo_id", "")).strip(), str(body.get("folder", "")).strip(), [str(x) for x in (body.get("files") or [])], str(body.get("description", "")), int(body.get("total_bytes") or 0))
+            self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
+            return
+        if path == "/api/hf/cancel":
+            with DOWNLOAD_LOCK:
+                DOWNLOAD_STATE["cancelled"] = True
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/config":
+            content = str(body.get("content", ""))
             try:
-                from gi.repository import GdkPixbuf
-                about.set_logo(GdkPixbuf.Pixbuf.new_from_file_at_scale(_LOGO_PATH, 72, 72, True))
+                tomllib.loads(content)
+            except tomllib.TOMLDecodeError as exc:
+                self._send_json(400, {"ok": False, "error": f"Invalid TOML: {exc}"})
+                return
+            llm_config.ensure_config().write_text(content, encoding="utf-8")
+            self._send_json(200, {"ok": True})
+            return
+        if path.startswith("/api/logs/") and path.endswith("/clear"):
+            key = re.sub(r"[^A-Za-z0-9._-]+", "", path[len("/api/logs/") : -len("/clear")])
+            lf = state_dir / f"{key}.log"
+            if lf.exists():
+                lf.write_text("", encoding="utf-8")
+            self._send_json(200, {"ok": True})
+            return
+        if path == "/api/ui/geometry":
+            try:
+                w, h = int(body.get("w", 0)), int(body.get("h", 0))
+                x, y = int(body.get("x", 0)), int(body.get("y", 0))
+                if w >= 600 and h >= 400:
+                    (state_dir / "window.json").write_text(json.dumps({"x": x, "y": y, "w": w, "h": h}), encoding="utf-8")
             except Exception:
                 pass
-        about.run()
-        about.destroy()
-
-    def _is_tray_running(self) -> bool:
-        return is_pid_running(self.state_dir / "tray.pid") is not None
-
-    def _on_tray_toggled(self, item: Gtk.CheckMenuItem):
-        if self._syncing_tray:
+            self._send_json(200, {"ok": True})
             return
-        tray_pid = self.state_dir / "tray.pid"
-        if item.get_active():
-            if not self._is_tray_running():
-                if shutil.which("llm-tray"):
-                    proc = subprocess.Popen(["llm-tray"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
-                    tray_pid.write_text(str(proc.pid), encoding="utf-8")
-                    self.set_status("Started system tray applet.")
-                else:
-                    self._syncing_tray = True
-                    item.set_active(False)
-                    self._syncing_tray = False
-                    self.set_status("Error: 'llm-tray' not found in PATH.")
-        else:
-            self._stop_process(tray_pid)
-            self.set_status("Stopped system tray applet.")
-
-    def _set_status_icon(self, dot: Gtk.Image | None, icon_name: str, css_class: str, tooltip: str):
-        if dot is None:
+        if path == "/api/server/shutdown":
+            if bool(body.get("stop_services", False)):
+                _stop_detached(state_dir / "llama.pid")
+                (state_dir / "active.txt").unlink(missing_ok=True)
+                for sk in ("openwebui", "whisper", "piper", "searxng") + tuple(f"custom_{cid}" for cid in (cfg.get("services", {}).get("custom") or {})):
+                    try: _stop_service(cfg, sk)
+                    except Exception: pass
+            self._send_json(200, {"ok": True})
+            threading.Thread(target=lambda: (time.sleep(0.15), self.server.shutdown()), daemon=True).start()
             return
-        sc = dot.get_style_context()
-        for cls in ("svc-status-ok", "svc-status-warn", "svc-status-err", "svc-status-off"):
-            sc.remove_class(cls)
-        sc.add_class(css_class)
-        dot.set_from_icon_name(icon_name, Gtk.IconSize.MENU)
-        dot.set_tooltip_text(tooltip)
+        self.send_error(404)
 
-    def poll_status(self) -> bool:
-        llm_pid = is_pid_running(self.state_dir / "llama.pid")
-        active_file = self.state_dir / "active.txt"
-        active_name = active_file.read_text(encoding="utf-8").strip() if active_file.exists() else "Unknown"
-        port = int(self.llama_cfg.get("port", 8080))
-
-        self._poll_llm_status(llm_pid, active_name, port)
-        self._poll_services_status()
-        self._poll_memory_and_context(llm_pid, active_name, port)
-        self._poll_model_table_status(llm_pid is not None, active_name)
-        self._update_logs_incremental()
-        return True
-
+def _stop_ui_server(pid_file: Path, host: str, port: int) -> bool:
+    stopped = False
+    pid = is_pid_running(pid_file)
+    if pid is not None and pid != os.getpid():
+        try: os.kill(pid, signal.SIGTERM); stopped = True
+        except OSError: pass
+    try:
+        for line in subprocess.check_output(["pgrep", "-f", "bin/llm-cc"], text=True).splitlines():
+            p_id = int(line.strip())
+            if p_id != os.getpid():
+                try: os.kill(p_id, signal.SIGTERM); stopped = True
+                except OSError: pass
+    except Exception: pass
+    pid_file.unlink(missing_ok=True)
+    for _ in range(25):
+        try:
+            with socket.create_connection((host, port), timeout=0.15): time.sleep(0.1)
+        except OSError: break
+    return stopped
 
 def main():
+    global CLI_TOKEN_OVERRIDE
     cfg = llm_config.load_config()
-    state_dir = Path(llm_config.expand(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc")))
-    existing_pid = is_pid_running(state_dir / "gui.pid")
-    if existing_pid is not None:
+    web_cfg = llm_config.get_ui_cfg(cfg)
+    parser = argparse.ArgumentParser(description="LLM Control Center (llm-cc)")
+    parser.add_argument("--host", default=web_cfg["host"])
+    parser.add_argument("--port", type=int, default=web_cfg["port"])
+    parser.add_argument("--token", default=None)
+    parser.add_argument("--open", action="store_true", help="Start in background if needed and open in browser")
+    parser.add_argument("--app", action="store_true", help="Start in background if needed and open in a chromeless app window")
+    parser.add_argument("--status", action="store_true", help="Check whether the llm-cc server is running")
+    parser.add_argument("--stop", action="store_true", help="Stop the background llm-cc server")
+    parser.add_argument("--restart", action="store_true", help="Restart the background llm-cc server")
+    args = parser.parse_args()
+    chost = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
+    url = "http:" + "//" + f"{chost}:{args.port}"
+    sdir = Path(expand_cmd(cfg.get("general", dict()).get("state_dir", "~/.local/state/llm-cc")))
+    sdir.mkdir(parents=True, exist_ok=True)
+    pid_file = sdir / "ui.pid"
+    def _up():
         try:
-            os.kill(existing_pid, signal.SIGUSR1)
+            with socket.create_connection((chost, args.port), timeout=0.25): return True
+        except OSError: return False
+    def _spawn_bg():
+        cmd = [sys.executable, str(Path(__file__).resolve()), "--host", args.host, "--port", str(args.port)] + (["--token", args.token] if args.token is not None else [])
+        with open(sdir / "ui.log", "a", encoding="utf-8") as lf:
+            subprocess.Popen(cmd, stdout=lf, stderr=lf, stdin=subprocess.DEVNULL, close_fds=True, start_new_session=True)
+        for _ in range(30):
+            if _up(): break
+            time.sleep(0.1)
+    if args.status:
+        pid = is_pid_running(pid_file)
+        print(f"llm-cc is running on {url}" + (f" (pid {pid})" if pid else "") if _up() else f"llm-cc is stopped ({url})")
+        sys.exit(0 if _up() else 1)
+    if args.stop:
+        was = _up() or (is_pid_running(pid_file) is not None)
+        _stop_ui_server(pid_file, chost, args.port)
+        print("Stopped llm-cc server." if was else "llm-cc server was not running.")
+        return
+    if args.restart:
+        _stop_ui_server(pid_file, chost, args.port)
+        _spawn_bg()
+        if not (args.open or args.app):
+            print(f"Restarted llm-cc server on {url}")
             return
-        except OSError:
-            pass
-    app = LLMControlCenter()
-    app.window.show_all()
-    if bool(app.cfg.get("general", {}).get("logs_collapsed", False)):
-        gen = app.cfg.get("general", {})
-        app._saved_full_width = int(gen.get("window_width", 1760))
-        app._saved_paned_pos = int(gen.get("paned_position", 820))
-        GLib.idle_add(lambda: app._set_logs_collapsed(True, persist=False) and False)
-    app.poll_status()
-    app._apply_service_states()
-    app._check_config_error()
-    Gtk.main()
-
+    if not (args.open or args.app) and (not sys.stdin.isatty() or _up()):
+        args.app = True
+    if args.open or args.app:
+        if not _up(): _spawn_bg()
+        bpath = next((shutil.which(b) for b in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave", "brave-browser", "microsoft-edge", "vivaldi", "vivaldi-stable", "ungoogled-chromium") if shutil.which(b)), None) if args.app else None
+        if bpath:
+            prof = sdir / "app-profile"
+            (prof / "Default").mkdir(parents=True, exist_ok=True)
+            win_cfg = {"x": 120, "y": 80, "w": 1360, "h": 860}
+            wf = sdir / "window.json"
+            if wf.exists():
+                try: win_cfg.update(json.loads(wf.read_text(encoding="utf-8")))
+                except Exception: pass
+            prefs_f = prof / "Default" / "Preferences"
+            try:
+                prefs = json.loads(prefs_f.read_text(encoding="utf-8")) if prefs_f.exists() else {}
+                prefs.setdefault("browser", {})["window_placement"] = {
+                    "bottom": win_cfg["y"] + win_cfg["h"], "left": win_cfg["x"],
+                    "maximized": False, "right": win_cfg["x"] + win_cfg["w"],
+                    "top": win_cfg["y"], "work_area_bottom": 2160, "work_area_left": 0,
+                    "work_area_right": 3840, "work_area_top": 0,
+                }
+                prefs_f.write_text(json.dumps(prefs), encoding="utf-8")
+            except Exception: pass
+            app_cmd = [bpath, f"--app={url}", f"--user-data-dir={prof}", f"--window-size={win_cfg['w']},{win_cfg['h']}", f"--window-position={win_cfg['x']},{win_cfg['y']}", "--new-window", "--no-first-run", "--no-default-browser-check", "--class=llm-cc"]
+            for sl in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
+                try: (prof / sl).unlink(missing_ok=True)
+                except OSError: pass
+            subprocess.Popen(app_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True, start_new_session=True)
+            time.sleep(0.4)
+        else:
+            opener = shutil.which("xdg-open") or shutil.which("open")
+            if opener:
+                subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True, start_new_session=True)
+            else:
+                webbrowser.open(url)
+        return
+    if args.token is not None: CLI_TOKEN_OVERRIDE = args.token
+    tok = _active_token(cfg)
+    pid_file.write_text(f"{os.getpid()}\n", encoding="utf-8")
+    server = ThreadingHTTPServer((args.host, args.port), LLMControlHandler)
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
+    print("llm-cc listening on http:" + "//" + f"{args.host}:{args.port}")
+    if args.host not in ("127.0.0.1", "localhost", "::1") and not tok:
+        print("WARNING: Non-loopback bind without token! Set [ui].token in config.toml or generate one in the UI.", file=sys.stderr)
+    try: server.serve_forever()
+    except KeyboardInterrupt: print("\nShutting down llm-cc...")
+    finally:
+        server.server_close()
+        if pid_file.exists() and pid_file.read_text(encoding="utf-8").strip() == str(os.getpid()): pid_file.unlink(missing_ok=True)
 
 if __name__ == "__main__":
     main()

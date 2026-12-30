@@ -39,7 +39,6 @@ uninstall_llm_cc() {
     echo "Uninstalling llm-cc..."
     pkill -x "llm-cc" 2>/dev/null || true
     pkill -x "llm-gui" 2>/dev/null || true
-    pkill -x "llm-tray" 2>/dev/null || true
 
     for script in "$REPO_DIR"/bin/*; do
         [[ -f "$script" ]] || continue
@@ -93,8 +92,7 @@ install_item() {
     fi
 }
 
-install_item "$REPO_DIR/ui/llm-cc.ui" "$SHARE_DIR/llm-cc.ui" 0
-install_item "$REPO_DIR/ui/llm-web.html" "$SHARE_DIR/llm-web.html" 0
+install_item "$REPO_DIR/ui/llm-cc.html" "$SHARE_DIR/llm-cc.html" 0
 install_item "$REPO_DIR/config/config.example.toml" "$SHARE_DIR/config.example.toml" 0
 install_item "$REPO_DIR/docs/logo.svg" "$SHARE_DIR/logo.svg" 0
 install_item "$REPO_DIR/docs/logo.svg" "$ICON_FILE" 0
@@ -111,4 +109,4 @@ for script in "$REPO_DIR"/bin/*; do
 done
 
 "$BIN_DIR/llm-config"
-echo "Done! Launch with: llm-cc"
+echo "Done! Launch with: llm-cc (or: llm-cc --app)"

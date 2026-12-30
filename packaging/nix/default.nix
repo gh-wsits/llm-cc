@@ -2,12 +2,12 @@
 , stdenv
 , fetchFromGitHub
 , python3
-, gtk3
+
 , gobject-introspection
 , wrapGAppsHook3
 , makeWrapper
 , src ? null
-, version ? "2.4.0"
+, version ? "2.5.0"
 }:
 
 let
@@ -33,7 +33,6 @@ stdenv.mkDerivation rec {
   ];
 
   buildInputs = [
-    gtk3
     pythonEnv
   ];
 
@@ -53,10 +52,10 @@ stdenv.mkDerivation rec {
       esac
     done
 
-    install -m644 ui/llm-cc.ui ui/llm-web.html config/config.example.toml docs/logo.svg "$out/share/llm-cc/"
+    install -m644 ui/llm-cc.html config/config.example.toml docs/logo.svg "$out/share/llm-cc/"
     install -Dm644 docs/logo.svg "$out/share/icons/hicolor/scalable/apps/llm-cc.svg"
     install -Dm644 share/llm-cc.desktop "$out/share/applications/llm-cc.desktop"
-    install -Dm644 share/systemd/llm-web.service "$out/lib/systemd/user/llm-web.service"
+    install -Dm644 share/systemd/llm-cc.service "$out/lib/systemd/user/llm-cc.service"
     install -Dm644 LICENSE "$out/share/licenses/llm-cc/LICENSE"
 
     runHook postInstall
@@ -70,7 +69,7 @@ stdenv.mkDerivation rec {
   '';
 
   meta = with lib; {
-    description = "Native GTK3 Control Center for local llama.cpp models and companion AI services";
+    description = "Zero-dependency Control Center for local llama.cpp models and companion AI services";
     homepage = "https://github.com/gh-wsits/llm-cc";
     license = licenses.agpl3Plus;
     platforms = platforms.linux;

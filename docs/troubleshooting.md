@@ -2,7 +2,7 @@
 
 > [!IMPORTANT]
 > **Scope of Support:** `llm-cc` is a process manager, launcher, and configuration wrapper—it does **not** develop, maintain, or support the underlying AI engines or companion tools (`llama.cpp`, Open WebUI, Piper TTS, Whisper, SearXNG, ComfyUI, or custom services).
-> * **Report to `llm-cc`:** Bugs in the `llm-cc` GUI, tray icon, `config.toml` / `model.conf` parsing, process lifecycle, built-in port auto-wiring, or the in-app installer/uninstaller.
+> * **Report to `llm-cc`:** Bugs in the `llm-cc` UI, backend, `config.toml` / `model.conf` parsing, process lifecycle, built-in port auto-wiring, or the in-app installer/uninstaller.
 > * **Report upstream:** Application bugs, model inference behavior, and GPU/driver issues belong to the respective upstream projects.
 > * **Integration parameters:** Service-specific CLI flags, ports, environment variables, and API parameters needed to run or integrate a tool must be obtained from that tool's documentation or maintainers—not from `llm-cc`.
 

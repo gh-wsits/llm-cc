@@ -69,7 +69,7 @@ python_bin = "~/ai/searxng/.venv/bin/python"
 settings_path = "~/ai/searxng/settings.yml"
 secret_key = "change-me-to-a-random-secret-key"
 
-# Optional custom companion services (dynamically added to GUI, log tabs, and tray menu).
+# Optional custom companion services (dynamically added to the UI and log tabs).
 # Ideal for toggling separate AI frontends (such as ComfyUI) so they never compete for VRAM simultaneously:
 # [services.custom.comfyui]
 # enabled = true
@@ -78,16 +78,16 @@ secret_key = "change-me-to-a-random-secret-key"
 # url = "http://127.0.0.1:8188"
 # command = "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"
 
-[web]
+[ui]
 host = "127.0.0.1"
 port = 8099
 # Optional API/UI access token (strongly recommended when binding to 0.0.0.0):
 token = ""
-# Web UI color theme: "system", "catppuccin-latte", "catppuccin-mocha", "cool-grey-light", "dark", "dracula", "gruvbox-dark", "light", "nord", "solarized-dark", "solarized-light", "tokyo-night", or "custom"
+# UI color theme: "system", "catppuccin-latte", "catppuccin-mocha", "cool-grey-light", "dark", "dracula", "gruvbox-dark", "light", "nord", "solarized-dark", "solarized-light", "tokyo-night", or "custom"
 theme = "system"
 
 # Optional custom palette when theme = "custom":
-# [web.custom_theme]
+# [ui.custom_theme]
 # bg = "#eef0f3"
 # panel = "#f7f8fa"
 # panel_2 = "#e6e9ef"

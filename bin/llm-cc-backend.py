@@ -57,7 +57,7 @@ expand_cmd = llm_config.expand
 is_pid_running = llm_config.is_pid_running
 is_port_in_use = llm_config.is_port_in_use
 
-WEB_UI_FILE = llm_config.resolve_share_file("ui/llm-web.html")
+UI_FILE = llm_config.resolve_share_file("ui/llm-cc.html")
 SESSION_SECRET = secrets.token_bytes(32)
 COOKIE_NAME = "llm_cc_session"
 
@@ -83,7 +83,7 @@ def _active_token(cfg: dict) -> str:
     env_tok = os.environ.get("LLM_CC_WEB_TOKEN", "").strip()
     if env_tok:
         return env_tok
-    return llm_config.get_web_cfg(cfg).get("token", "").strip()
+    return llm_config.get_ui_cfg(cfg).get("token", "").strip()
 
 
 def _make_session_cookie(token: str) -> str:
@@ -159,7 +159,7 @@ def _spawn_detached(cmd: list[str], pid_file: Path, log_file: Path, extra_env: d
         env.update(extra_env)
     try:
         with open(log_file, "a", encoding="utf-8") as lf:
-            lf.write(f"\n--- [llm-web] Starting: {' '.join(shlex.quote(c) for c in cmd)} ---\n")
+            lf.write(f"\n--- [llm-cc] Starting: {' '.join(shlex.quote(c) for c in cmd)} ---\n")
             proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, env=env)
         pid_file.write_text(f"{proc.pid}\n", encoding="utf-8")
         return True, f"Started PID {proc.pid}"
@@ -403,7 +403,7 @@ def _start_hf_download(cfg: dict, repo_id: str, folder: str, filenames: list[str
 
 def _collect_status(req_host: str) -> dict:
     cfg = llm_config.load_config()
-    gen, llama, web_cfg = cfg.get("general", {}), cfg.get("llama", {}), llm_config.get_web_cfg(cfg)
+    gen, llama, web_cfg = cfg.get("general", {}), cfg.get("llama", {}), llm_config.get_ui_cfg(cfg)
     state_dir = Path(expand_cmd(gen.get("state_dir", "~/.local/state/llm-cc")))
     state_dir.mkdir(parents=True, exist_ok=True)
     llm_pid = is_pid_running(state_dir / "llama.pid")

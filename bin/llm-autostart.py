@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Cross-platform background service & autostart manager for llm-web."""
+"""Cross-platform background service & autostart manager for llm-cc."""
 
 from __future__ import annotations
 import os, plistlib, shutil, subprocess, sys
 from pathlib import Path
 
-CRON_TAG = "# llm-cc:llm-web"
-PLIST_LABEL = "io.github.gh-wsits.llm-web"
+CRON_TAG = "# llm-cc:autostart"
+PLIST_LABEL = "io.github.gh-wsits.llm-cc"
 
 
 def _resolve_llm_cc_web() -> list[str]:
     local_bin = Path.home() / ".local/bin/llm-cc"
     if local_bin.exists():
-        return [str(local_bin), "--web"]
+        return [str(local_bin)]
     found = shutil.which("llm-cc")
     if found:
-        return [found, "--web"]
+        return [found]
     sibling = Path(__file__).resolve().parent / "llm-cc"
-    return [str(sibling), "--web"] if sibling.exists() else ["llm-cc", "--web"]
+    return [str(sibling)] if sibling.exists() else ["llm-cc"]
 
 
 def detect_backend() -> str:
@@ -33,7 +33,7 @@ def detect_backend() -> str:
 
 
 def _systemd_unit_path() -> Path:
-    return Path.home() / ".config/systemd/user/llm-web.service"
+    return Path.home() / ".config/systemd/user/llm-cc.service"
 
 
 def _launchd_plist_path() -> Path:
@@ -41,7 +41,7 @@ def _launchd_plist_path() -> Path:
 
 
 def _xdg_desktop_path() -> Path:
-    return Path.home() / ".config/autostart/llm-web.desktop"
+    return Path.home() / ".config/autostart/llm-cc.desktop"
 
 
 def _get_linger_state() -> tuple[bool, bool]:
@@ -59,8 +59,8 @@ def get_autostart_status() -> dict:
     cmd = _resolve_llm_cc_web(); exe = ' '.join(cmd)
     if backend == "systemd":
         unit = _systemd_unit_path()
-        en = subprocess.run(["systemctl", "--user", "is-enabled", "llm-web.service"], capture_output=True, text=True)
-        ac = subprocess.run(["systemctl", "--user", "is-active", "llm-web.service"], capture_output=True, text=True)
+        en = subprocess.run(["systemctl", "--user", "is-enabled", "llm-cc.service"], capture_output=True, text=True)
+        ac = subprocess.run(["systemctl", "--user", "is-active", "llm-cc.service"], capture_output=True, text=True)
         enabled = en.returncode == 0 and en.stdout.strip() in ("enabled", "static", "linked")
         active = ac.returncode == 0 and ac.stdout.strip() == "active"
         can_linger, linger = _get_linger_state()
@@ -72,10 +72,10 @@ def get_autostart_status() -> dict:
     if backend == "cron":
         res = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
         installed = res.returncode == 0 and any(CRON_TAG in ln for ln in res.stdout.splitlines())
-        active = subprocess.run(["pgrep", "-f", "llm-cc.*--web|llm-web"], capture_output=True, text=True).returncode == 0
+        active = subprocess.run(["pgrep", "-f", "llm-cc"], capture_output=True, text=True).returncode == 0
         return {"backend": "cron", "label": "cron @reboot", "installed": installed, "enabled": installed, "active": active, "unit_path": "user crontab (@reboot)", "can_linger": False, "linger": True, "exec": exe}
     desk = _xdg_desktop_path()
-    active = subprocess.run(["pgrep", "-f", "llm-cc.*--web|llm-web"], capture_output=True, text=True).returncode == 0
+    active = subprocess.run(["pgrep", "-f", "llm-cc"], capture_output=True, text=True).returncode == 0
     return {"backend": "xdg", "label": "XDG Autostart (Desktop Login)", "installed": desk.exists(), "enabled": desk.exists(), "active": active, "unit_path": str(desk), "can_linger": False, "linger": False, "exec": exe}
 
 
@@ -85,18 +85,18 @@ def install_autostart() -> tuple[bool, str]:
     if backend == "systemd":
         unit = _systemd_unit_path()
         unit.parent.mkdir(parents=True, exist_ok=True)
-        unit.write_text(f"[Unit]\nDescription=LLM Control Center Web UI (llm-cc --web)\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nEnvironment=\"PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin\"\nExecStart={exe}\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n", encoding="utf-8")
+        unit.write_text(f"[Unit]\nDescription=LLM Control Center (llm-cc)\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nEnvironment=\"PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin\"\nExecStart={exe}\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n", encoding="utf-8")
         r1 = subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True, text=True)
         if r1.returncode != 0:
             return False, (r1.stderr or r1.stdout or "daemon-reload failed").strip()
-        r2 = subprocess.run(["systemctl", "--user", "enable", "--now", "llm-web.service"], capture_output=True, text=True)
+        r2 = subprocess.run(["systemctl", "--user", "enable", "--now", "llm-cc.service"], capture_output=True, text=True)
         if r2.returncode != 0:
             return False, (r2.stderr or r2.stdout or "systemctl enable failed").strip()
         return True, f"Installed and started systemd user service ({unit})."
     if backend == "launchd":
         plist = _launchd_plist_path()
         plist.parent.mkdir(parents=True, exist_ok=True)
-        log_f = Path.home() / ".local/state/llm-cc/web.log"
+        log_f = Path.home() / ".local/state/llm-cc/ui.log"
         log_f.parent.mkdir(parents=True, exist_ok=True)
         with open(plist, "wb") as fp:
             plistlib.dump({"Label": PLIST_LABEL, "ProgramArguments": cmd, "RunAtLoad": True, "KeepAlive": True, "StandardOutPath": str(log_f), "StandardErrorPath": str(log_f)}, fp)
@@ -109,19 +109,19 @@ def install_autostart() -> tuple[bool, str]:
         existing = [ln for ln in (res.stdout.splitlines() if res.returncode == 0 else []) if CRON_TAG not in ln]
         st_dir = Path.home() / ".local/state/llm-cc"
         st_dir.mkdir(parents=True, exist_ok=True)
-        entry = f"@reboot PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin nohup {exe} >> {st_dir / 'web.log'} 2>&1 & {CRON_TAG}"
+        entry = f"@reboot PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin nohup {exe} >> {st_dir / 'ui.log'} 2>&1 & {CRON_TAG}"
         wr = subprocess.run(["crontab", "-"], input="\n".join(existing + [entry]).strip() + "\n", capture_output=True, text=True)
         return (wr.returncode == 0, "Installed @reboot entry in user crontab." if wr.returncode == 0 else (wr.stderr or "crontab failed").strip())
     desk = _xdg_desktop_path()
     desk.parent.mkdir(parents=True, exist_ok=True)
-    desk.write_text(f"[Desktop Entry]\nType=Application\nName=LLM Control Center (Web)\nExec={exe}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n", encoding="utf-8")
+    desk.write_text(f"[Desktop Entry]\nType=Application\nName=LLM Control Center\nExec={exe}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n", encoding="utf-8")
     return True, f"Installed XDG autostart entry ({desk})."
 
 
 def remove_autostart() -> tuple[bool, str]:
     backend = detect_backend()
     if backend == "systemd":
-        subprocess.run(["systemctl", "--user", "disable", "--now", "llm-web.service"], capture_output=True, text=True)
+        subprocess.run(["systemctl", "--user", "disable", "--now", "llm-cc.service"], capture_output=True, text=True)
         _systemd_unit_path().unlink(missing_ok=True)
         subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True, text=True)
         return True, "Disabled and removed systemd user service."
@@ -151,26 +151,26 @@ def enable_systemd_linger() -> tuple[bool, str]:
 def start_autostart_service() -> tuple[bool, str]:
     backend = detect_backend()
     if backend == "systemd":
-        r = subprocess.run(["systemctl", "--user", "start", "llm-web.service"], capture_output=True, text=True)
-        return (r.returncode == 0, "Started llm-cc --web background service." if r.returncode == 0 else (r.stderr or "start failed").strip())
+        r = subprocess.run(["systemctl", "--user", "start", "llm-cc.service"], capture_output=True, text=True)
+        return (r.returncode == 0, "Started llm-cc background service." if r.returncode == 0 else (r.stderr or "start failed").strip())
     if backend == "launchd":
         r = subprocess.run(["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{PLIST_LABEL}"], capture_output=True, text=True)
-        return (r.returncode == 0, "Started llm-cc --web launchd agent." if r.returncode == 0 else (r.stderr or "kickstart failed").strip())
+        return (r.returncode == 0, "Started llm-cc launchd agent." if r.returncode == 0 else (r.stderr or "kickstart failed").strip())
     cmd = _resolve_llm_cc_web()
     st_dir = Path.home() / ".local/state/llm-cc"
     st_dir.mkdir(parents=True, exist_ok=True)
-    with open(st_dir / "web.log", "a", encoding="utf-8") as lf:
+    with open(st_dir / "ui.log", "a", encoding="utf-8") as lf:
         subprocess.Popen(cmd, stdout=lf, stderr=lf, stdin=subprocess.DEVNULL, start_new_session=True)
-    return True, "Started llm-cc --web in background."
+    return True, "Started llm-cc in background."
 
 def stop_autostart_service() -> tuple[bool, str]:
     backend = detect_backend()
     if backend == "systemd":
-        r = subprocess.run(["systemctl", "--user", "stop", "llm-web.service"], capture_output=True, text=True)
-        return (r.returncode == 0, "Stopped llm-cc --web service (autostart stays enabled; running AI services remain untouched)." if r.returncode == 0 else (r.stderr or "stop failed").strip())
+        r = subprocess.run(["systemctl", "--user", "stop", "llm-cc.service"], capture_output=True, text=True)
+        return (r.returncode == 0, "Stopped llm-cc service (autostart stays enabled; running AI services remain untouched)." if r.returncode == 0 else (r.stderr or "stop failed").strip())
     if backend == "launchd":
         plist = _launchd_plist_path()
         r = subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}", str(plist)], capture_output=True, text=True)
-        return (r.returncode == 0, "Stopped llm-cc --web agent (running AI services remain untouched)." if r.returncode == 0 else (r.stderr or "bootout failed").strip())
-    subprocess.run(["pkill", "-f", "llm-cc.*--web|llm-web"], capture_output=True, text=True)
-    return True, "Stopped llm-cc --web process (autostart entry kept; running AI services remain untouched)."
+        return (r.returncode == 0, "Stopped llm-cc agent (running AI services remain untouched)." if r.returncode == 0 else (r.stderr or "bootout failed").strip())
+    subprocess.run(["pkill", "-f", "llm-cc"], capture_output=True, text=True)
+    return True, "Stopped llm-cc process (autostart entry kept; running AI services remain untouched)."

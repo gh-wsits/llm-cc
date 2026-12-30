@@ -22,11 +22,11 @@ Global settings live in `~/.config/llm-cc/config.toml` (auto-created from `confi
 | `model_conf_expanded` | `false` | Remembers whether the `model.conf` editor expander is open |
 | `paned_position` | *(auto)* | Saved vertical divider position above the log panel |
 
-#### `[web]` — Headless Web Control Center (`llm-cc --web`)
+#### `[ui]` — Control Center Interface & Auth
 
 | Key | Default | Description |
 | :--- | :--- | :--- |
-| `host` | `127.0.0.1` | Bind address for `llm-cc --web` (use `0.0.0.0` for LAN access on headless servers) |
+| `host` | `127.0.0.1` | Bind address for `llm-cc` (use `0.0.0.0` for LAN access on servers) |
 | `port` | `8099` | TCP port for the web UI and REST API |
 | `token` | `""` | Optional access token (enforces login session cookie + `Authorization: Bearer <token>`) |
 | `theme` | `"system"` | Web UI theme (`"system"`, `"custom"`, or any preset listed in **Options → Web UI Theme**) |
@@ -64,7 +64,7 @@ Global settings live in `~/.config/llm-cc/config.toml` (auto-created from `confi
 
 * **Disabling built-in services:** Setting `enabled = false` disables the service switch with an explanatory tooltip while keeping its log tab accessible for diagnostics.
 * **Multi-language Piper TTS:** `llm-tts` preloads all voices listed in `[services.tts.piper.voices]` at startup and restricts `lingua-language-detector` to those exact languages for fast sentence-level switching.
-* **Custom Services & Presets:** User-defined `[services.custom.<id>]` entries can also be created via built-in templates (**Add Preset…** for ComfyUI, Automatic1111, InvokeAI, LiteLLM, or MCP Proxy) in **Options… → Custom Services**. Each entry automatically appears in the Companion Services grid (with TCP socket health indicator if `port > 0`, or process-only check if `port = 0`), gets its own log tab (`custom_<id>.log`), and is controllable from `llm-tray`.
+* **Custom Services & Presets:** User-defined `[services.custom.<id>]` entries can also be created via built-in templates (**Add Preset…** for ComfyUI, Automatic1111, InvokeAI, LiteLLM, or MCP Proxy) in **Options… → Custom Services**. Each entry automatically appears in the Companion Services grid (with TCP socket health indicator if `port > 0`, or process-only check if `port = 0`), gets its own log tab (`custom_<id>.log`).
 
 ---
 

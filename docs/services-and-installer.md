@@ -1,6 +1,6 @@
 # Companion Services, In-App Installer & Uninstaller
 
-All built-in companion services can be installed, configured, started, stopped, and uninstalled directly from the **Companion Services** panel in both the GTK3 desktop app (`llm-cc`) and the headless Web UI (`llm-cc --web`).
+All built-in companion services can be installed, configured, started, stopped, and uninstalled directly from the **Companion Services** panel directly from the **Companion Services** card in `llm-cc`.
 
 ---
 
