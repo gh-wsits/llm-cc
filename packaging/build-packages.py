@@ -53,7 +53,7 @@ def build_rpm(ver: str, out: Path) -> Path | None:
         stage(src)
         with tarfile.open(top / "SOURCES" / f"llm-cc-{ver}.tar.gz", "w:gz") as tf: tf.add(src, arcname=f"llm-cc-{ver}")
         spec = top / "SPECS/llm-cc.spec"
-        spec.write_text(f"Name: llm-cc\nVersion: {ver}\nRelease: 1%{{?dist}}\nSummary: Native GTK3 Control Center for local llama.cpp models\nLicense: AGPL-3.0-or-later\nSource0: %{{name}}-%{{version}}.tar.gz\nBuildArch: noarch\nRequires: python3 >= 3.11, python3-gobject, gtk3\n%description\nNative GTK3 Control Center for local llama.cpp models.\n%prep\n%setup -q\n%install\ncp -a usr %{{buildroot}}/\n%files\n/usr/bin/*\n/usr/share/llm-cc/*\n/usr/share/icons/hicolor/scalable/apps/llm-cc.svg\n/usr/share/applications/llm-cc.desktop\n%license /usr/share/doc/llm-cc/LICENSE\n", encoding="utf-8")
+        spec.write_text(f"Name: llm-cc\nVersion: {ver}\nRelease: 1%{{?dist}}\nSummary: Native GTK3 Control Center for local llama.cpp models\nLicense: AGPL-3.0-or-later\nSource0: %{{name}}-%{{version}}.tar.gz\nBuildArch: noarch\nRequires: python3 >= 3.11, python3-gobject, gtk3\n%description\nNative GTK3 Control Center for local llama.cpp models.\n%prep\n%setup -q\n%install\ncp -a usr %{{buildroot}}/\n%files\n/usr/bin/*\n/usr/share/llm-cc/*\n/usr/share/icons/hicolor/scalable/apps/llm-cc.svg\n/usr/share/applications/llm-cc.desktop\n/usr/lib/systemd/user/llm-web.service\n%license /usr/share/doc/llm-cc/LICENSE\n", encoding="utf-8")
         subprocess.run(["rpmbuild", "--define", f"_topdir {top}", "-bb", str(spec)], check=True)
         rpms = list((top / "RPMS").rglob("*.rpm"))
         if rpms:
