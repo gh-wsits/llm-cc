@@ -263,7 +263,7 @@ class ModelsUIMixin:
             if act in (name, "ROUTER", "Router Mode"):
                 warn = Gtk.MessageDialog(
                     transient_for=self.window,
-                    flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
+                    modal=True, use_header_bar=True,
                     message_type=Gtk.MessageType.INFO,
                     buttons=Gtk.ButtonsType.OK,
                     text="Model Currently In Use",
@@ -276,7 +276,7 @@ class ModelsUIMixin:
         total_sz = sum(f.stat().st_size for f in model_dir.rglob("*") if f.is_file())
         dlg = Gtk.MessageDialog(
             transient_for=self.window,
-            flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
+            modal=True, use_header_bar=True,
             message_type=Gtk.MessageType.WARNING,
             buttons=Gtk.ButtonsType.NONE,
             text=f"Delete Model '{name}'?",

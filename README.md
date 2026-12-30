@@ -50,7 +50,7 @@ Running local LLMs with `llama.cpp` gives you full privacy, zero subscription co
 3. **Launch the app:** Ensure `~/.local/bin` is in your `PATH`, then open **LLM Control Center** from your application menu or run:
    ```bash
    llm-cc          # Desktop GTK3 Control Center
-   llm-cc --web    # Headless Web Control Center -> http://127.0.0.1:8099
+   llm-cc --web    # Headless Web Control Center (alias: llm-web) -> http://127.0.0.1:8099
    ```
 4. **Download & start your first model:**
    * Click **Download Model**, enter a Hugging Face repository ID (e.g. `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`), click **Fetch Files**, select a `.gguf` file, and click **Download & Create Config**.
@@ -170,7 +170,7 @@ All components are modular and can also be invoked directly from the terminal or
 | Command | Purpose |
 | :--- | :--- |
 | `llm-cc` | Launches the main GTK3 Control Center window (single-instance). |
-| `llm-web` | Launches the headless Web Control Center (`llm-cc --web`) without GTK3/X11 dependencies. |
+| `llm-web` | Convenience alias for `llm-cc --web` (launches the headless Web Control Center without GTK3/X11 dependencies). |
 | `llm-tray` | Launches the system tray applet synchronized via `~/.local/state/llm-cc`. |
 | `llm-run <model-name>` | Starts `llama-server` for a single model directory using its `model.conf`. |
 | `llm-router` | Generates a `--models-preset` INI file for all models and starts `llama-server` in router mode. |

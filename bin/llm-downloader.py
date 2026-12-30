@@ -93,6 +93,10 @@ class ModelDownloadDialog(Gtk.Dialog):
         sw.add(self.files_tree)
         box.pack_start(sw, True, True, 0)
 
+        self.lbl_fit_summary = Gtk.Label(xalign=0.0, wrap=True)
+        box.pack_start(self.lbl_fit_summary, False, False, 0)
+        self._update_fit_summary()
+
         grid = Gtk.Grid(row_spacing=6, column_spacing=10)
         grid.attach(Gtk.Label(label="Folder Name:", xalign=0), 0, 0, 1, 1)
         self.ent_folder = Gtk.Entry(hexpand=True)
@@ -113,6 +117,47 @@ class ModelDownloadDialog(Gtk.Dialog):
         self.btn_start_dl.connect("clicked", self._on_start_download)
         self.connect("delete-event", lambda *_: self._downloading)
         self.show_all()
+
+    def _read_free_mem_summary(self) -> tuple[str, int]:
+        try:
+            import importlib.util
+            tel_p = Path(__file__).resolve().parent / "llm-telemetry.py"
+            if not tel_p.exists():
+                tel_p = Path.home() / ".local/share/llm-cc/llm-telemetry.py"
+            if tel_p.exists():
+                spec = importlib.util.spec_from_file_location("llm_telemetry", str(tel_p))
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                st = mod.read_memory_stats()
+                if st.get("has_gpu") and not st.get("is_uma") and st.get("gpu_total", 0) > 0:
+                    free_b = max(0, int(st["gpu_total"]) - int(st.get("gpu_used", 0)))
+                    return "Free Dedicated VRAM", free_b
+                free_b = max(0, int(st.get("free_ram", 0)))
+                lbl = "Free Unified RAM" if st.get("is_uma") else "Free System RAM"
+                return lbl, free_b
+        except Exception:
+            pass
+        return "Free Memory", 0
+
+    def _update_fit_summary(self):
+        if not hasattr(self, "lbl_fit_summary"):
+            return
+        sel_rows = [(row[1], int(row[3])) for row in self.files_store if row[0]]
+        sel_bytes = sum(sz for _, sz in sel_rows if sz > 0)
+        mem_lbl, free_bytes = self._read_free_mem_summary()
+        LT = chr(60)
+        parts = [f"Selected: {LT}b>{len(sel_rows)} file(s) ({_fmt_bytes(sel_bytes)}){LT}/b>" if sel_rows else "Selected: None"]
+        if free_bytes > 0:
+            fit_mk = ""
+            if sel_bytes > 0:
+                if sel_bytes > free_bytes:
+                    fit_mk = f' — {LT}span foreground="#dc2626">{LT}b>Warning: exceeds currently free memory{LT}/b>{LT}/span>'
+                elif sel_bytes > int(free_bytes * 0.85):
+                    fit_mk = f' — {LT}span foreground="#d97706">{LT}b>Tight fit{LT}/b> (leaves {LT}15% headroom for KV cache){LT}/span>'
+                else:
+                    fit_mk = f' — {LT}span foreground="#16a34a">{LT}b>Fits comfortably{LT}/b>{LT}/span>'
+            parts.append(f"{mem_lbl}: {LT}b>{_fmt_bytes(free_bytes)}{LT}/b>{fit_mk}")
+        self.lbl_fit_summary.set_markup("  •  ".join(parts))
 
     def _on_cancel_clicked(self, *_):
         if self._downloading:
@@ -197,6 +242,7 @@ class ModelDownloadDialog(Gtk.Dialog):
 
         selected = [row[1] for row in self.files_store if row[0]]
         self.btn_start_dl.set_sensitive(len(selected) > 0)
+        self._update_fit_summary()
 
         if not selected:
             self.ent_folder.set_text("")

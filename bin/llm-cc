@@ -221,7 +221,7 @@ class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin
             )
             dlg = Gtk.MessageDialog(
                 transient_for=self.window,
-                flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
+                modal=True, use_header_bar=True,
                 message_type=Gtk.MessageType.ERROR,
                 buttons=Gtk.ButtonsType.OK,
                 text="Configuration Error (config.toml)",
@@ -254,7 +254,7 @@ class LLMControlCenter(TelemetryMixin, LogsMixin, ServicesUIMixin, ModelsUIMixin
             if active:
                 dlg = Gtk.MessageDialog(
                     transient_for=self.window,
-                    flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
+                    modal=True, use_header_bar=True,
                     message_type=Gtk.MessageType.WARNING,
                     buttons=Gtk.ButtonsType.NONE,
                     text="Services Still Running",
