@@ -10,6 +10,7 @@
     --bg: #16181d; --panel: #1f2229; --panel-2: #262a33; --border: #333844;
     --text: #e6e9ef; --muted: #9aa3b2; --accent: #3b82f6; --green: #22c55e;
     --amber: #f59e0b; --red: #ef4444; --purple: #9333ea;
+    --input-bg: #121418; --log-bg: #101216;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
@@ -22,7 +23,7 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   button.danger { background: rgba(239,68,68,0.16); border-color: var(--red); color: #fca5a5; }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
-  input, textarea { background: #121418; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 13px; width: 100%; }
+  input, textarea, select { background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 13px; width: 100%; }
   .bars { padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
   .bar-track { height: 14px; background: rgba(140,145,155,0.18); border-radius: 5px; overflow: hidden; display: flex; border: 1px solid var(--border); }
   .bar-seg { height: 100%; transition: width 0.25s ease; }
@@ -42,10 +43,11 @@
   .svc-row:last-child { border-bottom: none; }
   .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .log-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  pre#log-box { flex: 1; margin: 0; background: #101216; border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
+  pre#log-box { flex: 1; margin: 0; background: var(--log-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
   .banner { background: rgba(245,158,11,0.15); border-bottom: 1px solid var(--amber); padding: 8px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
   .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
   .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; width: min(640px, 100%); max-height: 88vh; overflow-y: auto; }
+  .opt-pane-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -189,20 +191,22 @@
     <h3 style="margin-top:0;margin-bottom:8px">LLM Control Center — Options</h3>
     <div class="log-tabs" id="opt-tabs">
       <button class="active" onclick="switchOptTab('general',this)">General</button>
-      <button onclick="switchOptTab('llama',this)">Llama Server</button>
       <button onclick="switchOptTab('web',this)">Web UI &amp; Auth</button>
+      <button onclick="switchOptTab('theme',this)">Web UI Theme</button>
+      <button onclick="switchOptTab('llama',this)">Llama Server</button>
       <button onclick="switchOptTab('services',this)">Companion Services</button>
       <button onclick="switchOptTab('custom',this)">Custom Services</button>
     </div>
-    <div id="opt-general" class="opt-pane form-grid" style="grid-template-columns:140px 1fr 140px 1fr">
+    <div id="opt-general" class="opt-pane opt-pane-box form-grid" style="grid-template-columns:140px 1fr 140px 1fr">
       <label>Models Dir</label><input id="o-models-dir" data-help="Models Directory: Directory containing model folders with .gguf files (default: ~/ai/models/llm-cc).">
-      <label>State Dir</label><input id="o-state-dir" data-help="State Directory: Directory for runtime PID files, logs, and router-presets.ini (default: ~/.local/state/llm-cc)."><label>Refresh (ms)</label><input id="o-refresh" type="number" min="200" max="10000" step="100" data-help="Refresh Interval (ms): Polling interval for status, socket health, memory/VRAM bars, KV context slots, and live logs (200–10000 ms).">
+      <label>State Dir</label><input id="o-state-dir" data-help="State Directory: Directory for runtime PID files, logs, and router-presets.ini (default: ~/.local/state/llm-cc).">
       <label>Swap Warn %</label><input id="o-sw-warn" data-help="Swap Space Warning (%): Swap usage threshold at which the memory bar shifts to warning orange (1–99%)." type="number" min="1" max="100">
       <label>Swap Crit %</label><input id="o-sw-crit" data-help="Swap Space Critical (%): Swap usage threshold at which the memory bar shifts to critical red (must exceed Swap Warn %)." type="number" min="1" max="100">
-      <label>Browser Label</label><input id="o-br-lbl" data-help="Browser Button Label: Custom label for the browser button next to Open WebUI (leave empty for service label)." placeholder="Optional override">
-      <label>Browser URL</label><input id="o-br-url" data-help="Browser Button URL: Custom target URL opened by the browser button (leave empty for http://localhost:<webui-port>)." placeholder="Optional override">
+      <label>Launcher Label</label><input id="o-br-lbl" data-help="Launcher Button Label: Custom label for the launch button next to Open WebUI (leave empty for default Launch label)." placeholder="Optional override">
+      <label>Launcher URL</label><input id="o-br-url" data-help="Launcher Button URL: Custom target URL opened by the launch button (leave empty for http://localhost:<webui-port>)." placeholder="Optional override">
+      <label>Refresh (ms)</label><input id="o-refresh" type="number" min="200" max="10000" step="100" data-help="Refresh Interval (ms): Polling interval for status, socket health, memory/VRAM bars, KV context slots, and live logs (200–10000 ms).">
     </div>
-    <div id="opt-llama" class="opt-pane form-grid" style="display:none;grid-template-columns:160px 1fr 160px 1fr">
+    <div id="opt-llama" class="opt-pane opt-pane-box form-grid" style="display:none;grid-template-columns:160px 1fr 160px 1fr">
       <label>llama-server Binary</label><input id="o-l-bin" data-help="llama-server Binary: Executable name in PATH or full filesystem path to llama-server.">
       <label>Bind Host</label><input id="o-l-host" data-help="Bind Host: Network interface address for llama-server (0.0.0.0 = all interfaces, 127.0.0.1 = localhost only).">
       <label>Port</label><input id="o-l-port" type="number" min="1" max="65535" data-help="Port: TCP port for the OpenAI-compatible llama.cpp API (default: 8080).">
@@ -217,13 +221,49 @@
       <label>Default Top-K</label><input id="o-l-topk" type="number" min="0" max="500" data-help="Default Top-K: Fallback top-k token cutoff (--top-k, default: 40; 0 disables).">
       <label>Default Min-P</label><input id="o-l-minp" type="number" min="0" max="1" step="0.01" data-help="Default Min-P: Fallback minimum relative token probability threshold (--min-p, default: 0.05).">
     </div>
-    <div id="opt-web" class="opt-pane form-grid" style="display:none">
+    <div id="opt-web" class="opt-pane opt-pane-box form-grid" style="display:none">
       <label>Web Bind Host</label><input id="o-w-host" data-help="Web Bind Host: Interface for the headless Web UI (127.0.0.1 = local only, 0.0.0.0 = LAN/VPN — set an access token when exposing!)." placeholder="127.0.0.1 or 0.0.0.0">
       <label>Web Port</label><input id="o-w-port" data-help="Web Port: TCP port for the built-in Python HTTP control server (default: 8099)." type="number">
       <label>Access Token</label><div style="display:flex;gap:6px"><input id="o-w-tok" data-help="Access Token: Bearer/cookie secret protecting the Web UI API (leave empty to disable authentication)." placeholder="Leave empty to disable auth"><button onclick="document.getElementById('o-w-tok').value=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)">Random</button></div>
     </div>
-    <div id="opt-services" class="opt-pane" style="display:none;max-height:360px;overflow-y:auto"></div>
-    <div id="opt-custom" class="opt-pane" style="display:none;max-height:360px;overflow-y:auto">
+    <div id="opt-theme" class="opt-pane opt-pane-box" style="display:none">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+        <span style="font-size:12px;color:var(--muted)">Active Theme:</span>
+        <select id="o-theme" style="width:auto;min-width:165px" onchange="applyWebTheme(this.value, readCustomThemeInputs())" data-help="Active Web UI Theme: Choose System (Auto), a built-in palette, or Custom ([web.custom_theme] in config.toml).">
+          <option value="system">System (Auto)</option>
+          <option value="catppuccin-latte">Catppuccin Latte</option>
+          <option value="catppuccin-mocha">Catppuccin Mocha</option>
+          <option value="cool-grey-light">Cool Grey Light</option>
+          <option value="dark">Dark (Default)</option>
+          <option value="dracula">Dracula</option>
+          <option value="gruvbox-dark">Gruvbox Dark</option>
+          <option value="light">Light</option>
+          <option value="nord">Nord</option>
+          <option value="solarized-dark">Solarized Dark</option>
+          <option value="solarized-light">Solarized Light</option>
+          <option value="tokyo-night">Tokyo Night</option>
+          <option value="custom">Custom (config.toml)</option>
+        </select>
+        <span style="font-size:12px;color:var(--muted);margin-left:6px">Clone preset:</span>
+        <select id="ot-preset" style="width:auto;min-width:155px" data-help="Clone Preset: Copies the colors of a built-in theme into the Custom Theme editor below so you can fine-tune individual colors.">
+          <option value="catppuccin-latte">Catppuccin Latte</option>
+          <option value="catppuccin-mocha">Catppuccin Mocha</option>
+          <option value="cool-grey-light">Cool Grey Light</option>
+          <option value="dark">Dark (Default)</option>
+          <option value="dracula">Dracula</option>
+          <option value="gruvbox-dark">Gruvbox Dark</option>
+          <option value="light">Light</option>
+          <option value="nord">Nord</option>
+          <option value="solarized-dark">Solarized Dark</option>
+          <option value="solarized-light">Solarized Light</option>
+          <option value="tokyo-night">Tokyo Night</option>
+        </select>
+        <button style="white-space:nowrap" onclick="clonePresetToCustom(document.getElementById('ot-preset').value)">Clone &amp; Preview</button>
+      </div>
+      <div id="ot-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px"></div>
+    </div>
+    <div id="opt-services" class="opt-pane opt-pane-box" style="display:none;max-height:360px;overflow-y:auto"></div>
+    <div id="opt-custom" class="opt-pane opt-pane-box" style="display:none;max-height:360px;overflow-y:auto">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
         <button onclick="addCustomPreset('comfyui','ComfyUI',8188,'~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188')">+ ComfyUI</button>
         <button onclick="addCustomPreset('a1111','Automatic1111 WebUI',7860,'~/ai/stable-diffusion-webui/webui.sh --api --port 7860')">+ Automatic1111</button>
@@ -248,6 +288,97 @@
 </div>
 
 <script>
+const WEB_THEMES = {
+  'catppuccin-latte': {'--bg':'#eff1f5','--panel':'#ffffff','--panel-2':'#e6e9ef','--border':'#ccd0da','--text':'#4c4f69','--muted':'#6c6f85','--accent':'#1e66f5','--input-bg':'#ffffff','--log-bg':'#e6e9ef'},
+  'catppuccin-mocha': {'--bg':'#1e1e2e','--panel':'#252536','--panel-2':'#313244','--border':'#45475a','--text':'#cdd6f4','--muted':'#a6adc8','--accent':'#89b4fa','--input-bg':'#181825','--log-bg':'#11111b'},
+  'gruvbox-dark': {'--bg':'#282828','--panel':'#32302f','--panel-2':'#3c3836','--border':'#504945','--text':'#ebdbb2','--muted':'#a89984','--accent':'#d79921','--input-bg':'#1d2021','--log-bg':'#1d2021'},
+  'tokyo-night': {'--bg':'#1a1b26','--panel':'#24283b','--panel-2':'#2f3549','--border':'#414868','--text':'#c0caf5','--muted':'#7aa2f7','--accent':'#7aa2f7','--input-bg':'#16161e','--log-bg':'#15161e'},
+  dark: {'--bg':'#16181d','--panel':'#1f2229','--panel-2':'#262a33','--border':'#333844','--text':'#e6e9ef','--muted':'#9aa3b2','--accent':'#3b82f6','--input-bg':'#121418','--log-bg':'#101216'},
+  light: {'--bg':'#f3f4f6','--panel':'#ffffff','--panel-2':'#e5e7eb','--border':'#d1d5db','--text':'#111827','--muted':'#4b5563','--accent':'#2563eb','--input-bg':'#ffffff','--log-bg':'#f9fafb'},
+  'cool-grey-light': {'--bg':'#e8ebef','--panel':'#f5f7f9','--panel-2':'#e2e6ec','--border':'#cbd2dc','--text':'#1e242c','--muted':'#566070','--accent':'#1580f0','--input-bg':'#ffffff','--log-bg':'#eef1f5'},
+  nord: {'--bg':'#2e3440','--panel':'#3b4252','--panel-2':'#434c5e','--border':'#4c566a','--text':'#eceff4','--muted':'#d8dee9','--accent':'#88c0d0','--input-bg':'#292e39','--log-bg':'#242933'},
+  dracula: {'--bg':'#282a36','--panel':'#343746','--panel-2':'#44475a','--border':'#6272a4','--text':'#f8f8f2','--muted':'#bd93f9','--accent':'#ff79c6','--input-bg':'#21222c','--log-bg':'#1e1f29'},
+  'solarized-light': {'--bg':'#fdf6e3','--panel':'#eee8d5','--panel-2':'#e4decb','--border':'#d3cbb7','--text':'#073642','--muted':'#586e75','--accent':'#268bd2','--input-bg':'#fdf6e3','--log-bg':'#f5efdc'},
+  'solarized-dark': {'--bg':'#002b36','--panel':'#073642','--panel-2':'#0d4654','--border':'#1c5866','--text':'#eee8d5','--muted':'#93a1a1','--accent':'#268bd2','--input-bg':'#00212b','--log-bg':'#001e27'}
+};
+let activeThemeChoice = localStorage.getItem('llm_web_theme') || 'system';
+function applyWebTheme(choice, customMap = {}) {
+  activeThemeChoice = (choice || 'system').toLowerCase();
+  try { localStorage.setItem('llm_web_theme', activeThemeChoice); } catch (_) {}
+  const resolved = activeThemeChoice === 'system'
+    ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'cool-grey-light' : 'dark')
+    : activeThemeChoice;
+  const base = Object.assign({}, WEB_THEMES[resolved] || WEB_THEMES.dark);
+  if (resolved === 'custom' && customMap && typeof customMap === 'object') {
+    for (const [k, v] of Object.entries(customMap)) {
+      const cssKey = k.startsWith('--') ? k : '--' + k.replace(/_/g, '-');
+      if (v) base[cssKey] = String(v);
+    }
+  }
+  const root = document.documentElement.style;
+  for (const [k, v] of Object.entries(base)) root.setProperty(k, v);
+}
+applyWebTheme(activeThemeChoice);
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (activeThemeChoice === 'system') applyWebTheme('system'); });
+const THEME_FIELDS = [
+  ['bg', 'Window Background', 'Main page background color (--bg)'],
+  ['panel', 'Card / Panel', 'Card, header, and modal background (--panel)'],
+  ['panel_2', 'Button / Secondary', 'Buttons and secondary surfaces (--panel-2)'],
+  ['border', 'Border', 'Card, table, and input border color (--border)'],
+  ['text', 'Primary Text', 'Main foreground text color (--text)'],
+  ['muted', 'Muted Text', 'Secondary labels and captions (--muted)'],
+  ['accent', 'Accent / Active', 'Primary buttons, active tabs, and selection (--accent)'],
+  ['input_bg', 'Input Field', 'Text inputs and dropdown background (--input-bg)'],
+  ['log_bg', 'Log Console', 'Live log output console background (--log-bg)'],
+];
+function buildThemeEditor(customMap = {}) {
+  const grid = document.getElementById('ot-grid');
+  if (!grid) return;
+  const fallback = WEB_THEMES['cool-grey-light'];
+  grid.innerHTML = THEME_FIELDS.map(([key, label, help]) => {
+    const cssVar = '--' + key.replace(/_/g, '-');
+    const val = (customMap && customMap[key]) || fallback[cssVar] || '#888888';
+    return `<div style="display:flex;flex-direction:column;gap:3px" data-help="${esc(label)}: ${esc(help)}">
+      <span style="font-size:11px;color:var(--muted)">${esc(label)}</span>
+      <div style="display:flex;gap:5px;align-items:center">
+        <input type="color" id="ot-c-${key}" value="${esc(val)}" oninput="onCustomColorInput('${key}', this.value)" style="width:34px;height:30px;padding:2px;cursor:pointer;flex-shrink:0">
+        <input type="text" id="ot-t-${key}" value="${esc(val)}" oninput="onCustomHexInput('${key}', this.value)" style="font-family:monospace;font-size:12px">
+      </div>
+    </div>`;
+  }).join('');
+}
+function onCustomColorInput(key, hex) {
+  const t = document.getElementById('ot-t-' + key);
+  if (t) t.value = hex;
+  document.getElementById('o-theme').value = 'custom';
+  applyWebTheme('custom', readCustomThemeInputs());
+}
+function onCustomHexInput(key, hex) {
+  if (/^#[0-9a-fA-F]{6}$/.test(hex.trim())) {
+    const c = document.getElementById('ot-c-' + key);
+    if (c) c.value = hex.trim();
+    document.getElementById('o-theme').value = 'custom';
+    applyWebTheme('custom', readCustomThemeInputs());
+  }
+}
+function clonePresetToCustom(presetName) {
+  const base = WEB_THEMES[presetName] || WEB_THEMES.dark;
+  const mapped = {};
+  for (const [key] of THEME_FIELDS) {
+    mapped[key] = base['--' + key.replace(/_/g, '-')] || '#888888';
+  }
+  buildThemeEditor(mapped);
+  document.getElementById('o-theme').value = 'custom';
+  applyWebTheme('custom', mapped);
+}
+function readCustomThemeInputs() {
+  const out = {};
+  for (const [key] of THEME_FIELDS) {
+    const el = document.getElementById('ot-t-' + key);
+    if (el && el.value.trim()) out[key] = el.value.trim();
+  }
+  return out;
+}
 let selectedModel = null, activeLog = 'llama', logOffsets = {}, logBuffers = {}, lastStatus = null, instKey = '', instTimer = null, uninstKey = '';
 const fmtB = b => { for (const u of ['B','KB','MB','GB','TB']) { if (b < 1024) return b.toFixed(1)+' '+u; b /= 1024; } return b.toFixed(1)+' PB'; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -609,6 +740,7 @@ async function poll() {
     const r = await api('/api/status');
     if (!r.ok) return;
     const st = r.data; lastStatus = st;
+    if (st.cfg && st.cfg.web && document.getElementById('opt-modal').style.display !== 'flex') applyWebTheme(st.cfg.web.theme || 'system', st.cfg.web.custom_theme || {});
     const isLocal = ['127.0.0.1','localhost','::1'].includes(location.hostname);
     document.getElementById('warn-banner').style.display = (!isLocal && !st.web.token_protected) ? 'flex' : 'none';
     document.getElementById('btn-logout').style.display = st.web.token_protected ? 'inline-block' : 'none';
@@ -630,7 +762,7 @@ async function poll() {
 
 function switchOptTab(name, btn) {
   document.querySelectorAll('.opt-pane').forEach(el => el.style.display = 'none');
-  document.getElementById('opt-' + name).style.display = (name === 'services' || name === 'custom') ? 'block' : 'grid';
+  document.getElementById('opt-' + name).style.display = (name === 'services' || name === 'custom' || name === 'theme') ? 'block' : 'grid';
   document.querySelectorAll('#opt-tabs button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
 }
@@ -687,6 +819,8 @@ async function openOptionsModal() {
   document.getElementById('o-sw-crit').value = g.swap_crit_percent ?? 80;
   document.getElementById('o-br-lbl').value = g.browser_label || '';
   document.getElementById('o-br-url').value = g.browser_url || '';
+  document.getElementById('o-theme').value = (w.theme || 'system').toLowerCase();
+  buildThemeEditor(w.custom_theme || {});
   document.getElementById('o-l-bin').value = l.binary || 'llama-server';
   document.getElementById('o-l-host').value = l.host || '0.0.0.0';
   document.getElementById('o-l-port').value = l.port ?? 8080;
@@ -741,6 +875,8 @@ async function saveOptionsModal() {
     `host = ${q(document.getElementById('o-w-host').value.trim() || '127.0.0.1')}`,
     `port = ${+document.getElementById('o-w-port').value || 8099}`,
     `token = ${q(document.getElementById('o-w-tok').value.trim())}`,
+    `theme = ${q(document.getElementById('o-theme').value || 'system')}`,
+    ...(() => { const ct = readCustomThemeInputs(); return (document.getElementById('o-theme').value === 'custom' || (c.web && c.web.custom_theme && Object.keys(c.web.custom_theme).length)) && Object.keys(ct).length ? ['', '[web.custom_theme]', ...Object.entries(ct).map(([k, v]) => `${k} = ${q(v)}`)] : []; })(),
     '', '[llama]',
     `binary = ${q(document.getElementById('o-l-bin').value.trim())}`,
     `host = ${q(document.getElementById('o-l-host').value.trim() || '0.0.0.0')}`,
