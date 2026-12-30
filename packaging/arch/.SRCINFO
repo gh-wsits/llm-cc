@@ -1,6 +1,6 @@
 pkgbase = llm-cc
 	pkgdesc = Native GTK3 Control Center for local llama.cpp models and companion AI services
-	pkgver = 2.1.0
+	pkgver = 2.2.0
 	pkgrel = 1
 	url = https://github.com/gh-wsits/llm-cc
 	arch = any
@@ -10,7 +10,7 @@ pkgbase = llm-cc
 	depends = gtk3
 	optdepends = llama.cpp: local GGUF inference server
 	optdepends = ffmpeg: audio transcoding for Whisper STT
-	source = llm-cc-2.1.0.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v2.1.0.tar.gz
+	source = llm-cc-2.2.0.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v2.2.0.tar.gz
 	sha256sums = 8ca5131740fbda8333b8edd7f028aa28ef837c32082d7cedfe055af231487ab6
 
 pkgname = llm-cc

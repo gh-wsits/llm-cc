@@ -88,7 +88,7 @@ class LLMTray:
         if is_pid_running(self.state_dir / "llama.pid") is not None:
             active_file = self.state_dir / "active.txt"
             active_name = active_file.read_text(encoding="utf-8").strip() if active_file.exists() else "Server"
-            stop_lbl = "Stop Router" if active_name == "ROUTER" else f"Stop {active_name}"
+            stop_lbl = "Stop Router" if active_name in ("ROUTER", "Router Mode") else f"Stop {active_name}"
             item_stop = Gtk.MenuItem(label=stop_lbl)
             item_stop.connect("activate", lambda *_: (self._stop(self.state_dir / "llama.pid"), active_file.unlink(missing_ok=True)))
             menu.append(item_stop)

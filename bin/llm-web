@@ -487,9 +487,14 @@ def _collect_status(req_host: str) -> dict:
         kv_free = max(0, kv_total - kv_used)
         return {"model": mname, "total_ctx": n_ctx, "used_ctx": used_tok, "slots": len(slots_obj), "weights_bytes": weights, "kv_used_bytes": kv_used, "kv_free_bytes": kv_free}
 
-    is_router = (llm_pid is not None) and (active_name == "Router Mode")
-    llama_state, ctx_info, router_models, loaded_model = "stopped", None, {}, ""
-    if llm_pid is not None:
+    port_up = is_port_in_use(lport)
+    is_router = (llm_pid is not None or port_up) and (active_name in ("ROUTER", "Router Mode"))
+    llama_state, ctx_info, loaded_models, router_models, loaded_model = "stopped", None, [], {}, ""
+    if llm_pid is not None or port_up:
+        if not is_router and llm_pid is None and port_up:
+            mprobe = _fetch_json_local(lport, "/models")
+            if isinstance(mprobe, dict) and len(mprobe.get("data", [])) > 1:
+                is_router = True
         if is_router:
             mdata = _fetch_json_local(lport, "/models")
             if isinstance(mdata, dict):
@@ -513,9 +518,13 @@ def _collect_status(req_host: str) -> dict:
                                 router_mem[mid] = {"weights": wb, "context": cb, "compute": compb}
                         if st_v == "loaded":
                             loaded_list.append(mid)
+                for mid in loaded_list:
+                    parsed = _parse_slots(_fetch_json_local(lport, f"/slots?model={urllib.parse.quote(mid)}"), mid)
+                    if parsed:
+                        loaded_models.append(parsed)
                 if loaded_list:
                     loaded_model = loaded_list[-1]
-                    ctx_info = _parse_slots(_fetch_json_local(lport, f"/slots?model={urllib.parse.quote(loaded_model)}"), loaded_model)
+                    ctx_info = loaded_models[-1] if loaded_models else None
             else:
                 llama_state = "starting"
         else:
@@ -524,6 +533,8 @@ def _collect_status(req_host: str) -> dict:
             if isinstance(slots, list):
                 llama_state = "ready"
                 ctx_info = _parse_slots(slots, active_name)
+                if ctx_info:
+                    loaded_models = [ctx_info]
             else:
                 llama_state = "loading" if is_port_in_use(lport) else "starting"
 
@@ -545,7 +556,7 @@ def _collect_status(req_host: str) -> dict:
         "include_free_swap": bool(gen.get("include_free_swap", False)),
         "swap_warn_percent": float(gen.get("swap_warn_percent", 50)),
         "swap_crit_percent": float(gen.get("swap_crit_percent", 80)),
-        "llama": {"pid": llm_pid, "state": llama_state, "active_name": active_name if llm_pid else "", "loaded_model": loaded_model, "is_router": is_router, "port": lport, "ctx_info": ctx_info, "router_models": router_models},
+        "llama": {"pid": llm_pid, "state": llama_state, "active_name": ("Router Mode" if is_router else (active_name or loaded_model)) if (llm_pid or port_up) else "", "loaded_model": loaded_model, "loaded_models": loaded_models, "is_router": is_router, "port": lport, "ctx_info": ctx_info, "router_models": router_models},
         "models": _list_models(cfg),
         "services": svcs,
         "download": dl,
@@ -738,7 +749,7 @@ class LLMWebHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/llama/start-router":
             _stop_detached(state_dir / "llama.pid")
-            (state_dir / "active.txt").write_text("Router Mode\n", encoding="utf-8")
+            (state_dir / "active.txt").write_text("ROUTER\n", encoding="utf-8")
             ok, msg = _spawn_detached([_resolve_bin("llm-router")], state_dir / "llama.pid", state_dir / "llama.log")
             self._send_json(200 if ok else 500, {"ok": ok, "message": msg})
             return

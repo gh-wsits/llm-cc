@@ -105,6 +105,7 @@ Each model folder stores its own shell-compatible `model.conf` file. Selecting a
   * **Free (Light Grey):** Remaining fast physical memory available before the kernel starts swapping.
   * **Reserve (Dark Grey):** Hardware/OS-reserved RAM (`MemTotal - GTT limit`) kept aside so your desktop stays responsive.
   * **Swap (Orange/Red):** Appears dynamically in the bar as soon as active swap is used—serving as an early visual warning before an Out-Of-Memory (OOM) kill occurs.
+* **Model & KV Context Bar (Single & Multi-Model Router Telemetry):** Displays each loaded model's VRAM breakdown (**Model Weights**, **Active KV Context Tokens**, and **Pre-allocated Free KV Cache**). When multiple models are loaded simultaneously in Router Mode (`router_models_max > 1`, e.g. for agent workflows), each loaded model gets its own stacked bar and live token counter.
 
 ### 4. Companion Services & Live Logs
 

@@ -241,122 +241,145 @@ class TelemetryMixin:
             tt_lines.append(f"Swap: {format_bytes(st['swap_used'])} / {format_bytes(st['swap_total'])}")
         self.mem_da.set_tooltip_text("\n".join(tt_lines))
 
-    def _on_draw_context(self, widget: Gtk.DrawingArea, cr):
-        w = widget.get_allocated_width()
-        h = widget.get_allocated_height()
-        if w <= 2 or h <= 2:
-            return False
-        info = getattr(self, "_ctx_info", None)
-        if not info:
-            cr.set_source_rgba(0.5, 0.5, 0.5, 0.10)
-            cr.rectangle(0, 0, w, h)
-            cr.fill()
-            return False
-
-        weights = max(0, int(info.get("weights_bytes", 0)))
-        gpu_used = max(weights, int(self.mem_stats.get("gpu_used", 0)))
-        kv_total = max(0, gpu_used - weights)
-        n_ctx = max(1, int(info.get("n_ctx", 1)))
-        used_tok = max(0, min(n_ctx, int(info.get("used_tokens", 0))))
-        kv_used = int(kv_total * (used_tok / n_ctx))
-        kv_free = max(0, kv_total - kv_used)
-        total = max(1, weights + kv_used + kv_free)
-
-        x = 0.0
-        for val, rgba in (
-            (weights, (0.57, 0.25, 0.67, 0.90)),  # Purple: Model weights
-            (kv_used, (0.16, 0.63, 0.60, 0.95)),  # Teal: Active KV context tokens
-            (kv_free, (0.57, 0.25, 0.67, 0.28)),  # Light purple: Pre-allocated free KV cache
-        ):
-            if val <= 0:
-                continue
-            seg_w = max(3.0, (val / total) * w) if val == kv_used else (val / total) * w
-            cr.set_source_rgba(*rgba)
-            cr.rectangle(x, 0, seg_w, h)
-            cr.fill()
-            x += seg_w
-        return False
-
-    def _update_context_bar(self):
-        info = getattr(self, "_ctx_info", None)
-        if not info:
-            self.lbl_ctx_header.set_sensitive(False)
-            self.lbl_ctx_legend.set_sensitive(False)
-            self.lbl_ctx_legend.set_text("No model loaded")
-            self.ctx_da.set_tooltip_text("Start a model or load one in Router mode to inspect VRAM breakdown (weights vs. KV cache) and context usage.")
-            self.ctx_da.queue_draw()
-            return
-
-        self.lbl_ctx_header.set_sensitive(True)
-        self.lbl_ctx_legend.set_sensitive(True)
+    def _ctx_breakdown(self, info: dict) -> tuple[int, int, int, int, int, float]:
         mname = info["model"]
         rmem = getattr(self, "_router_model_mem", {})
         if mname in rmem and rmem[mname]["weights"] > 0:
             weights = rmem[mname]["weights"]
             kv_total = max(0, rmem[mname]["context"] + rmem[mname]["compute"])
         else:
-            weights = info["weights_bytes"]
+            weights = max(0, int(info.get("weights_bytes", 0)))
             gpu_used = max(weights, int(self.mem_stats.get("gpu_used", 0)))
             kv_total = max(0, gpu_used - weights)
-        used_tok = info["used_tokens"]
-        n_ctx = max(1, info["n_ctx"])
-        slots_cnt = info.get("slots_count", 1)
+        n_ctx = max(1, int(info.get("n_ctx", 1)))
+        used_tok = max(0, min(n_ctx, int(info.get("used_tokens", 0))))
         pct = (used_tok / n_ctx) * 100.0
         kv_used = int(kv_total * (used_tok / n_ctx))
         kv_free = max(0, kv_total - kv_used)
-        self.lbl_ctx_legend.set_markup(
+        return weights, kv_used, kv_free, used_tok, n_ctx, pct
+
+    def _draw_single_ctx_bar(self, widget: Gtk.DrawingArea, cr, info: dict | None):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        if w <= 2 or h <= 2:
+            return False
+        if not info:
+            cr.set_source_rgba(0.5, 0.5, 0.5, 0.10); cr.rectangle(0, 0, w, h); cr.fill()
+            return False
+        weights, kv_used, kv_free, _, _, _ = self._ctx_breakdown(info)
+        total = max(1, weights + kv_used + kv_free)
+        cr.set_source_rgba(0.5, 0.5, 0.5, 0.14); cr.rectangle(0, 0, w, h); cr.fill()
+        x = 0.0
+        for val, rgba in ((weights, (0.57, 0.25, 0.67, 0.90)), (kv_used, (0.16, 0.63, 0.60, 0.95)), (kv_free, (0.57, 0.25, 0.67, 0.28))):
+            if val <= 0:
+                continue
+            seg_w = max(3.0, (val / total) * w) if val == kv_used else (val / total) * w
+            cr.set_source_rgba(*rgba); cr.rectangle(x, 0, seg_w, h); cr.fill(); x += seg_w
+        return False
+
+    def _on_draw_context(self, widget: Gtk.DrawingArea, cr):
+        items = getattr(self, "_ctx_list", None) or ([self._ctx_info] if getattr(self, "_ctx_info", None) else [])
+        return self._draw_single_ctx_bar(widget, cr, items[0] if items else None)
+
+    def _ensure_extra_ctx_box(self) -> Gtk.Box:
+        box = getattr(self, "_extra_ctx_box", None)
+        if box is None:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            parent = self.lbl_ctx_legend.get_parent()
+            if isinstance(parent, Gtk.Box):
+                parent.pack_start(box, False, False, 2)
+            self._extra_ctx_box = box
+        return box
+
+    def _format_ctx_row(self, info: dict) -> tuple[str, str]:
+        mname = info["model"]
+        weights, kv_used, kv_free, used_tok, n_ctx, pct = self._ctx_breakdown(info)
+        rmem = getattr(self, "_router_model_mem", {})
+        mk = (
             f'<b>{GLib.markup_escape_text(mname)}</b> • '
             f'<span foreground="#8e24aa">■</span> Weights: <b>{format_bytes(weights)}</b>  '
-            f'<span foreground="#00897b">■</span> Context Used: <b>{used_tok:,}</b> / {n_ctx:,} tok ({pct:.1f}%)  '
-            f'<span foreground="#9140ab" alpha="35%">■</span> Free KV Cache: <b>{format_bytes(kv_free)}</b>'
+            f'<span foreground="#00897b">■</span> Context: <b>{used_tok:,}</b> / {n_ctx:,} tok ({pct:.1f}%)  '
+            f'<span foreground="#9140ab" alpha="45%">■</span> Free KV: <b>{format_bytes(kv_free)}</b>'
         )
-        self.ctx_da.set_tooltip_text(
-            f"VRAM Breakdown for {mname}:\n"
-            f"• Model Weights: {format_bytes(weights)}\n"
-            f"• Active KV Context: {used_tok:,} / {n_ctx:,} tokens ({pct:.1f}%, ~{format_bytes(kv_used)})\n"
-            f"• Pre-allocated Free KV Cache: {format_bytes(kv_free)} across {slots_cnt} slot(s)"
-            + (("\n• /models Buffers (" + mname + "): Weights " + format_bytes(rmem[mname]["weights"]) + ", Context " + format_bytes(rmem[mname]["context"]) + ", Compute " + format_bytes(rmem[mname]["compute"])) if mname in rmem else "") + (("\n• All Loaded Router Models (" + str(len([k for k, v in rmem.items() if v.get("effective")])) + "):\n" + "\n".join(f"  - {k}: Weights {format_bytes(v['weights'])}, Context {format_bytes(v['context'])}, Compute {format_bytes(v['compute'])}" for k, v in rmem.items() if v.get("effective"))) if len([k for k, v in rmem.items() if v.get("effective")]) > 1 else "")
-        )
+        tip = "\n".join([
+            f"VRAM Breakdown for {mname}:",
+            f"• Model Weights: {format_bytes(weights)}",
+            f"• Active KV Context: {used_tok:,} / {n_ctx:,} tokens ({pct:.1f}%, ~{format_bytes(kv_used)})",
+            f"• Pre-allocated Free KV Cache: {format_bytes(kv_free)} across {info.get('slots_count', 1)} slot(s)",
+        ])
+        if mname in rmem:
+            tip += f"\n• /models Buffers: Weights {format_bytes(rmem[mname]['weights'])}, Context {format_bytes(rmem[mname]['context'])}, Compute {format_bytes(rmem[mname]['compute'])}"
+        return mk, tip
+
+    def _update_context_bar(self):
+        items = getattr(self, "_ctx_list", None) or ([self._ctx_info] if getattr(self, "_ctx_info", None) else [])
+        extra_box = self._ensure_extra_ctx_box()
+        for ch in list(extra_box.get_children()):
+            extra_box.remove(ch)
+        self.ctx_da.set_size_request(-1, 16)
+        if not items:
+            self.lbl_ctx_header.set_label("Model & KV Context")
+            self.lbl_ctx_header.set_sensitive(False); self.lbl_ctx_legend.set_sensitive(False)
+            self.lbl_ctx_legend.set_text("No model loaded")
+            self.ctx_da.set_tooltip_text("Start a model or load one in Router mode to inspect VRAM breakdown and context usage.")
+            extra_box.hide()
+            self.ctx_da.queue_draw(); return
+
+        self.lbl_ctx_header.set_sensitive(True); self.lbl_ctx_legend.set_sensitive(True)
+        self.lbl_ctx_header.set_label(f"Model & KV Context ({len(items)} models loaded)" if len(items) > 1 else "Model & KV Context")
+        mk0, tip0 = self._format_ctx_row(items[0])
+        self.lbl_ctx_legend.set_markup(mk0)
+        self.ctx_da.set_tooltip_text(tip0)
         self.ctx_da.queue_draw()
 
-    def _poll_model_context_async(self, port: int, model_name: str, is_router: bool):
+        if len(items) > 1:
+            for info in items[1:]:
+                row_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+                da = Gtk.DrawingArea()
+                da.set_size_request(-1, 14)
+                da.connect("draw", self._draw_single_ctx_bar, info)
+                mk, tip = self._format_ctx_row(info)
+                da.set_tooltip_text(tip)
+                lbl = Gtk.Label(xalign=0)
+                lbl.set_markup(mk)
+                row_box.pack_start(da, False, False, 0)
+                row_box.pack_start(lbl, False, False, 0)
+                extra_box.pack_start(row_box, False, False, 0)
+            extra_box.show_all()
+        else:
+            extra_box.hide()
+    def _poll_model_context_async(self, port: int, model_names: list[str], is_router: bool):
         if getattr(self, "_ctx_poll_inflight", False):
             return
         self._ctx_poll_inflight = True
 
         def worker():
-            result = None
-            try:
-                q = f"?model={urllib.parse.quote(model_name)}" if is_router else ""
-                url = "http://127.0.0.1" + f":{port}/slots{q}"
-                with urllib.request.urlopen(url, timeout=1.5) as resp:
-                    slots = json.loads(resp.read().decode("utf-8", errors="replace"))
-                if isinstance(slots, list) and slots:
-                    n_ctx = max(int(s.get("n_ctx", 0)) for s in slots)
-                    used_tok = 0
-                    for s in slots:
-                        pt = int(s.get("n_prompt_tokens", 0))
-                        pc = int(s.get("n_prompt_tokens_cache", 0))
-                        nt_list = s.get("next_token") or []
-                        dec = sum(int(nt.get("n_decoded", 0)) for nt in nt_list if isinstance(nt, dict))
-                        used_tok = max(used_tok, max(pt, pc) + dec)
-                    mdir = self.models_dir / model_name
-                    weights = sum(f.stat().st_size for f in mdir.iterdir() if f.is_file() and f.suffix.lower() == ".gguf") if mdir.exists() else 0
-                    result = {
-                        "model": model_name,
-                        "weights_bytes": weights,
-                        "n_ctx": n_ctx,
-                        "used_tokens": used_tok,
-                        "slots_count": len(slots),
-                    }
-            except Exception:
-                result = None
+            results: list[dict] = []
+            for model_name in model_names:
+                try:
+                    q = f"?model={urllib.parse.quote(model_name)}" if is_router else ""
+                    url = "http://127.0.0.1" + f":{port}/slots{q}"
+                    with urllib.request.urlopen(url, timeout=1.5) as resp:
+                        slots = json.loads(resp.read().decode("utf-8", errors="replace"))
+                    if isinstance(slots, list) and slots:
+                        n_ctx = max(int(s.get("n_ctx", 0)) for s in slots)
+                        used_tok = 0
+                        for s in slots:
+                            pt = int(s.get("n_prompt_tokens", 0))
+                            pc = int(s.get("n_prompt_tokens_cache", 0))
+                            nt_list = s.get("next_token") or []
+                            dec = sum(int(nt.get("n_decoded", 0)) for nt in nt_list if isinstance(nt, dict))
+                            used_tok = max(used_tok, max(pt, pc) + dec)
+                        mdir = self.models_dir / model_name
+                        weights = sum(f.stat().st_size for f in mdir.iterdir() if f.is_file() and f.suffix.lower() == ".gguf") if mdir.exists() else 0
+                        results.append({"model": model_name, "weights_bytes": weights, "n_ctx": n_ctx, "used_tokens": used_tok, "slots_count": len(slots)})
+                except Exception:
+                    pass
 
             def apply_ctx():
                 self._ctx_poll_inflight = False
-                if result is not None:
-                    self._ctx_info = result
-                    self._update_context_bar()
+                self._ctx_list = results
+                self._ctx_info = results[-1] if results else None
+                self._update_context_bar()
                 return False
 
             GLib.idle_add(apply_ctx)
@@ -477,7 +500,8 @@ class TelemetryMixin:
                 self._router_poll_inflight = False
                 if new_states is None:
                     return False
-                if new_states != getattr(self, "_router_model_states", {}):
+                states_changed = new_states != getattr(self, "_router_model_states", {})
+                if states_changed:
                     self._router_model_states = new_states
                     for row in self.models_store:
                         r_st = new_states.get(row[0], "")
@@ -485,6 +509,10 @@ class TelemetryMixin:
                 if new_mem != getattr(self, "_router_model_mem", {}):
                     self._router_model_mem = new_mem
                     self._update_context_bar()
+                if states_changed:
+                    loaded = [m for m, sv in new_states.items() if sv == "loaded"]
+                    if loaded:
+                        self._poll_model_context_async(port, loaded, is_router=True)
                 return False
 
             GLib.idle_add(apply_states)
@@ -496,18 +524,18 @@ class TelemetryMixin:
         self._update_memory_legend()
         self.mem_da.queue_draw()
         if llm_pid is not None:
-            if active_name == "ROUTER":
+            if active_name in ("ROUTER", "Router Mode"):
                 loaded = [m for m, st_val in getattr(self, "_router_model_states", {}).items() if st_val == "loaded"]
                 if loaded:
-                    sel_m = self._get_selected_model_name()
-                    target_m = sel_m if (sel_m and sel_m in loaded) else loaded[-1]
-                    self._poll_model_context_async(port, target_m, is_router=True)
+                    self._poll_model_context_async(port, loaded, is_router=True)
                 else:
+                    self._ctx_list = []
                     self._ctx_info = None
                     self._update_context_bar()
             else:
-                self._poll_model_context_async(port, active_name, is_router=False)
+                self._poll_model_context_async(port, [active_name], is_router=False)
         else:
+            self._ctx_list = []
             self._ctx_info = None
             self._update_context_bar()
 

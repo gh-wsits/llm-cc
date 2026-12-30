@@ -166,7 +166,7 @@ class ModelsUIMixin:
             router_states = getattr(self, "_router_model_states", {})
             if llm_running and active_mode == entry.name:
                 status = "Active"
-            elif llm_running and active_mode == "ROUTER":
+            elif llm_running and active_mode in ("ROUTER", "Router Mode"):
                 r_st = router_states.get(entry.name, "")
                 status = "Loaded" if r_st == "loaded" else ("Loading…" if r_st == "loading" else "Router")
             else:
@@ -260,7 +260,7 @@ class ModelsUIMixin:
         # Prevent deleting while llama-server is running with this model (or in router mode)
         if is_pid_running(self.state_dir / "llama.pid") is not None:
             act = (self.state_dir / "active.txt").read_text(encoding="utf-8").strip() if (self.state_dir / "active.txt").exists() else ""
-            if act in (name, "ROUTER"):
+            if act in (name, "ROUTER", "Router Mode"):
                 warn = Gtk.MessageDialog(
                     transient_for=self.window,
                     flags=Gtk.DialogFlags.MODAL, use_header_bar=True,
@@ -331,7 +331,7 @@ class ModelsUIMixin:
 
     def _on_start_router(self, *_):
         act_f = self.state_dir / "active.txt"
-        if is_pid_running(self.state_dir / "llama.pid") is not None and act_f.exists() and act_f.read_text(encoding="utf-8").strip() == "ROUTER":
+        if is_pid_running(self.state_dir / "llama.pid") is not None and act_f.exists() and act_f.read_text(encoding="utf-8").strip() in ("ROUTER", "Router Mode"):
             return
         self._on_stop_llm()
         port = int(self.llama_cfg.get("port", 8080))
@@ -364,11 +364,11 @@ class ModelsUIMixin:
 
         if llm_pid is not None:
             self.lbl_llm_status.set_text(f"LLM: Running ({active_name}) • :{port}")
-            stop_txt = "Stop Router" if active_name == "ROUTER" else f"Stop {active_name}"
+            stop_txt = "Stop Router" if active_name in ("ROUTER", "Router Mode") else f"Stop {active_name}"
             btn_stop.set_label(stop_txt)
             btn_stop.set_tooltip_text(stop_txt)
             btn_stop.set_sensitive(True)
-            if active_name == "ROUTER":
+            if active_name in ("ROUTER", "Router Mode"):
                 btn_router.get_style_context().add_class("active-mode-btn")
                 btn_router.set_sensitive(False)
                 btn_single.set_sensitive(bool(sel_name))
@@ -398,7 +398,7 @@ class ModelsUIMixin:
             mname = row[0]
             if llm_running and active_name == mname:
                 new_st = "Active"
-            elif llm_running and active_name == "ROUTER":
+            elif llm_running and active_name in ("ROUTER", "Router Mode"):
                 r_st = router_states.get(mname, "")
                 new_st = "Loaded" if r_st == "loaded" else ("Loading…" if r_st == "loading" else "Router")
             else:
