@@ -14,6 +14,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk
 
 import sys
+import shutil
 if "llm_config" in sys.modules:
     llm_config = sys.modules["llm_config"]
 else:
@@ -40,7 +41,7 @@ expand_cmd = llm_config.expand
 is_port_in_use = llm_config.is_port_in_use
 is_pid_running = llm_config.is_pid_running
 
-_sysinfo = llm_config.load_share_module("llm-sysinfo.py", "llm_sysinfo")
+_sysinfo = llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py")
 format_bytes = _sysinfo.format_bytes
 read_memory_stats = _sysinfo.read_memory_stats
 

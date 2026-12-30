@@ -14,6 +14,7 @@ import urllib.request
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, GObject, Gtk
+import sys
 
 def _hf_headers() -> dict[str, str]:
     headers = {"User-Agent": "llm-cc/2.0"}
@@ -38,7 +39,21 @@ def _urlopen_hf(req_url: str, timeout: int = 15):
             return urllib.request.urlopen(urllib.request.Request(req_url, headers=anon_headers), timeout=timeout)
         raise
 
-_fmt_bytes = llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py").format_bytes
+def _load_sysinfo():
+    import importlib.util, sys
+    if "llm_config" in sys.modules:
+        return sys.modules["llm_config"].load_share_module("llm_sysinfo", "llm-sysinfo.py")
+    for c in (Path(__file__).resolve().parent / "llm-sysinfo.py", Path.home() / ".local/share/llm-cc/llm-sysinfo.py", Path("/usr/local/share/llm-cc/llm-sysinfo.py"), Path("/usr/share/llm-cc/llm-sysinfo.py")):
+        if c.exists():
+            spec = importlib.util.spec_from_file_location("llm_sysinfo", str(c))
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["llm_sysinfo"] = mod
+            spec.loader.exec_module(mod)
+            return mod
+    raise FileNotFoundError("llm-sysinfo.py not found")
+
+_sysinfo = _load_sysinfo()
+_fmt_bytes = _sysinfo.format_bytes
 
 class ModelDownloadDialog(Gtk.Dialog):
     def __init__(self, parent_win: Gtk.Window, models_dir: Path, llama_cfg: dict, on_complete):
@@ -114,7 +129,7 @@ class ModelDownloadDialog(Gtk.Dialog):
         self.show_all()
 
     def _read_free_mem_summary(self) -> tuple[str, int]:
-        return llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py").get_free_memory_summary()
+        return _sysinfo.get_free_memory_summary()
 
     def _update_fit_summary(self):
         if not hasattr(self, "lbl_fit_summary"):

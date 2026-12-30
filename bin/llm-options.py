@@ -10,6 +10,7 @@ import sys
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
+import tomllib
 
 def _load_autostart():
     if "llm_autostart" in sys.modules:
@@ -234,6 +235,8 @@ class LLMOptionsDialog(OptionsServicesMixin):
         self.btn_as_remove.get_style_context().add_class("destructive-action")
         self._bind_help(self.btn_as_remove, "Remove Service", "Stops llm-cc --web, disables autostart, and deletes the user-space service/autostart file. Running AI backends are not affected and are automatically re-detected next time.")
         self.btn_as_remove.connect("clicked", lambda *_: self._run_autostart_btn("remove"))
+        self.btn_as_linger.set_no_show_all(True)
+        self.btn_as_toggle.set_no_show_all(True)
         for b in (self.btn_as_install, self.btn_as_linger, self.btn_as_toggle, self.btn_as_remove):
             hdr_box.pack_start(b, False, False, 0)
         g.attach(hdr_box, 0, r, 2, 1); r += 1

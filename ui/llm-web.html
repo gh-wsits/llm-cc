@@ -429,6 +429,7 @@ function renderAutostartBox(as) {
   bLinger.style.display = (as.backend === 'systemd' && as.can_linger && !as.linger) ? 'inline-block' : 'none';
 }
 async function runAutostartAction(act) {
+  if (act === 'remove' && !confirm('Remove the llm-cc --web background service?\n\nThis will close this Web UI connection. Any running llama-server, companion services, or custom services will keep running untouched and will be automatically re-detected the next time you open llm-cc or llm-cc --web.')) return;
   const msg = document.getElementById('o-as-msg');
   msg.textContent = 'Working…';
   const r = await api('/api/autostart/' + act, {});

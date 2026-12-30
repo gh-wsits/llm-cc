@@ -6,6 +6,7 @@ import importlib.util
 import os
 from pathlib import Path
 import shutil
+import signal
 
 import sys
 if "--web" in sys.argv[1:]:
@@ -33,6 +34,7 @@ if not _CFG_MOD_PATH.exists():
 _loader = importlib.machinery.SourceFileLoader("llm_config", str(_CFG_MOD_PATH))
 _spec = importlib.util.spec_from_file_location("llm_config", str(_CFG_MOD_PATH), loader=_loader)
 import sys
+import subprocess
 llm_config = importlib.util.module_from_spec(_spec)
 sys.modules["llm_config"] = llm_config
 _spec.loader.exec_module(llm_config)

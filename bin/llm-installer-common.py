@@ -9,6 +9,7 @@ import shutil
 
 
 import importlib.machinery
+import sys
 
 def load_llm_config():
     import sys
