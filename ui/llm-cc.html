@@ -10,7 +10,7 @@
     --bg: #16181d; --panel: #1f2229; --panel-2: #262a33; --border: #333844;
     --text: #e6e9ef; --muted: #9aa3b2; --accent: #3b82f6; --green: #22c55e;
     --amber: #f59e0b; --red: #ef4444; --purple: #9333ea;
-    --input-bg: #121418; --log-bg: #101216;
+    --input-bg: #121418; --log-bg: #101216; --radius: 7px;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
@@ -18,13 +18,20 @@
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
   .brand img { width: 26px; height: 26px; }
   .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
-  button:hover { border-color: var(--accent); }
+  button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 12px; cursor: pointer; font-size: 12.5px; font-weight: 500; line-height: 1.25; transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease, transform 0.06s ease; }
+  button:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
+  button:active:not(:disabled) { transform: translateY(1px); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  button.danger { background: rgba(239,68,68,0.12); border-color: var(--red); color: var(--red); font-weight: 500; }
-  button.danger:hover { background: rgba(239,68,68,0.22); }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
-  input, textarea, select { background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-family: inherit; font-size: 13px; width: 100%; }
+  button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }
+  :root[data-btn-style="subtle"] button.primary { background: color-mix(in srgb, var(--accent) 18%, var(--panel-2)); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--text); font-weight: 600; }
+  :root[data-btn-style="subtle"] button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, var(--panel-2)); border-color: var(--accent); filter: none; }
+  button.danger { background: rgba(239,68,68,0.10); border-color: rgba(239,68,68,0.65); color: var(--red); font-weight: 500; }
+  button.danger:hover:not(:disabled) { background: rgba(239,68,68,0.20); border-color: var(--red); }
+  :root[data-btn-style="subtle"] { --red-muted: color-mix(in srgb, var(--red) 62%, var(--muted)); }
+  :root[data-btn-style="subtle"] button.danger { background: color-mix(in srgb, var(--red-muted) 11%, var(--panel-2)); border-color: color-mix(in srgb, var(--red-muted) 42%, var(--border)); color: var(--red-muted); }
+  :root[data-btn-style="subtle"] button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--red-muted) 20%, var(--panel-2)); border-color: var(--red-muted); }
+  button:disabled { opacity: 0.38; cursor: not-allowed; }
+  input, textarea, select { background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 9px; font-family: inherit; font-size: 13px; width: 100%; }
   .bars { padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
   .bar-track { height: 14px; background: rgba(140,145,155,0.18); border-radius: 5px; overflow: hidden; display: flex; border: 1px solid var(--border); }
   .bar-seg { height: 100%; transition: width 0.25s ease; }
@@ -34,20 +41,19 @@
   .main { display: grid; grid-template-columns: minmax(560px, 760px) 1fr; gap: 14px; padding: 14px 18px; height: calc(100vh - 58px); min-height: 540px; }
   @media (max-width: 960px) { .main { grid-template-columns: 1fr; height: auto; } }
   .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: calc(var(--radius) + 1px); padding: 12px; }
   .card h3 { margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
   tr.model-row { cursor: pointer; } tr.model-row:hover { background: rgba(255,255,255,0.04); } tr.model-row.selected { background: rgba(59,130,246,0.18); }
   .form-grid { display: grid; grid-template-columns: 185px 1fr; gap: 7px 12px; align-items: center; margin-top: 8px; }
-  #services-list { display: flex; flex-direction: column; gap: 6px; }
-  .svc-sep { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 6px 2px 2px 2px; padding-top: 6px; border-top: 1px solid var(--border); }
-  .svc-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; gap: 10px; min-width: 0; }
-  .svc-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-  .svc-slot-launch { width: 78px; display: inline-flex; justify-content: flex-end; }
-  .svc-slot-main { width: 72px; }
-  .svc-slot-main button { width: 100%; padding: 4px 8px; }
-  .svc-slot-del { width: 30px; height: 26px; display: inline-flex; align-items: center; justify-content: center; }
+  .svc-table td, .svc-table th { padding: 5px 8px; vertical-align: middle; }
+  .svc-table tr.svc-item:hover { background: rgba(255,255,255,0.03); }
+  .svc-subhdr td { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding-top: 18px; padding-bottom: 6px; background: transparent; }
+  .svc-actions { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
+  .svc-btn-launch { width: 76px; padding: 4px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+  .svc-btn-main { width: 72px; padding: 4px 8px; }
+  .svc-btn-del { width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .log-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   pre#log-box { flex: 1; margin: 0; background: var(--log-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
@@ -256,7 +262,7 @@
     <div id="opt-theme" class="opt-pane opt-pane-box" style="display:none">
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
         <span style="font-size:12px;color:var(--muted)">Active Theme:</span>
-        <select id="o-theme" style="width:auto;min-width:165px" onchange="applyWebTheme(this.value, readCustomThemeInputs())" data-help="Active UI Theme: Choose System (Auto), a built-in palette, or Custom ([ui.custom_theme] in config.toml).">
+        <select id="o-theme" style="width:auto;min-width:165px" onchange="onThemeSelectChange(this.value)" data-help="Active UI Theme: Choose System (Auto), a built-in palette, or Custom ([ui.custom_theme] in config.toml).">
           <option value="system">System (Auto)</option>
           <option value="catppuccin-latte">Catppuccin Latte</option>
           <option value="catppuccin-mocha">Catppuccin Mocha</option>
@@ -265,27 +271,15 @@
           <option value="dracula">Dracula</option>
           <option value="gruvbox-dark">Gruvbox Dark</option>
           <option value="light">Light</option>
+          <option value="muted-dark">Muted Dark (Subtle)</option>
+          <option value="muted-light">Muted Light (Subtle)</option>
           <option value="nord">Nord</option>
           <option value="solarized-dark">Solarized Dark</option>
           <option value="solarized-light">Solarized Light</option>
           <option value="tokyo-night">Tokyo Night</option>
           <option value="custom">Custom (config.toml)</option>
         </select>
-        <span style="font-size:12px;color:var(--muted);margin-left:6px">Clone preset:</span>
-        <select id="ot-preset" style="width:auto;min-width:155px" data-help="Clone Preset: Copies the colors of a built-in theme into the Custom Theme editor below so you can fine-tune individual colors.">
-          <option value="catppuccin-latte">Catppuccin Latte</option>
-          <option value="catppuccin-mocha">Catppuccin Mocha</option>
-          <option value="cool-grey-light">Cool Grey Light</option>
-          <option value="dark">Dark (Default)</option>
-          <option value="dracula">Dracula</option>
-          <option value="gruvbox-dark">Gruvbox Dark</option>
-          <option value="light">Light</option>
-          <option value="nord">Nord</option>
-          <option value="solarized-dark">Solarized Dark</option>
-          <option value="solarized-light">Solarized Light</option>
-          <option value="tokyo-night">Tokyo Night</option>
-        </select>
-        <button style="white-space:nowrap" onclick="clonePresetToCustom(document.getElementById('ot-preset').value)">Clone &amp; Preview</button>
+        <span style="font-size:12px;color:var(--muted)">Editing any control below switches to Custom.</span>
       </div>
       <div id="ot-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px"></div>
     </div>
@@ -326,7 +320,9 @@ const WEB_THEMES = {
   nord: {'--bg':'#2e3440','--panel':'#3b4252','--panel-2':'#434c5e','--border':'#4c566a','--text':'#eceff4','--muted':'#d8dee9','--accent':'#88c0d0','--input-bg':'#292e39','--log-bg':'#242933'},
   dracula: {'--bg':'#282a36','--panel':'#343746','--panel-2':'#44475a','--border':'#6272a4','--text':'#f8f8f2','--muted':'#bd93f9','--accent':'#ff79c6','--input-bg':'#21222c','--log-bg':'#1e1f29'},
   'solarized-light': {'--bg':'#fdf6e3','--panel':'#eee8d5','--panel-2':'#e4decb','--border':'#d3cbb7','--text':'#073642','--muted':'#586e75','--accent':'#268bd2','--input-bg':'#fdf6e3','--log-bg':'#f5efdc'},
-  'solarized-dark': {'--bg':'#002b36','--panel':'#073642','--panel-2':'#0d4654','--border':'#1c5866','--text':'#eee8d5','--muted':'#93a1a1','--accent':'#268bd2','--input-bg':'#00212b','--log-bg':'#001e27'}
+  'solarized-dark': {'--bg':'#002b36','--panel':'#073642','--panel-2':'#0d4654','--border':'#1c5866','--text':'#eee8d5','--muted':'#93a1a1','--accent':'#268bd2','--input-bg':'#00212b','--log-bg':'#001e27'},
+  'muted-dark': {'--bg':'#181a1f','--panel':'#20232a','--panel-2':'#282c35','--border':'#343946','--text':'#dde1e8','--muted':'#8e96a4','--accent':'#607592','--input-bg':'#14161b','--log-bg':'#111318','--radius':'7px','button_style':'subtle'},
+  'muted-light': {'--bg':'#eceef2','--panel':'#f8f9fb','--panel-2':'#e4e7ed','--border':'#cfd5df','--text':'#222730','--muted':'#5d6675','--accent':'#4d627e','--input-bg':'#ffffff','--log-bg':'#f1f3f6','--radius':'7px','button_style':'subtle'}
 };
 let activeThemeChoice = localStorage.getItem('llm_web_theme') || 'system';
 function applyWebTheme(choice, customMap = {}) {
@@ -338,12 +334,15 @@ function applyWebTheme(choice, customMap = {}) {
   const base = Object.assign({}, WEB_THEMES[resolved] || WEB_THEMES.dark);
   if (resolved === 'custom' && customMap && typeof customMap === 'object') {
     for (const [k, v] of Object.entries(customMap)) {
-      const cssKey = k.startsWith('--') ? k : '--' + k.replace(/_/g, '-');
-      if (v) base[cssKey] = String(v);
+      if (!v) continue;
+      if (k === 'button_style') base.button_style = String(v);
+      else if (k === 'radius') base['--radius'] = String(v).endsWith('px') ? String(v) : (parseInt(v, 10) || 7) + 'px';
+      else base[k.startsWith('--') ? k : '--' + k.replace(/_/g, '-')] = String(v);
     }
   }
   const root = document.documentElement.style;
-  for (const [k, v] of Object.entries(base)) root.setProperty(k, v);
+  for (const [k, v] of Object.entries(base)) { if (k.startsWith('--')) root.setProperty(k, v); }
+  document.documentElement.dataset.btnStyle = base.button_style || 'solid';
 }
 applyWebTheme(activeThemeChoice);
 if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (activeThemeChoice === 'system') applyWebTheme('system'); });
@@ -372,9 +371,32 @@ function buildThemeEditor(customMap = {}) {
         <input type="text" id="ot-t-${key}" value="${esc(val)}" oninput="onCustomHexInput('${key}', this.value)" style="font-family:monospace;font-size:12px">
       </div>
     </div>`;
-  }).join('');
+  }).join('') + `<div style="display:flex;flex-direction:column;gap:3px" data-help="Corner Radius: Border roundness in pixels (0–14px)."><span style="font-size:11px;color:var(--muted)">Corner Radius (${parseInt((customMap&&customMap.radius)||'7',10)}px)</span><input type="range" id="ot-radius" min="0" max="14" value="${parseInt((customMap&&customMap.radius)||'7',10)}" oninput="const v=this.value;ensureCustomFromActive();const el=document.getElementById('ot-radius');el.value=v;el.previousElementSibling.textContent='Corner Radius ('+v+'px)';applyWebTheme('custom',readCustomThemeInputs())" style="padding:0;height:30px;cursor:pointer"></div><div style="display:flex;flex-direction:column;gap:3px" data-help="Button Style: Solid Accent vs. Subtle Tinted."><span style="font-size:11px;color:var(--muted)">Button Style</span><select id="ot-btn-style" onchange="const v=this.value;ensureCustomFromActive();document.getElementById('ot-btn-style').value=v;applyWebTheme('custom',readCustomThemeInputs())"><option value="solid" ${((customMap&&customMap.button_style)||'solid')==='solid'?'selected':''}>Solid Accent</option><option value="subtle" ${((customMap&&customMap.button_style)||'solid')==='subtle'?'selected':''}>Subtle Tinted</option></select></div>`;
+}
+function snapshotCurrentTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const mapped = {};
+  for (const [key] of THEME_FIELDS) {
+    const v = cs.getPropertyValue('--' + key.replace(/_/g, '-')).trim();
+    if (v) mapped[key] = v;
+  }
+  mapped.radius = (cs.getPropertyValue('--radius').trim() || '7px');
+  mapped.button_style = document.documentElement.dataset.btnStyle || 'solid';
+  return mapped;
+}
+function onThemeSelectChange(val) {
+  applyWebTheme(val, readCustomThemeInputs());
+  if (val !== 'custom') buildThemeEditor(snapshotCurrentTheme());
+}
+function ensureCustomFromActive() {
+  const sel = document.getElementById('o-theme');
+  if (!sel || sel.value === 'custom') return;
+  const snap = snapshotCurrentTheme();
+  buildThemeEditor(snap);
+  sel.value = 'custom';
 }
 function onCustomColorInput(key, hex) {
+  ensureCustomFromActive();
   const t = document.getElementById('ot-t-' + key);
   if (t) t.value = hex;
   document.getElementById('o-theme').value = 'custom';
@@ -382,6 +404,7 @@ function onCustomColorInput(key, hex) {
 }
 function onCustomHexInput(key, hex) {
   if (/^#[0-9a-fA-F]{6}$/.test(hex.trim())) {
+    ensureCustomFromActive();
     const c = document.getElementById('ot-c-' + key);
     if (c) c.value = hex.trim();
     document.getElementById('o-theme').value = 'custom';
@@ -394,6 +417,7 @@ function clonePresetToCustom(presetName) {
   for (const [key] of THEME_FIELDS) {
     mapped[key] = base['--' + key.replace(/_/g, '-')] || '#888888';
   }
+  mapped.radius = base['--radius'] || '7px'; mapped.button_style = base.button_style || 'solid';
   buildThemeEditor(mapped);
   document.getElementById('o-theme').value = 'custom';
   applyWebTheme('custom', mapped);
@@ -404,6 +428,10 @@ function readCustomThemeInputs() {
     const el = document.getElementById('ot-t-' + key);
     if (el && el.value.trim()) out[key] = el.value.trim();
   }
+  const rEl = document.getElementById('ot-radius');
+  if (rEl) out.radius = rEl.value + 'px';
+  const bEl = document.getElementById('ot-btn-style');
+  if (bEl) out.button_style = bEl.value;
   return out;
 }
 function renderAutostartBox(as) {
@@ -547,40 +575,21 @@ function renderModels(st) {
 function renderServices(st) {
   const lt = String.fromCharCode(60);
   const builtinOrder = ["whisper", "tts", "searxng", "webui"];
-  const visibleBuiltins = st.services
-    .filter(s => !s.custom && s.enabled)
-    .sort((a, b) => {
-      const ia = builtinOrder.indexOf(a.key), ib = builtinOrder.indexOf(b.key);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
+  const visibleBuiltins = st.services.filter(s => !s.custom && s.enabled).sort((a, b) => (builtinOrder.indexOf(a.key) === -1 ? 99 : builtinOrder.indexOf(a.key)) - (builtinOrder.indexOf(b.key) === -1 ? 99 : builtinOrder.indexOf(b.key)));
   const customSvcs = st.services.filter(s => s.custom);
   const renderRow = s => {
-    const canInstall = !s.custom && !s.installed;
-    const canDelete = !s.pid && (s.custom || s.installed);
-    const launchHtml = (s.url && s.status === "ready")
-      ? `${lt}a href="${esc(s.url)}" target="_blank" style="text-decoration:none;width:100%">${lt}button style="width:100%;padding:4px 8px">${lt}svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-1px;margin-right:4px">${lt}path d="M9 2v2h2.59L6.29 9.29l1.42 1.42L13 5.41V8h2V2H9zM3 4c-1.1 0-2 .9-2 2v7c0 1.1.9 2 2 2h7c1.1 0 2-.9 2-2V9h-2v4H3V6h4V4H3z"/>${lt}/svg>Launch${lt}/button>${lt}/a>`
-      : "";
-    const mainHtml = canInstall
-      ? `${lt}button class="primary" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install${lt}/button>`
-      : `${lt}button class="${s.pid ? "danger" : "primary"}" ${!s.enabled ? "disabled" : ""} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid ? "Stop" : "Start"}${lt}/button>`;
+    const canInstall = !s.custom && !s.installed, canLaunch = Boolean(s.url && s.status === "ready"), canDelete = !s.pid && (s.custom || s.installed);
+    const launchIcon = `${lt}svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor">${lt}path d="M9 2v2h2.59L6.29 9.29l1.42 1.42L13 5.41V8h2V2H9zM3 4c-1.1 0-2 .9-2 2v7c0 1.1.9 2 2 2h7c1.1 0 2-.9 2-2V9h-2v4H3V6h4V4H3z"/>${lt}/svg>`;
+    const launchHtml = canLaunch ? `${lt}a href="${esc(s.url)}" target="_blank" style="text-decoration:none">${lt}button class="svc-btn-launch" title="Open ${esc(s.label)}">${launchIcon}Launch${lt}/button>${lt}/a>` : `${lt}button class="svc-btn-launch" disabled title="Available once running">${launchIcon}Launch${lt}/button>`;
+    const mainHtml = canInstall ? `${lt}button class="primary svc-btn-main" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install${lt}/button>` : `${lt}button class="${s.pid ? "danger" : "primary"} svc-btn-main" ${!s.enabled ? "disabled" : ""} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid ? "Stop" : "Start"}${lt}/button>`;
     const delTitle = s.custom ? `Remove ${esc(s.label)}` : `Uninstall ${esc(s.label)}`;
-    const delHtml = canDelete
-      ? `${lt}button class="danger" style="width:100%;height:100%;padding:0;display:inline-flex;align-items:center;justify-content:center" title="${delTitle}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')">${lt}svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">${lt}path d="M6 1v1H2v2h12V2h-4V1H6zm-3 4v9c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V5H3zm3 2h1v6H6V7zm3 0h1v6H9V7z"/>${lt}/svg>${lt}/button>`
-      : "";
-    return `${lt}div class="svc-row" title="${esc(s.label)} (Port ${s.port || "—"})">
-      ${lt}div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${lt}span class="dot st-${esc(s.status)}">${lt}/span>${lt}b>${esc(s.label)}${lt}/b> ${lt}small style="color:var(--muted)">:${s.port || "—"}${lt}/small>${lt}/div>
-      ${lt}div class="svc-actions">
-        ${lt}span class="svc-slot-launch">${launchHtml}${lt}/span>
-        ${lt}span class="svc-slot-main">${mainHtml}${lt}/span>
-        ${lt}span class="svc-slot-del">${delHtml}${lt}/span>
-      ${lt}/div>
-    ${lt}/div>`;
+    const delHtml = `${lt}button class="danger svc-btn-del" ${canDelete ? "" : "disabled"} title="${delTitle}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')">${lt}svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">${lt}path d="M6 1v1H2v2h12V2h-4V1H6zm-3 4v9c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V5H3zm3 2h1v6H6V7zm3 0h1v6H9V7z"/>${lt}/svg>${lt}/button>`;
+    return `${lt}tr class="svc-item">${lt}td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.label)}">${lt}span class="dot st-${esc(s.status)}">${lt}/span>${lt}b>${esc(s.label)}${lt}/b>${lt}/td>${lt}td style="color:var(--muted);width:68px">${s.port || "—"}${lt}/td>${lt}td style="text-align:right;white-space:nowrap">${lt}div class="svc-actions">${launchHtml}${mainHtml}${delHtml}${lt}/div>${lt}/td>${lt}/tr>`;
   };
-  let out = visibleBuiltins.map(renderRow).join("");
-  if (customSvcs.length) {
-    out += `${lt}div class="svc-sep">Custom Services${lt}/div>` + customSvcs.map(renderRow).join("");
-  }
-  document.getElementById("services-list").innerHTML = out || `${lt}div style="color:var(--muted);font-size:13px">No active companion services enabled${lt}/div>`;
+  if (!visibleBuiltins.length && !customSvcs.length) { document.getElementById("services-list").innerHTML = `${lt}div style="color:var(--muted);font-size:13px">No active companion services enabled${lt}/div>`; return; }
+  let rows = visibleBuiltins.map(renderRow).join("");
+  if (customSvcs.length) rows += `${lt}tr class="svc-subhdr">${lt}td colspan="3">Custom Services${lt}/td>${lt}/tr>` + customSvcs.map(renderRow).join("");
+  document.getElementById("services-list").innerHTML = `${lt}table class="svc-table">${lt}thead>${lt}tr>${lt}th>Service${lt}/th>${lt}th>Port${lt}/th>${lt}th style="text-align:right">Actions${lt}/th>${lt}/tr>${lt}/thead>${lt}tbody>${rows}${lt}/tbody>${lt}/table>`;
 }
 async function toggleFreeSwap(val) { await api('/api/general/include-free-swap', { value: val }); poll(); }
 
@@ -826,10 +835,10 @@ async function poll() {
     const r = await api('/api/status');
     if (!r.ok) return;
     const st = r.data; lastStatus = st;
-    if (st.cfg && st.cfg.web && document.getElementById('opt-modal').style.display !== 'flex') applyWebTheme(st.cfg.web.theme || 'system', st.cfg.web.custom_theme || {});
+    const uiCfg = st.cfg && (st.cfg.ui || st.cfg.web); if (uiCfg && document.getElementById('opt-modal').style.display !== 'flex') applyWebTheme(uiCfg.theme || 'system', uiCfg.custom_theme || {});
     const isLocal = ['127.0.0.1','localhost','::1'].includes(location.hostname);
-    document.getElementById('warn-banner').style.display = (!isLocal && !st.web.token_protected) ? 'flex' : 'none';
-    document.getElementById('btn-logout').style.display = st.web.token_protected ? 'inline-block' : 'none';
+    document.getElementById('warn-banner').style.display = (!isLocal && !(st.ui || st.web || {}).token_protected) ? 'flex' : 'none';
+    document.getElementById('btn-logout').style.display = (st.ui || st.web || {}).token_protected ? 'inline-block' : 'none';
     const hdrEl = document.getElementById('hdr-status'), lMods = st.llama.loaded_models || [];
     const lRunning = Boolean(st.llama.pid || st.llama.state !== 'stopped');
     const hdrLabel = lRunning ? `${st.llama.is_router ? (lMods.length > 1 ? 'Router: ' + lMods.length + ' models' : (st.llama.loaded_model ? 'Router: ' + st.llama.loaded_model : st.llama.active_name)) : st.llama.active_name} (${st.llama.state})` : 'Idle';
@@ -971,7 +980,7 @@ async function openOptionsModal() {
   document.getElementById('o-br-lbl').value = g.browser_label || '';
   document.getElementById('o-br-url').value = g.browser_url || '';
   document.getElementById('o-theme').value = (w.theme || 'system').toLowerCase();
-  buildThemeEditor(w.custom_theme || {});
+  buildThemeEditor((w.theme && w.theme !== 'custom') ? snapshotCurrentTheme() : (w.custom_theme || {}));
   document.getElementById('o-l-bin').value = l.binary || 'llama-server';
   document.getElementById('o-l-host').value = l.host || '0.0.0.0';
   document.getElementById('o-l-port').value = l.port ?? 8080;
@@ -1029,7 +1038,7 @@ async function saveOptionsModal() {
     `port = ${+document.getElementById('o-w-port').value || 8099}`,
     `token = ${q(document.getElementById('o-w-tok').value.trim())}`,
     `theme = ${q(document.getElementById('o-theme').value || 'system')}`,
-    ...(() => { const ct = readCustomThemeInputs(); return (document.getElementById('o-theme').value === 'custom' || (c.web && c.web.custom_theme && Object.keys(c.web.custom_theme).length)) && Object.keys(ct).length ? ['', '[ui.custom_theme]', ...Object.entries(ct).map(([k, v]) => `${k} = ${q(v)}`)] : []; })(),
+    ...(() => { const ct = readCustomThemeInputs(); return (document.getElementById('o-theme').value === 'custom' || ((c.ui || c.web) && (c.ui || c.web).custom_theme && Object.keys((c.ui || c.web).custom_theme).length)) && Object.keys(ct).length ? ['', '[ui.custom_theme]', ...Object.entries(ct).map(([k, v]) => `${k} = ${q(v)}`)] : []; })(),
     '', '[llama]',
     `binary = ${q(document.getElementById('o-l-bin').value.trim())}`,
     `host = ${q(document.getElementById('o-l-host').value.trim() || '0.0.0.0')}`,
