@@ -54,18 +54,24 @@
   .svc-btn-launch { width: 76px; padding: 4px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
   .svc-btn-main { width: 72px; padding: 4px 8px; }
   .svc-btn-del { width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-  .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-  .log-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  pre#log-box { flex: 1; margin: 0; background: var(--log-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
+  .log-tabs { display: flex; gap: 0; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; padding-bottom: 0; }
+  .log-tabs button { padding: 4px 9px; font-size: 11.5px; border-radius: var(--radius) var(--radius) 0 0; border-bottom-color: transparent; background: transparent; color: var(--muted); margin-bottom: -1px; margin-left: -1px; }
+  .log-tabs button:first-child { margin-left: 0; }
+  .log-tabs button.active { position: relative; z-index: 1; }
+  .log-tabs button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--panel-2) 65%, transparent); border-color: var(--border); border-bottom-color: transparent; }
+  .log-tabs button.active { background: var(--panel-2); border-color: var(--border); border-bottom-color: var(--panel-2); color: var(--text); font-weight: 600; box-shadow: inset 0 2px 0 var(--accent); }
+  #log-tabs { margin-bottom: 0; border-bottom: none; }
+  #log-tabs button.active { background: var(--log-bg); border-bottom-color: var(--log-bg); }
+  pre#log-box { flex: 1; margin: 0; background: var(--log-bg); border: 1px solid var(--border); border-radius: 0 var(--radius) var(--radius) var(--radius); padding: 10px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 300px; }
   .banner { background: rgba(245,158,11,0.15); border-bottom: 1px solid var(--amber); padding: 8px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
   .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
-  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; width: min(640px, 100%); max-height: 88vh; overflow-y: auto; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); padding: 18px; width: min(640px, 100%); max-height: 88vh; overflow-y: auto; }
   .opt-pane-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 10px; }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="/logo.svg" alt=""><span>LLM Control Center <small style="color:var(--muted);font-weight:400">(Web)</small></span><span id="hdr-status" style="margin-left:14px;display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--panel-2);color:var(--muted)"><span class="dot st-starting"></span>Connecting…</span></div>
+  <div class="brand"><img src="/logo.svg" alt=""><span>LLM Control Center <small style="color:var(--muted);font-weight:400">(Web)</small></span><span id="hdr-status" style="margin-left:14px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--radius);font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--panel-2);color:var(--muted)"><span class="dot st-starting"></span>Connecting…</span></div>
   <div class="toolbar">
     <button onclick="openOptionsModal()">Options…</button><button onclick="openConfigModal()">Edit config.toml…</button>
     <button id="btn-logout" style="display:none" onclick="doLogout()">Lock / Logout</button>
@@ -96,11 +102,11 @@
       </details>
     </div>
     <div class="card">
-      <h3><span>Model Control</span><span id="llama-badge">Stopped</span></h3>
+      <h3><span>Llama-Server Control</span><span id="llama-badge">Stopped</span></h3>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="primary" id="btn-start-router" onclick="startRouter()">Start Router</button>
         <button id="btn-start-single" onclick="startSingle()">Start Model</button>
-        <button class="danger" id="btn-stop-llm" style="margin-left:auto" disabled onclick="stopLlm()">Stop Model</button>
+        <button class="danger" id="btn-stop-llm" style="margin-left:auto" disabled onclick="stopLlm()">Stop Server</button>
       </div>
     </div>
     <div class="card">
@@ -808,8 +814,14 @@ async function saveConfig() {
 }
 
 function renderLogTabs(st) {
-  const tabs = [{key:'llama',label:'llama-server'}].concat(st.services.map(s => ({key:s.key,label:s.label})));
-  document.getElementById('log-tabs').innerHTML = tabs.map(t => `<button class="${t.key===activeLog?'active':''}" onclick="switchLog('${esc(t.key)}')">${esc(t.label)}</button>`).join('');
+  const lt = String.fromCharCode(60);
+  const builtinOrder = ["whisper", "tts", "searxng", "webui"];
+  const visibleBuiltins = st.services
+    .filter(s => !s.custom && s.enabled)
+    .sort((a, b) => (builtinOrder.indexOf(a.key) === -1 ? 99 : builtinOrder.indexOf(a.key)) - (builtinOrder.indexOf(b.key) === -1 ? 99 : builtinOrder.indexOf(b.key)));
+  const customSvcs = st.services.filter(s => s.custom);
+  const tabs = [{key: 'llama', label: 'llama-server'}].concat(visibleBuiltins.map(s => ({key: s.key, label: s.label})), customSvcs.map(s => ({key: s.key, label: s.label})));
+  document.getElementById('log-tabs').innerHTML = tabs.map(t => `${lt}button class="${t.key===activeLog?'active':''}" onclick="switchLog('${esc(t.key)}')">${esc(t.label)}${lt}/button>`).join('');
 }
 function switchLog(key) { activeLog = key; document.getElementById('log-box').textContent = logBuffers[key] || ''; pollLog(); }
 function jumpLogBottom() { const b = document.getElementById('log-box'); b.scrollTop = b.scrollHeight; }
@@ -847,9 +859,7 @@ async function poll() {
     hdrEl.style.color = hdrCol; hdrEl.style.borderColor = hdrCol; hdrEl.style.background = hdrBg;
     hdrEl.innerHTML = `<span class="dot st-${esc(lRunning ? st.llama.state : 'stopped')}"></span>${esc(hdrLabel)}`;
     document.getElementById('llama-badge').innerHTML = `<span class="dot st-${esc(st.llama.state)}"></span>${esc(st.llama.state)}`;
-    const stopBtn = document.getElementById('btn-stop-llm');
-    stopBtn.disabled = !st.llama.pid;
-    stopBtn.textContent = !st.llama.pid ? 'Stop Model' : (st.llama.is_router ? 'Stop Router' : ('Stop ' + (st.llama.active_name || 'Model')));
+    document.getElementById('btn-stop-llm').disabled = !st.llama.pid;
     document.getElementById('btn-start-single').disabled = !selectedModel;
     const dl = st.download;
     document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
