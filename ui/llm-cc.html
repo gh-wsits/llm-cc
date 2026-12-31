@@ -154,7 +154,7 @@
     </div>
     <div id="hf-results" style="margin-top:10px"></div>
     <div id="hf-prog-wrap" style="margin-top:10px;display:none">
-      <div style="height:8px;background:#101216;border:1px solid var(--border);border-radius:99px;overflow:hidden;margin-bottom:4px"><div id="hf-prog-bar" style="height:100%;width:0%;background:var(--accent);transition:width .2s"></div></div>
+      <div style="height:8px;background:var(--log-bg);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:4px"><div id="hf-prog-bar" style="height:100%;width:0%;background:var(--accent);transition:width .2s"></div></div>
       <div id="hf-prog" style="color:var(--muted);font-size:12px"></div>
     </div>
     <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
@@ -178,7 +178,7 @@
     <div id="inst-opts" style="display:grid;gap:10px;margin-bottom:10px"></div>
     <div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:10px">
       <div style="font-size:12px;font-weight:600;margin-bottom:4px">Planned Changes on Your System</div>
-      <pre id="inst-plan" style="margin:0;font-size:11px;line-height:1.45;color:#e5e7eb;white-space:pre-wrap"></pre>
+      <pre id="inst-plan" style="margin:0;font-size:11px;line-height:1.45;color:var(--text);white-space:pre-wrap"></pre>
     </div>
     <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="inst-autostart" checked style="width:auto">Start service after installation</label>
     <div style="display:flex;gap:8px;margin-bottom:8px">
@@ -187,7 +187,7 @@
       <button id="btn-inst-close" onclick="closeInstallModal()">Close</button>
     </div>
     <div id="inst-step" style="font-size:12px;color:var(--muted);margin-bottom:6px"></div>
-    <pre id="inst-log" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:8px;max-height:210px;overflow:auto;font-size:11px;white-space:pre-wrap"></pre>
+    <pre id="inst-log" style="background:var(--log-bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:8px;max-height:210px;overflow:auto;font-size:11px;white-space:pre-wrap"></pre>
   </div>
 </div>
 <div id="uninst-modal" class="modal-bg" onclick="if(event.target===this)closeUninstallModal()">
@@ -195,7 +195,7 @@
     <h3 style="margin-top:0;margin-bottom:6px" id="uninst-title">Uninstall Service</h3>
     <p style="margin:0 0 10px 0;font-size:12px;color:var(--muted)">Running instances are stopped automatically. Only paths managed by <code>llm-cc</code> are removed unless opted in below.</p>
     <label id="uninst-data-row" style="display:flex;align-items:flex-start;gap:8px;font-size:13px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="uninst-data" onchange="previewUninstall()" style="width:auto;margin-top:2px"><span id="uninst-data-label">Also delete downloaded models / voices / user data</span></label>
-    <div id="uninst-targets" style="background:#101216;border:1px solid var(--border);border-radius:6px;padding:10px;max-height:240px;overflow:auto;font-size:12px;line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">Loading removal plan…</div>
+    <div id="uninst-targets" style="background:var(--log-bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:10px;max-height:240px;overflow:auto;font-size:12px;line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">Loading removal plan…</div>
     <p id="uninst-err" style="color:var(--red);font-size:12px;margin:8px 0 0 0"></p>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
       <button id="btn-uninst-cancel" onclick="closeUninstallModal()">Cancel</button>
@@ -321,7 +321,7 @@ const WEB_THEMES = {
   'gruvbox-dark': {'--bg':'#282828','--panel':'#32302f','--panel-2':'#3c3836','--border':'#504945','--text':'#ebdbb2','--muted':'#a89984','--accent':'#d79921','--input-bg':'#1d2021','--log-bg':'#1d2021'},
   'tokyo-night': {'--bg':'#1a1b26','--panel':'#24283b','--panel-2':'#2f3549','--border':'#414868','--text':'#c0caf5','--muted':'#7aa2f7','--accent':'#7aa2f7','--input-bg':'#16161e','--log-bg':'#15161e'},
   dark: {'--bg':'#16181d','--panel':'#1f2229','--panel-2':'#262a33','--border':'#333844','--text':'#e6e9ef','--muted':'#9aa3b2','--accent':'#3b82f6','--input-bg':'#121418','--log-bg':'#101216'},
-  light: {'--bg':'#f3f4f6','--panel':'#ffffff','--panel-2':'#e5e7eb','--border':'#d1d5db','--text':'#111827','--muted':'#4b5563','--accent':'#2563eb','--input-bg':'#ffffff','--log-bg':'#f9fafb'},
+  light: {'--bg':'#f3f4f6','--panel':'#ffffff','--panel-2':'var(--text)','--border':'#d1d5db','--text':'#111827','--muted':'#4b5563','--accent':'#2563eb','--input-bg':'#ffffff','--log-bg':'#f9fafb'},
   'cool-grey-light': {'--bg':'#e8ebef','--panel':'#f5f7f9','--panel-2':'#e2e6ec','--border':'#cbd2dc','--text':'#1e242c','--muted':'#566070','--accent':'#1580f0','--input-bg':'#ffffff','--log-bg':'#eef1f5'},
   nord: {'--bg':'#2e3440','--panel':'#3b4252','--panel-2':'#434c5e','--border':'#4c566a','--text':'#eceff4','--muted':'#d8dee9','--accent':'#88c0d0','--input-bg':'#292e39','--log-bg':'#242933'},
   dracula: {'--bg':'#282a36','--panel':'#343746','--panel-2':'#44475a','--border':'#6272a4','--text':'#f8f8f2','--muted':'#bd93f9','--accent':'#ff79c6','--input-bg':'#21222c','--log-bg':'#1e1f29'},
@@ -519,7 +519,7 @@ function renderMemory(st) {
     let html = [[m.sys_ram_used,'#3b82f6'],[m.free_ram,'rgba(180,180,185,0.28)'],[m.swap_used,swCol],[freeSwap,'rgba(16,185,129,0.26)']]
       .filter(x => x[0] > 0).map(([v,c]) => `<div class="bar-seg" style="width:${(v/ramPool*leftW).toFixed(2)}%;background:${c}"></div>`).join('');
     if (m.has_gpu && m.gpu_total > 0) {
-      html += `<div style="width:2%;background:#111"></div><div style="width:35%;display:flex;background:rgba(140,145,155,0.18)"><div class="bar-seg" style="width:${Math.min(100,m.gpu_used/m.gpu_total*100).toFixed(2)}%;background:#9333ea"></div></div>`;
+      html += `<div style="width:2%;background:transparent"></div><div style="width:35%;display:flex;background:rgba(140,145,155,0.18)"><div class="bar-seg" style="width:${Math.min(100,m.gpu_used/m.gpu_total*100).toFixed(2)}%;background:#9333ea"></div></div>`;
     }
     tr.innerHTML = html;
   }
@@ -642,20 +642,26 @@ function renderHfFiles(keepInputs = false) {
     folderVal = ((pfx && !base.toLowerCase().includes(pfx.toLowerCase())) ? `${pfx}-${base}` : base).toLowerCase();
     descVal = (pfx ? `${pfx}: ${base}` : base) + (selObjs.some(f => f.is_mmproj) ? ' (Vision)' : '');
   }
-  const availMem = hfData.is_uma ? (hfData.free_ram || 0) : ((hfData.gpu_free || 0) || (hfData.free_ram || 0));
-  const memLabel = hfData.is_uma ? 'Free Unified RAM' : (hfData.gpu_total > 0 ? 'Free VRAM' : 'Free RAM');
-  const fitOk = totBytes === 0 || availMem === 0 || (totBytes * 1.15 <= availMem);
+  const mLive = (lastStatus && lastStatus.memory) ? lastStatus.memory : hfData;
+  const gpuFreeLive = mLive.gpu_free !== undefined ? mLive.gpu_free : Math.max(0, (mLive.gpu_total || 0) - (mLive.gpu_used || 0));
+  const availMem = mLive.is_uma ? (mLive.free_ram || 0) : (gpuFreeLive || (mLive.free_ram || 0));
+  const memLabel = mLive.is_uma ? 'Free Unified RAM' : ((mLive.gpu_total || 0) > 0 ? 'Free VRAM' : 'Free RAM');
+  const fitStatus = (totBytes === 0 || availMem === 0) ? '' : (
+    (totBytes * 1.15 <= availMem) ? `<span style="color:var(--green)">(fits comfortably)</span>` :
+    (totBytes <= availMem) ? `<span style="color:#f59e0b">(tight — reduce ctx or offload)</span>` :
+    `<span style="color:var(--red)">(exceeds free memory)</span>`
+  );
   const arrow = c => hfSortCol === c ? (hfSortAsc ? ' ▲' : ' ▼') : '';
   document.getElementById('hf-results').innerHTML = `
-    <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-bottom:8px">
+    <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px">
       <table style="width:100%;border-collapse:collapse;font-size:12px">
-        <thead><tr style="background:#121418;position:sticky;top:0"><th style="width:64px;cursor:pointer" onclick="toggleHfSort('sel')">Select${arrow('sel')}</th><th style="cursor:pointer" onclick="toggleHfSort('name')">GGUF File${arrow('name')}</th><th style="width:96px;text-align:right;cursor:pointer" onclick="toggleHfSort('size')">Size${arrow('size')}</th></tr></thead>
+        <thead><tr style="background:var(--panel-2);position:sticky;top:0;z-index:1"><th style="width:64px;cursor:pointer" onclick="toggleHfSort('sel')">Select${arrow('sel')}</th><th style="cursor:pointer" onclick="toggleHfSort('name')">GGUF File${arrow('name')}</th><th style="width:96px;text-align:right;cursor:pointer" onclick="toggleHfSort('size')">Size${arrow('size')}</th></tr></thead>
         <tbody>${files.map(f => `<tr style="cursor:pointer" onclick="if(event.target.tagName!=='INPUT')onHfToggle('${esc(f.filename)}',!hfSelected.has('${esc(f.filename)}'))"><td style="text-align:center"><input type="checkbox" ${hfSelected.has(f.filename)?'checked':''} onchange="onHfToggle('${esc(f.filename)}',this.checked)" style="width:auto"></td><td><code>${esc(f.filename)}</code> ${f.is_mmproj?'<small style="color:var(--accent)">[Vision mmproj]</small>':''} ${/-\d{5}-of-\d{5}\.gguf$/i.test(f.filename)?'<small style="color:var(--muted)">[Split]</small>':''}</td><td style="text-align:right;color:var(--muted)">${esc(f.size_human)}</td></tr>`).join('')}</tbody>
       </table>
     </div>
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;margin-bottom:8px;color:var(--muted)">
       <span title="Each folder holds one model (or split set) plus optional vision mmproj">Selected: <b style="color:var(--text)">${selObjs.length}</b> file(s) • Total: <b style="color:var(--text)">${totBytes>0?fmtB(totBytes):'0 B'}</b>${splitCount>1?` • <span style="color:var(--accent)">${splitCount} split shards auto-grouped</span>`:''}</span>
-      <span>${memLabel}: <b>${fmtB(availMem)}</b> ${totBytes>0?(fitOk?'<span style="color:var(--green)">(fits comfortably)</span>':'<span style="color:#f59e0b">(tight — may need partial offload)</span>'):''}</span>
+      <span>${memLabel}: <b>${fmtB(availMem)}</b> ${fitStatus}</span>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
       <div><label style="font-size:11px;color:var(--muted)">Folder Name</label><input id="hf-folder" value="${esc(folderVal)}" placeholder="auto-filled on selection"></div>
@@ -763,7 +769,7 @@ async function previewUninstall() {
     const d = r.data; if (d.title) document.getElementById('uninst-title').textContent = d.title;
     if (d.data_label) document.getElementById('uninst-data-label').textContent = d.data_label;
     document.getElementById('uninst-data-row').style.display = d.has_data_option === false ? 'none' : 'flex';
-    document.getElementById('uninst-targets').innerHTML = (d.lines || ['Planned removal actions:']).map((ln, i) => i === 0 ? `<div style="font-weight:600;margin-bottom:4px">${esc(ln)}</div>` : `<div style="color:${ln.includes('Keep external')?'var(--muted)':'#e5e7eb'};padding-left:4px">${esc(ln)}</div>`).join('');
+    document.getElementById('uninst-targets').innerHTML = (d.lines || ['Planned removal actions:']).map((ln, i) => i === 0 ? `<div style="font-weight:600;margin-bottom:4px">${esc(ln)}</div>` : `<div style="color:${ln.includes('Keep external')?'var(--muted)':'var(--text)'};padding-left:4px">${esc(ln)}</div>`).join('');
   } catch (e) { document.getElementById('uninst-err').textContent = String(e.message || e); }
 }
 async function runUninstall() {
