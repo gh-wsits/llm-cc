@@ -1,6 +1,6 @@
 pkgbase = llm-cc
 	pkgdesc = Pure Web Control Center for local llama.cpp models and companion AI services
-	pkgver = 2.4.0
+	pkgver = 2.5.0
 	pkgrel = 1
 	url = https://github.com/gh-wsits/llm-cc
 	arch = any
@@ -9,7 +9,7 @@ pkgbase = llm-cc
 	depends = python-gobject
 	optdepends = llama.cpp: local GGUF inference server
 	optdepends = ffmpeg: audio transcoding for Whisper STT
-	source = llm-cc-2.4.0.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v2.4.1.tar.gz
-	sha256sums = 9175bb838338add19c54634a552949590bad9db8a7317c67bd18483cb596e94e
+	source = llm-cc-2.4.0.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v2.5.0.tar.gz
+	sha256sums = c28ab55dbc495ef33438cf4d04460e89a98cc0545f88082c9533ba1605071058
 
 pkgname = llm-cc
