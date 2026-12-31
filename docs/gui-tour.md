@@ -1,22 +1,21 @@
 # Visual UI Tour
 
-A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflows.
+A complete visual walkthrough of **LLM Control Center (`llm-cc` v2.5.0)** and its integrated workflows.
 
 ---
 
-## 1. Main Window: Models, Memory & Companion Services
+## 1. Main Dashboard: Models, Memory & Companion Services
 
 ![LLM Control Center Main Window](screenshot.png)
 
 | Area | Key Capabilities |
 | :--- | :--- |
-| **Left Panel — Models & Server** | Browse `models_dir` with file size, context length, Vision (`mmproj`) support, and live status (`Active`, `Loaded`, `Loading…`, `Router`). Launch either a single model (**Start Model**) or dynamic on-demand routing (**Start Router**). |
-| **Per-Model Config (`model.conf`)** | Expandable editor for per-model context window (`CTX_SIZE`), sampling (`TEMP`, `TOP_P`, `TOP_K`, `MIN_P`), prompt cache reuse, and custom `llama-server` flags. |
-| **System Memory Bar** | Separates **RAM** (blue), **VRAM/GTT** (purple, without double-counting AMD Unified Memory), **Free** memory, **OS Reserve**, and **Swap** (amber/orange/red early OOM warning). |
-| **Model & KV Context Bar** | Breaks down loaded model weights, active KV context tokens (`/slots`), and pre-allocated KV cache—stacking individual bars for every loaded model in Router Mode. |
-| **Left Panel — Companion Services** | Install, toggle, or uninstall **Open WebUI**, **Whisper STT**, **Piper TTS**, **SearXNG**, and custom services in a compact 2-column grid with live status dots—plus a **Launch** button for web frontends once reachable. |
-| **Right Panel — Live Logs** | Incremental log streaming in wrapping tabs with auto-follow, **Jump to Bottom**, and **Clear Log**. |
-| **Appearance & Themes** | Includes **System (Auto)**, 11 light/dark presets, and a live custom color editor under **Options → UI Theme**. |
+| **Header & Toolbar** | Live status badge (`Idle`, `Router`, or active model state), **Options…**, **Reload Config**, **Edit config.toml…**, and **Stop Backend** (with confirmation dialog keeping AI servers alive if desired). |
+| **System Memory & Model KV Bars** | Separates **RAM** (blue), **VRAM/GTT** (purple, without double-counting AMD Unified Memory), **Free** memory, **OS Reserve**, and **Swap**—plus stacked per-model bars showing **Weights**, **Active KV Context**, and **Free KV Cache**. |
+| **Models & `model.conf` Editor** | Browse `models_dir` with size, context length, Vision (`mmproj`) badge, and live status. Selecting any model loads its `CTX_SIZE`, `CACHE_REUSE`, sampling thresholds, and `EXTRA_ARGS` for immediate editing. |
+| **Llama-Server Control** | Launch on-demand multi-model routing (**Start Router**) or a dedicated single model (**Start Model**), and stop cleanly via **Stop Server**. |
+| **Companion & Custom Services** | Compact table with status dots, ports, and always-visible **Launch**, **Install / Start / Stop**, and **Uninstall / Remove** controls—grouping user-defined services under **Custom Services**. |
+| **Live Logs (Folder Tabs)** | Flush folder-style tabs ordered identically to **Companion Services** (`llama-server` first), streaming logs incrementally with **Clear** and **Jump to Bottom**. |
 
 ---
 
@@ -24,25 +23,52 @@ A concise walkthrough of **LLM Control Center (`llm-cc`)** and its main workflow
 
 ![Hugging Face GGUF Model Downloader](Download_Model.png)
 
-* **Repository Lookup:** Enter any Hugging Face repository ID (e.g., `bartowski/Qwen2.5-Coder-32B-Instruct-GGUF`) and click **Fetch Files**.
-* **Smart Shard & Vision Grouping:** Split GGUF shards (`-00001-of-00003.gguf`) are grouped automatically, and compatible `mmproj` Vision projectors can be included with one click.
-* **Ready to Run:** Checks free RAM/VRAM fit and creates a pre-configured `model.conf` inside `models_dir` as soon as the download completes.
+* **Repository Lookup & Sortable Table:** Query any Hugging Face repository ID, sort `.gguf` files by selection, filename, or size, and see active HF token status.
+* **Split-Shard Grouping & Vision Support:** Multi-part GGUF shards (`-00001-of-00002.gguf`) are auto-grouped together with optional `mmproj` Vision projectors.
+* **Three-Tier Memory Check:** Compares the total download size against live free RAM/VRAM (`fits comfortably`, `tight — reduce ctx or offload`, or `exceeds free memory`) and generates `model.conf` automatically.
 
 ---
 
-## 3. In-App Companion Service Installer
+## 3. In-App Companion Service Installer & Dry-Run Uninstaller
 
 ![Companion Service Installer Dialog](service_installer.png)
 
-* **Isolated Setup:** Click **Install** next to **Open WebUI**, **Whisper STT**, **Piper TTS**, or **SearXNG** to provision each service in its own virtual environment (`uv` or `venv`) with zero manual CLI steps.
-* **Live Progress & Auto-Start:** Follow real-time installation logs and optionally enable **Start service after installation** to launch immediately.
-* **Clean Uninstall:** Remove installed environments anytime via the trash icon next to the service switch without touching system-wide packages.
+* **Isolated Setup (`uv` or `venv`):** Click **Install** next to **Open WebUI**, **Whisper STT**, **Piper TTS**, or **SearXNG** to configure Python environments, Whisper models, or multi-language Piper voices without root/sudo.
+* **Transparent Dry-Run Preview:** Every installation lists **Planned Changes on Your System** before execution and optionally starts the service right after setup.
+
+![Companion Service Uninstaller Preview](uninstaller_preview.png)
+
+* **Safe Removal with Exact Path Preview:** Clicking the trash icon previews every command and directory to be removed while protecting external binaries and letting you opt in before deleting user data or downloaded voices/models.
 
 ---
 
-## 4. Settings, Validation & Custom Service Presets (`Options…`)
+## 4. UI & Auth, Autostart, Themes & Custom Palette Editor
 
-![Options Dialog — Custom Services & Presets](options_custom_services.png)
+![Options — UI & Auth and Autostart](options_ui_autostart.png)
 
-* **Validated Configuration:** Open **⚙ Settings → Options…** to edit global paths, `llama-server` flags, default sampling values, UI theme/auth, background autostart, and multilingual Piper voice mappings with built-in plausibility checks before saving.
-* **One-Click Custom Service Presets:** Under **Custom Services**, click **+ ComfyUI**, **+ Automatic1111**, **+ InvokeAI**, **+ LiteLLM**, or **+ MCP Proxy** to add pre-configured templates—complete with automatic **Launch URL** synchronization from the port and `--port` CLI flags.
+* **LAN Binding, Token Auth & Boot Autostart:** Configure `host`, `port`, and `token` under `[ui]`, and install or manage the user-space background service (`systemd --user`, `cron @reboot`, `launchd`, or XDG autostart) plus `loginctl enable-linger` directly from the UI.
+
+![Options — Built-in Theme Selector](options_theme_editor.png)
+
+* **13 Built-in Palettes + Live Custom Theme Editor (`[ui.custom_theme]`):** Choose **System (Auto)**, **Muted Dark (Subtle)**, **Muted Light (Subtle)**, **Catppuccin**, **Cool Grey Light**, **Dark**, **Dracula**, **Gruvbox**, **Light**, **Nord**, **Solarized**, or **Tokyo Night**. Editing any color, **Corner Radius (`0–14px`)**, or **Button Style (`Solid Accent` vs. `Subtle Tinted`)** automatically clones the active theme into **Custom** for live WYSIWYG tuning.
+
+| Dark Mode (`Corner Radius 14px`, `Solid Accent`) | Light Mode (`Corner Radius 0px`, `Subtle Tinted`) |
+| :---: | :---: |
+| ![Dark Theme Customization](options_theme_dark.png) | ![Light Theme Customization](options_theme_light.png) |
+
+---
+
+## 5. Llama Server Defaults, Custom Services & Raw TOML Editor
+
+| Llama Server Defaults & Router Settings | One-Click Custom Service Presets |
+| :---: | :---: |
+| ![Options — Llama Server](options_llama_settings.png) | ![Options — Custom Services](options_custom_services.png) |
+
+* **Llama Server & Router Tuning:** Set global flags (`-fa on -ngl 99`), default context/sampling parameters, `router_models_max`, and `router_memory_margin_mib` with live hover parameter help and port-conflict validation.
+* **Custom Service Presets:** Add **ComfyUI**, **Automatic1111**, **InvokeAI**, **LiteLLM**, or **MCP Proxy** templates in one click with automatic port and `--port` URL synchronization.
+
+| Live-Validated `config.toml` Editor | Background Server Stop Confirmation |
+| :---: | :---: |
+| ![Edit config.toml with Live TOML Validation](config_editor.png) | ![Stop Backend Confirmation Dialog](server_stop_dialog.png) |
+
+* **Raw `config.toml` Editor & Safe Shutdown:** Edit `config.toml` directly in the browser with instant `tomllib` syntax error reporting before saving, and stop the `llm-cc` UI server independently while keeping active AI inference backends running.
