@@ -367,8 +367,20 @@ class LLMControlHandler(BaseHTTPRequestHandler):
             return
         self.send_error(404)
 
+def _systemd_service_active() -> bool:
+    if not shutil.which("systemctl"):
+        return False
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-active", "--quiet", "llm-cc.service"])
+        return r.returncode == 0
+    except Exception:
+        return False
+
 def _stop_ui_server(pid_file: Path, host: str, port: int) -> bool:
     stopped = False
+    if _systemd_service_active():
+        subprocess.run(["systemctl", "--user", "stop", "llm-cc.service"], check=False)
+        stopped = True
     pid = is_pid_running(pid_file)
     if pid is not None and pid != os.getpid():
         try: os.kill(pid, signal.SIGTERM); stopped = True
@@ -427,41 +439,30 @@ def main():
         print("Stopped llm-cc server." if was else "llm-cc server was not running.")
         return
     if args.restart:
-        _stop_ui_server(pid_file, chost, args.port)
-        _spawn_bg()
+        if _systemd_service_active():
+            subprocess.run(["systemctl", "--user", "restart", "llm-cc.service"], check=False)
+            for _ in range(30):
+                if _up(): break
+                time.sleep(0.1)
+        else:
+            _stop_ui_server(pid_file, chost, args.port)
+            _spawn_bg()
         if not (args.open or args.app):
             print(f"Restarted llm-cc server on {url}")
             return
-    if not (args.open or args.app) and (not sys.stdin.isatty() or _up()):
-        args.app = True
     if args.open or args.app:
         if not _up(): _spawn_bg()
         bpath = next((shutil.which(b) for b in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave", "brave-browser", "microsoft-edge", "vivaldi", "vivaldi-stable", "ungoogled-chromium") if shutil.which(b)), None) if args.app else None
         if bpath:
             prof = sdir / "app-profile"
-            (prof / "Default").mkdir(parents=True, exist_ok=True)
-            win_cfg = {"x": 120, "y": 80, "w": 1360, "h": 860}
+            prof.mkdir(parents=True, exist_ok=True)
+            win_cfg = {"w": 1360, "h": 860}
             wf = sdir / "window.json"
             if wf.exists():
                 try: win_cfg.update(json.loads(wf.read_text(encoding="utf-8")))
                 except Exception: pass
-            prefs_f = prof / "Default" / "Preferences"
-            try:
-                prefs = json.loads(prefs_f.read_text(encoding="utf-8")) if prefs_f.exists() else {}
-                prefs.setdefault("browser", {})["window_placement"] = {
-                    "bottom": win_cfg["y"] + win_cfg["h"], "left": win_cfg["x"],
-                    "maximized": False, "right": win_cfg["x"] + win_cfg["w"],
-                    "top": win_cfg["y"], "work_area_bottom": 2160, "work_area_left": 0,
-                    "work_area_right": 3840, "work_area_top": 0,
-                }
-                prefs_f.write_text(json.dumps(prefs), encoding="utf-8")
-            except Exception: pass
-            app_cmd = [bpath, f"--app={url}", f"--user-data-dir={prof}", f"--window-size={win_cfg['w']},{win_cfg['h']}", f"--window-position={win_cfg['x']},{win_cfg['y']}", "--new-window", "--no-first-run", "--no-default-browser-check", "--class=llm-cc"]
-            for sl in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
-                try: (prof / sl).unlink(missing_ok=True)
-                except OSError: pass
+            app_cmd = [bpath, f"--app={url}", f"--user-data-dir={prof}", f"--window-size={win_cfg['w']},{win_cfg['h']}", "--no-first-run", "--no-default-browser-check", "--class=llm-cc"]
             subprocess.Popen(app_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True, start_new_session=True)
-            time.sleep(0.4)
         else:
             opener = shutil.which("xdg-open") or shutil.which("open")
             if opener:

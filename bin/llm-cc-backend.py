@@ -134,7 +134,10 @@ def _list_models(cfg: dict) -> list[dict]:
     return out
 
 
-def _fetch_json_local(port: int, path: str, timeout: float = 0.35):
+_SLOTS_CACHE: dict[str, dict] = {}
+
+
+def _fetch_json_local(port: int, path: str, timeout: float = 0.9):
     try:
         url = "http:" + S + S + "127.0.0.1" + f":{port}{path}"
         with urllib.request.urlopen(url, timeout=timeout) as resp:
@@ -467,8 +470,17 @@ def _collect_status(req_host: str) -> dict:
                                 router_mem[mid] = {"weights": wb, "context": cb, "compute": compb}
                         if st_v == "loaded":
                             loaded_list.append(mid)
+                for k_stale in [k for k in _SLOTS_CACHE if k not in loaded_list]:
+                    _SLOTS_CACHE.pop(k_stale, None)
                 for mid in loaded_list:
                     parsed = _parse_slots(_fetch_json_local(lport, f"/slots?model={urllib.parse.quote(mid)}"), mid)
+                    if parsed:
+                        _SLOTS_CACHE[mid] = parsed
+                    elif mid in _SLOTS_CACHE:
+                        parsed = _SLOTS_CACHE[mid]
+                    elif mid in router_mem:
+                        rm = router_mem[mid]
+                        parsed = {"model": mid, "total_ctx": 0, "used_ctx": 0, "slots": 0, "weights_bytes": rm["weights"], "kv_used_bytes": 0, "kv_free_bytes": max(0, rm["context"] + rm["compute"])}
                     if parsed:
                         loaded_models.append(parsed)
                 if loaded_list:
@@ -483,7 +495,12 @@ def _collect_status(req_host: str) -> dict:
                 llama_state = "ready"
                 ctx_info = _parse_slots(slots, active_name)
                 if ctx_info:
+                    _SLOTS_CACHE[active_name] = ctx_info
                     loaded_models = [ctx_info]
+            elif active_name in _SLOTS_CACHE and port_up:
+                llama_state = "ready"
+                ctx_info = _SLOTS_CACHE[active_name]
+                loaded_models = [ctx_info]
             else:
                 llama_state = "loading" if is_port_in_use(lport) else "starting"
 

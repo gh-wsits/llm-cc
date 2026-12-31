@@ -63,7 +63,7 @@
   <div class="toolbar">
     <button onclick="openOptionsModal()">Options…</button><button onclick="openConfigModal()">Edit config.toml…</button>
     <button id="btn-logout" style="display:none" onclick="doLogout()">Lock / Logout</button>
-    <button class="danger" onclick="shutdownServerPrompt()" title="Stop the llm-cc background server">Stop Server</button>
+    <button class="danger" onclick="shutdownServerPrompt()" title="Stop the llm-cc background service">Stop Backend</button>
   </div>
 </header>
 <div id="warn-banner" class="banner" style="display:none">
@@ -94,7 +94,7 @@
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="primary" id="btn-start-router" onclick="startRouter()">Start Router</button>
         <button id="btn-start-single" onclick="startSingle()">Start Model</button>
-        <button class="danger" id="btn-stop-llm" style="margin-left:auto" disabled onclick="stopLlm()">Stop Server</button>
+        <button class="danger" id="btn-stop-llm" style="margin-left:auto" disabled onclick="stopLlm()">Stop Model</button>
       </div>
     </div>
     <div class="card">
@@ -238,7 +238,7 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button id="btn-as-install" class="primary" onclick="runAutostartAction('install')" data-help="Start on Login (Install Service): Registers llm-cc as a user-space background service (systemd --user, or cron @reboot / launchd fallback) inside your home directory—no root or sudo privileges required. Starts automatically on login and restarts if it crashes.">Start on Login (Install)</button>
             <button id="btn-as-linger" style="display:none" onclick="runAutostartAction('linger')" data-help="Start at Boot Without Login (Enable Linger): Runs loginctl enable-linger in user space (no root required on standard systemd setups) so llm-cc starts immediately when the machine boots—before any login—and stays active after logout.">Start at Boot (Enable Linger)</button>
-            <button onclick="shutdownServerPrompt()">Stop Server Now</button>
+            <button onclick="shutdownServerPrompt()">Stop Backend Now</button>
             <button id="btn-as-remove" class="danger" onclick="runAutostartAction('remove')" data-help="Remove Service: Disables autostart, deletes the user-space service file, and stops the llm-cc server (closing this web interface). Running AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG) continue running untouched and are automatically re-detected the next time you open llm-cc or llm-cc.">Remove</button>
           </div>
         </div>
@@ -838,7 +838,9 @@ async function poll() {
     hdrEl.style.color = hdrCol; hdrEl.style.borderColor = hdrCol; hdrEl.style.background = hdrBg;
     hdrEl.innerHTML = `<span class="dot st-${esc(lRunning ? st.llama.state : 'stopped')}"></span>${esc(hdrLabel)}`;
     document.getElementById('llama-badge').innerHTML = `<span class="dot st-${esc(st.llama.state)}"></span>${esc(st.llama.state)}`;
-    document.getElementById('btn-stop-llm').disabled = !st.llama.pid;
+    const stopBtn = document.getElementById('btn-stop-llm');
+    stopBtn.disabled = !st.llama.pid;
+    stopBtn.textContent = !st.llama.pid ? 'Stop Model' : (st.llama.is_router ? 'Stop Router' : ('Stop ' + (st.llama.active_name || 'Model')));
     document.getElementById('btn-start-single').disabled = !selectedModel;
     const dl = st.download;
     document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
