@@ -51,7 +51,10 @@ _autostart_mod = llm_config.load_share_module("llm_autostart", "llm-autostart.py
 _sysinfo_mod = llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py")
 format_bytes = _sysinfo_mod.format_bytes
 read_memory_stats = _sysinfo_mod.read_memory_stats
-_parse_model_conf = _sysinfo_mod.parse_model_conf
+_models_mod = llm_config.load_share_module("llm_models", "llm-models.py")
+_parse_model_conf = _models_mod.parse_model_conf
+DOWNLOAD_LOCK = _models_mod.DOWNLOAD_LOCK
+DOWNLOAD_STATE = _models_mod.DOWNLOAD_STATE
 
 expand_cmd = llm_config.expand
 is_pid_running = llm_config.is_pid_running
@@ -62,11 +65,6 @@ SESSION_SECRET = secrets.token_bytes(32)
 COOKIE_NAME = "llm_cc_session"
 
 CLI_TOKEN_OVERRIDE: str | None = None
-DOWNLOAD_LOCK = threading.Lock()
-DOWNLOAD_STATE: dict = {
-    "active": False, "repo_id": "", "folder": "", "current_file": "",
-    "done_bytes": 0, "total_bytes": 0, "status": "idle", "error": "",
-}
 
 
 def _resolve_bin(name: str) -> str:
@@ -110,28 +108,7 @@ def _is_authenticated(handler, token: str) -> bool:
 
 def _list_models(cfg: dict) -> list[dict]:
     gen, llama = cfg.get("general", {}), cfg.get("llama", {})
-    models_dir = Path(expand_cmd(gen.get("models_dir", "~/ai/models/llm-cc")))
-    if not models_dir.exists():
-        return []
-    out = []
-    for d in sorted(models_dir.iterdir()):
-        if not d.is_dir():
-            continue
-        ggufs = sorted(f for f in d.glob("*.gguf") if "mmproj" not in f.name.lower())
-        if not ggufs:
-            continue
-        mmprojs = sorted(f for f in d.glob("*.gguf") if "mmproj" in f.name.lower())
-        total_sz = sum(f.stat().st_size for f in d.glob("*.gguf") if f.is_file())
-        conf = _parse_model_conf(d / "model.conf", llama)
-        out.append({
-            "name": d.name,
-            "description": conf["DESCRIPTION"] or d.name,
-            "size_bytes": total_sz,
-            "size_human": format_bytes(total_sz),
-            "vision": bool(mmprojs),
-            "conf": conf,
-        })
-    return out
+    return _models_mod.list_models(Path(expand_cmd(gen.get("models_dir", "~/ai/models/llm-cc"))), llama, format_bytes)
 
 
 _SLOTS_CACHE: dict[str, dict] = {}
@@ -302,107 +279,14 @@ def _stop_service(cfg: dict, key: str):
 
 
 def _hf_token() -> str:
-    tok = os.environ.get("HF_TOKEN", "").strip()
-    if not tok and (Path.home() / ".cache/huggingface/token").exists():
-        tok = (Path.home() / ".cache/huggingface/token").read_text(encoding="utf-8").strip()
-    return tok
-
+    return _models_mod.hf_token()
 
 def _hf_search(repo_id: str) -> tuple[bool, dict]:
-    repo_id = re.sub(r"^https?://huggingface[.]co/", "", repo_id.strip()).strip("/")
-    if "/" not in repo_id:
-        return False, {"error": "Enter a valid Hugging Face repo ID (e.g. bartowski/Qwen2.5-Coder-32B-Instruct-GGUF)"}
-    api_url = f"{U_HF}/api/models/{urllib.parse.quote(repo_id, safe='/')}?blobs=true"
-    tok = _hf_token()
-    req = urllib.request.Request(api_url, headers={"User-Agent": "llm-cc-web/2.1"})
-    if tok:
-        req.add_header("Authorization", f"Bearer {tok}")
-    try:
-        try:
-            resp = urllib.request.urlopen(req, timeout=15)
-        except urllib.error.HTTPError as err:
-            if err.code == 401 and tok:
-                resp = urllib.request.urlopen(urllib.request.Request(api_url, headers={"User-Agent": "llm-cc-web/2.1"}), timeout=15)
-            else:
-                raise
-        with resp:
-            info = json.loads(resp.read().decode("utf-8"))
-    except Exception as exc:
-        return False, {"error": f"Hugging Face lookup failed: {exc}"}
-    files = []
-    for sib in info.get("siblings", []):
-        fn = sib.get("rfilename", "")
-        if fn.lower().endswith(".gguf"):
-            sz = int(sib.get("size") or (sib.get("lfs") or {}).get("size") or 0)
-            files.append({"filename": fn, "size_bytes": sz, "size_human": format_bytes(sz) if sz > 0 else "Unknown", "is_mmproj": "mmproj" in fn.lower()})
-    files.sort(key=lambda x: x["filename"].lower())
-    suggested = re.sub(r"[^A-Za-z0-9._-]+", "-", repo_id.split("/")[-1]).strip("-")
-    mem = read_memory_stats()
-    return True, {"repo_id": repo_id, "suggested_folder": suggested, "files": files, "has_token": bool(tok), "free_ram": mem.get("free_ram", 0), "gpu_total": mem.get("gpu_total", 0), "gpu_free": max(0, mem.get("gpu_total", 0) - mem.get("gpu_used", 0)), "is_uma": bool(mem.get("is_uma", False))}
-
+    return _models_mod.hf_search(repo_id, format_bytes, read_memory_stats)
 
 def _start_hf_download(cfg: dict, repo_id: str, folder: str, filenames: list[str], description: str = "", known_total: int = 0) -> tuple[bool, str]:
-    with DOWNLOAD_LOCK:
-        if DOWNLOAD_STATE["active"]:
-            return False, "A download is already in progress"
-    if not filenames:
-        return False, "No files selected"
-    safe_folder = re.sub(r"[^A-Za-z0-9._-]+", "-", folder.strip()).strip("-")
-    if not safe_folder:
-        return False, "Invalid target folder name"
-    desc_val = (description.strip() or safe_folder).replace('"', '\"')
     gen, llama = cfg.get("general", {}), cfg.get("llama", {})
-    dest_dir = Path(expand_cmd(gen.get("models_dir", "~/ai/models/llm-cc"))) / safe_folder
-    with DOWNLOAD_LOCK:
-        DOWNLOAD_STATE.update({"active": True, "cancelled": False, "repo_id": repo_id, "folder": safe_folder, "file_idx": 1, "file_count": len(filenames), "current_file": Path(filenames[0]).name, "done_bytes": 0, "total_bytes": max(0, int(known_total)), "speed_bps": 0, "status": "downloading", "error": ""})
-
-    def worker():
-        t0 = time.monotonic()
-        try:
-            dest_dir.mkdir(parents=True, exist_ok=True)
-            tok = _hf_token()
-            for idx, fn in enumerate(filenames, 1):
-                with DOWNLOAD_LOCK:
-                    if DOWNLOAD_STATE.get("cancelled"):
-                        raise RuntimeError("Download cancelled by user.")
-                    DOWNLOAD_STATE.update({"file_idx": idx, "current_file": Path(fn).name})
-                req = urllib.request.Request(f"{U_HF}/{urllib.parse.quote(repo_id, safe='/')}/resolve/main/{urllib.parse.quote(fn, safe='/')}", headers={"User-Agent": "llm-cc-web/2.1"})
-                if tok:
-                    req.add_header("Authorization", f"Bearer {tok}")
-                out_file = dest_dir / Path(fn).name
-                tmp_file = dest_dir / (Path(fn).name + ".part")
-                with urllib.request.urlopen(req, timeout=60) as resp:
-                    cl = int(resp.headers.get("Content-Length") or 0)
-                    if known_total <= 0 and cl > 0:
-                        with DOWNLOAD_LOCK:
-                            DOWNLOAD_STATE["total_bytes"] += cl
-                    with open(tmp_file, "wb") as fp:
-                        while chunk := resp.read(524288):
-                            with DOWNLOAD_LOCK:
-                                if DOWNLOAD_STATE.get("cancelled"):
-                                    raise RuntimeError("Download cancelled by user.")
-                                DOWNLOAD_STATE["done_bytes"] += len(chunk)
-                                DOWNLOAD_STATE["speed_bps"] = int(DOWNLOAD_STATE["done_bytes"] / max(0.1, time.monotonic() - t0))
-                            fp.write(chunk)
-                tmp_file.replace(out_file)
-            conf_path = dest_dir / "model.conf"
-            if not conf_path.exists():
-                conf_path.write_text(
-                    f'DESCRIPTION="{desc_val}"\nCTX_SIZE={int(llama.get("default_ctx_size", 32768))}\n'
-                    f'CACHE_REUSE={int(llama.get("default_cache_reuse", 256))}\nTEMP={float(llama.get("default_temp", 0.7))}\n'
-                    f'TOP_P={float(llama.get("default_top_p", 0.9))}\nTOP_K={int(llama.get("default_top_k", 40))}\n'
-                    f'MIN_P={float(llama.get("default_min_p", 0.05))}\nEXTRA_ARGS=""\n',
-                    encoding="utf-8",
-                )
-            with DOWNLOAD_LOCK:
-                DOWNLOAD_STATE.update({"active": False, "status": "done"})
-        except Exception as exc:
-            with DOWNLOAD_LOCK:
-                DOWNLOAD_STATE.update({"active": False, "status": "error", "error": str(exc)})
-
-    threading.Thread(target=worker, daemon=True).start()
-    return True, f"Downloading {len(filenames)} file(s) into {safe_folder}"
-
+    return _models_mod.start_hf_download(Path(expand_cmd(gen.get("models_dir", "~/ai/models/llm-cc"))), llama, repo_id, folder, filenames, description, known_total)
 
 def _collect_status(req_host: str) -> dict:
     cfg = llm_config.load_config()

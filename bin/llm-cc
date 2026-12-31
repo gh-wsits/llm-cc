@@ -284,32 +284,14 @@ class LLMControlHandler(BaseHTTPRequestHandler):
             model = str(body.get("model", "")).strip()
             m_dir = models_dir / model
             if not model or not m_dir.is_dir():
-                self._send_json(400, {"ok": False, "error": "Model directory not found"})
-                return
-            c = body.get("conf") or {}
-            lines = [
-                f'DESCRIPTION="{str(c.get("DESCRIPTION", "")).replace(chr(34), chr(92)+chr(34))}"',
-                f'CTX_SIZE={int(c.get("CTX_SIZE", 32768))}', f'CACHE_REUSE={int(c.get("CACHE_REUSE", 256))}',
-                f'TEMP={float(c.get("TEMP", 0.7))}', f'TOP_P={float(c.get("TOP_P", 0.9))}',
-                f'TOP_K={int(c.get("TOP_K", 40))}', f'MIN_P={float(c.get("MIN_P", 0.05))}',
-                f'EXTRA_ARGS="{str(c.get("EXTRA_ARGS", "")).replace(chr(34), chr(92)+chr(34))}"',
-            ]
-            (m_dir / "model.conf").write_text("\n".join(lines) + "\n", encoding="utf-8")
-            self._send_json(200, {"ok": True})
-            return
+                self._send_json(400, {"ok": False, "error": "Model directory not found"}); return
+            _models_mod.write_model_conf(m_dir / "model.conf", body.get("conf") or {}, cfg.get("llama", {}))
+            self._send_json(200, {"ok": True}); return
         if path == "/api/models/delete":
             model = str(body.get("model", "")).strip()
-            m_dir = (models_dir / model).resolve()
-            if not model or m_dir.parent != models_dir.resolve() or not m_dir.is_dir():
-                self._send_json(400, {"ok": False, "error": "Invalid model directory"})
-                return
             active_name = (state_dir / "active.txt").read_text(encoding="utf-8").strip() if (state_dir / "active.txt").exists() else ""
-            if is_pid_running(state_dir / "llama.pid") is not None and active_name == model:
-                self._send_json(409, {"ok": False, "error": "Stop the active model before deleting it"})
-                return
-            shutil.rmtree(m_dir)
-            self._send_json(200, {"ok": True})
-            return
+            code, res = _models_mod.delete_model(models_dir, model, is_pid_running(state_dir / "llama.pid") is not None, active_name)
+            self._send_json(code, res); return
         if path == "/api/services/toggle":
             key = str(body.get("key", "")).strip()
             ok, msg = _start_service(cfg, key) if body.get("enabled", False) else (_stop_service(cfg, key) or True, "Stopped")
