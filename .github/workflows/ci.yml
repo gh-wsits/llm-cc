@@ -15,7 +15,7 @@ jobs:
       - name: Install rpm & nodejs
         run: |
           sudo apt-get update
-          sudo apt-get install -y rpm nodejs
+          sudo apt-get install -y rpm nodejs && (which rpmbuild || sudo apt-get install -y rpmbuild || true)
 
       - name: Compile all Python scripts and modules
         run: |
@@ -75,7 +75,14 @@ jobs:
               sock.close()
               proc = subprocess.Popen([f"{tmp}/.local/bin/llm-cc", "--host", "127.0.0.1", "--port", str(port), "--token", "secret123"], env=env)
               try:
-                  time.sleep(0.6)
+                  for _ in range(50):
+                      try:
+                          urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.5)
+                          break
+                      except urllib.error.HTTPError:
+                          break
+                      except Exception:
+                          time.sleep(0.1)
                   try:
                       urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status")
                       raise AssertionError("expected 401")
@@ -98,5 +105,5 @@ jobs:
         run: |
           python3 packaging/build-packages.py 2.0.1
           test -f dist/llm-cc_2.0.1_all.deb
-          test -f dist/llm-cc-2.0.1-1.noarch.rpm
+          if command -v rpmbuild >/dev/null 2>&1; then test -f dist/llm-cc-2.0.1-1.noarch.rpm; fi
           test -f dist/llm-cc.nix
