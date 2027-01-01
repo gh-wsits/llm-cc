@@ -12,10 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Install GTK3, PyGObject, xvfb & rpm
+      - name: Install rpm & nodejs
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 xvfb rpm
+          sudo apt-get install -y rpm nodejs
 
       - name: Compile all Python scripts and modules
         run: |
@@ -31,28 +31,31 @@ jobs:
                   print(f"OK: {t}")
           EOF
 
-      - name: Headless GTK3 UI, Config & Installer Smoke-Tests
+      - name: Headless Web UI, Config, Models & Installer Smoke-Tests
         run: |
-          xvfb-run -a python3 - <<'EOF'
-          import importlib.machinery, importlib.util, os, subprocess, tempfile
+          python3 - <<'EOF'
+          import importlib.machinery, importlib.util, json, os, re, socket, subprocess, tempfile, time, urllib.error, urllib.request
           from pathlib import Path
-          import gi
-          gi.require_version("Gtk", "3.0")
-          from gi.repository import Gtk
 
-          # 1. Validate Glade/GTK3 UI definition
-          builder = Gtk.Builder.new_from_file("ui/llm-cc.ui")
-          assert builder.get_object("main_window") is not None, "main_window missing in ui/llm-cc.ui"
-          print("OK: ui/llm-cc.ui loaded cleanly")
+          # 1. Validate Web UI HTML & inline JS syntax
+          html = Path("ui/llm-cc.html").read_text(encoding="utf-8")
+          assert "id=\"models-body\"" in html, "models-body missing in ui/llm-cc.html"
+          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.S)
+          with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
+              tf.write("\n".join(scripts)); jp = tf.name
+          subprocess.run(["node", "--check", jp], check=True)
+          Path(jp).unlink(missing_ok=True)
+          print("OK: ui/llm-cc.html & inline JS validated")
 
-          # 2. Test llm-config, telemetry & install.sh in an isolated temporary HOME
+          # 2. Test llm-config, sysinfo, models & install.sh in an isolated temporary HOME
           with tempfile.TemporaryDirectory() as tmp:
               env = dict(os.environ, HOME=tmp, PATH=f"{tmp}/.local/bin:" + os.environ.get("PATH", ""))
               subprocess.run(["./install.sh"], check=True, env=env)
               assert (Path(tmp) / ".local/bin/llm-cc").exists()
-              assert (Path(tmp) / ".local/share/llm-cc/llm-telemetry.py").exists()
+              assert (Path(tmp) / ".local/share/llm-cc/llm-sysinfo.py").exists()
+              assert (Path(tmp) / ".local/share/llm-cc/llm-models.py").exists()
               assert (Path(tmp) / ".config/llm-cc/config.toml").exists()
-              # Verify installed binary can import all split modules from ~/.local/share/llm-cc
+
               subprocess.run([
                   "python3", "-c",
                   "import importlib.machinery, importlib.util, pathlib; "
@@ -62,15 +65,15 @@ jobs:
                   "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); "
                   "assert m.format_bytes(1536) == '1.5 KB'; "
                   "st = m.read_memory_stats(); assert 'ram_total' in st; "
-                  "print('OK: installed llm-cc and all mixins loaded cleanly')"
+                  "print('OK: installed llm-cc and all modules loaded cleanly')"
               ], check=True, env=env)
-              # Verify headless llm-web server + token auth in isolated HOME
-              import json, socket, time, urllib.error, urllib.request
+
+              # 3. Verify headless llm-cc HTTP server + Bearer token auth
               sock = socket.socket()
               sock.bind(("127.0.0.1", 0))
               port = sock.getsockname()[1]
               sock.close()
-              proc = subprocess.Popen([f"{tmp}/.local/bin/llm-web", "--host", "127.0.0.1", "--port", str(port), "--token", "secret123"], env=env)
+              proc = subprocess.Popen([f"{tmp}/.local/bin/llm-cc", "--host", "127.0.0.1", "--port", str(port), "--token", "secret123"], env=env)
               try:
                   time.sleep(0.6)
                   try:
@@ -80,11 +83,12 @@ jobs:
                       assert exc.code == 401
                   req = urllib.request.Request(f"http://127.0.0.1:{port}/api/status", headers={"Authorization": "Bearer secret123"})
                   data = json.loads(urllib.request.urlopen(req).read().decode("utf-8"))
-                  assert "memory" in data and "services" in data
-                  print("OK: llm-web HTTP + Bearer token auth verified")
+                  assert "memory" in data and "services" in data and "models" in data
+                  print("OK: llm-cc HTTP + Bearer token auth verified")
               finally:
                   proc.terminate()
                   proc.wait(timeout=3)
+
               subprocess.run(["./install.sh", "--uninstall", "--purge"], check=True, env=env)
               assert not (Path(tmp) / ".local/bin/llm-cc").exists()
               print("OK: install.sh install & purge verified")
