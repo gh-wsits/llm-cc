@@ -1,6 +1,6 @@
 # Visual UI Tour
 
-A complete visual walkthrough of **LLM Control Center (`llm-cc` v2.6.0)** and its integrated workflows.
+A complete visual walkthrough of **LLM Control Center (`llm-cc` v2.6.1)** and its integrated workflows.
 
 ---
 

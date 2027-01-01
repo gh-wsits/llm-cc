@@ -1,5 +1,5 @@
 pkgname=llm-cc
-pkgver=2.6.0
+pkgver=2.6.1
 pkgrel=1
 pkgdesc="Zero-dependency Control Center for local llama.cpp models and companion AI services"
 arch=('any')
