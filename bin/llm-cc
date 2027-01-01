@@ -478,7 +478,7 @@ def main():
             else:
                 webbrowser.open(url)
         return
-    if args.token is not None: CLI_TOKEN_OVERRIDE = args.token
+    if args.token is not None: CLI_TOKEN_OVERRIDE = _wb.CLI_TOKEN_OVERRIDE = args.token
     tok = _active_token(cfg)
     pid_file.write_text(f"{os.getpid()}\n", encoding="utf-8")
     server = ThreadingHTTPServer((args.host, args.port), LLMControlHandler)
