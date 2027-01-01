@@ -65,6 +65,33 @@ SESSION_SECRET = secrets.token_bytes(32)
 COOKIE_NAME = "llm_cc_session"
 
 CLI_TOKEN_OVERRIDE: str | None = None
+_UNLOAD_LOCK = threading.Lock()
+_RECENTLY_UNLOADED: dict[str, float] = {}
+
+
+def mark_model_unloaded(model: str, grace_sec: float = 8.0) -> None:
+    if not model:
+        return
+    with _UNLOAD_LOCK:
+        if grace_sec > 0:
+            _RECENTLY_UNLOADED[model] = time.monotonic() + grace_sec
+        else:
+            _RECENTLY_UNLOADED.pop(model, None)
+        _SLOTS_CACHE.pop(model, None)
+
+
+def is_recently_unloaded(model: str) -> bool:
+    if not model:
+        return False
+    now = time.monotonic()
+    with _UNLOAD_LOCK:
+        exp = _RECENTLY_UNLOADED.get(model)
+        if exp is None:
+            return False
+        if now >= exp:
+            _RECENTLY_UNLOADED.pop(model, None)
+            return False
+        return True
 
 
 def _resolve_bin(name: str) -> str:
@@ -337,6 +364,8 @@ def _collect_status(req_host: str) -> dict:
                     if mid := item.get("id", ""):
                         st_obj = item.get("status") or {}
                         st_v = st_obj.get("value", "") if isinstance(st_obj, dict) else ""
+                        if is_recently_unloaded(mid):
+                            st_v = "unloaded"
                         router_models[mid] = st_v
                         mem_obj = item.get("memory") or (st_obj.get("memory") if isinstance(st_obj, dict) else None)
                         if isinstance(mem_obj, dict) and mem_obj.get("status") == "measured":
@@ -354,6 +383,8 @@ def _collect_status(req_host: str) -> dict:
                 for k_stale in [k for k in _SLOTS_CACHE if k not in loaded_list]:
                     _SLOTS_CACHE.pop(k_stale, None)
                 for mid in loaded_list:
+                    if is_recently_unloaded(mid):
+                        continue
                     parsed = _parse_slots(_fetch_json_local(lport, f"/slots?model={urllib.parse.quote(mid)}"), mid)
                     if parsed:
                         _SLOTS_CACHE[mid] = parsed

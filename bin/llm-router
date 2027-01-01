@@ -21,9 +21,9 @@ if [[ -d "$LLM_MODELS_DIR" ]]; then
     for dir in "$LLM_MODELS_DIR"/*/; do
         [[ -d "$dir" ]] || continue
         name="$(basename "$dir")"
-        model_file="$(find "$dir" -maxdepth 1 -type f -name '*.gguf' ! -iname '*mmproj*' | sort | head -n 1)"
+        model_file="$(find -L "$dir" -maxdepth 1 -type f -name '*.gguf' ! -iname '*mmproj*' | sort | head -n 1)"
         [[ -n "$model_file" ]] || continue
-        mmproj_file="$(find "$dir" -maxdepth 1 -type f -iname '*mmproj*.gguf' | sort | head -n 1)"
+        mmproj_file="$(find -L "$dir" -maxdepth 1 -type f -iname '*mmproj*.gguf' | sort | head -n 1)"
 
         CTX_SIZE="$LLM_DEF_CTX"
         TEMP="$LLM_DEF_TEMP"
@@ -48,6 +48,26 @@ if [[ -d "$LLM_MODELS_DIR" ]]; then
             echo "top-k = $TOP_K"
             echo "min-p = $MIN_P"
             echo "cache-reuse = $CACHE_REUSE"
+            if [[ -n "$EXTRA_ARGS" ]]; then
+                python3 -c '
+import shlex, sys
+toks = shlex.split(sys.argv[1])
+i = 0
+while i < len(toks):
+    t = toks[i]
+    if t.startswith("--"):
+        k = t[2:]
+        if "=" in k:
+            key, val = k.split("=", 1)
+            print(f"{key} = {val}")
+        elif i + 1 < len(toks) and not toks[i + 1].startswith("-"):
+            print(f"{k} = {toks[i + 1]}")
+            i += 1
+        else:
+            print(f"{k} = true")
+    i += 1
+' "$EXTRA_ARGS"
+            fi
             echo ""
         } >> "$PRESET_FILE"
     done
