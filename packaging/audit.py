@@ -54,7 +54,7 @@ def main() -> int:
         print("ERROR native alert/confirm/prompt call in ui/llm-cc.html")
         errors += 1
 
-    js_funcs = re.findall(r"(?<!\()\b(?:async\s+)?function\s+([a-zA-Z0-9_]+)\s*\(", html)
+    js_funcs = re.findall(r"(?m)^[ \t]*(?:async\s+)?function\s+([a-zA-Z0-9_]+)\s*\(", html)
     for jf in js_funcs:
         if len(re.findall(rf"\b{re.escape(jf)}\b", html)) <= 1:
             print(f"ERROR unused JS function: {jf}")
