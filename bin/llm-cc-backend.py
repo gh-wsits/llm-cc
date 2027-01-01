@@ -278,9 +278,6 @@ def _stop_service(cfg: dict, key: str):
     _stop_detached(state_dir / f"{key}.pid")
 
 
-def _hf_token() -> str:
-    return _models_mod.hf_token()
-
 def _hf_search(repo_id: str) -> tuple[bool, dict]:
     return _models_mod.hf_search(repo_id, format_bytes, read_memory_stats)
 

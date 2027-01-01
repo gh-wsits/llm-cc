@@ -17,6 +17,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y rpm nodejs && (which rpmbuild || sudo apt-get install -y rpmbuild || true)
 
+      - name: Static code & UI audit
+        run: python3 packaging/audit.py
+
       - name: Compile all Python scripts and modules
         run: |
           python3 - <<'EOF'

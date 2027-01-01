@@ -473,17 +473,6 @@ function onCustomHexInput(key, hex) {
     applyWebTheme('custom', readCustomThemeInputs());
   }
 }
-function clonePresetToCustom(presetName) {
-  const base = WEB_THEMES[presetName] || WEB_THEMES.dark;
-  const mapped = {};
-  for (const [key] of THEME_FIELDS) {
-    mapped[key] = base['--' + key.replace(/_/g, '-')] || '#888888';
-  }
-  mapped.radius = base['--radius'] || '7px'; mapped.button_style = base.button_style || 'solid';
-  buildThemeEditor(mapped);
-  document.getElementById('o-theme').value = 'custom';
-  applyWebTheme('custom', mapped);
-}
 function readCustomThemeInputs() {
   const out = {};
   for (const [key] of THEME_FIELDS) {
