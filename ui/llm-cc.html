@@ -36,11 +36,28 @@
   .bar-track { height: 14px; background: rgba(140,145,155,0.18); border-radius: 5px; overflow: hidden; display: flex; border: 1px solid var(--border); }
   .bar-seg { height: 100%; transition: width 0.25s ease; }
   .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-top: 5px; align-items: center; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: -1px; flex-shrink: 0; }
   .st-stopped { background: #6b7280; } .st-starting, .st-loading { background: var(--amber); } .st-ready { background: var(--green); } .st-error { background: var(--red); }
-  .main { display: grid; grid-template-columns: minmax(560px, 760px) 1fr; gap: 14px; padding: 14px 18px; height: calc(100vh - 58px); min-height: 540px; }
-  @media (max-width: 960px) { .main { grid-template-columns: 1fr; height: auto; } }
-  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+  .nav-tabs { display: inline-flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: calc(var(--radius) + 1px); border: 1px solid var(--border); margin-left: 8px; }
+  .nav-tab { background: transparent !important; border: 1px solid transparent !important; color: var(--muted) !important; padding: 4px 12px; font-size: 12.5px; font-weight: 600 !important; border-radius: calc(var(--radius) - 1px); }
+  .nav-tab:hover:not(:disabled) { color: var(--text) !important; background: var(--panel-2) !important; filter: none !important; }
+  .nav-tab.active { background: var(--panel-2) !important; color: var(--text) !important; border-color: var(--border) !important; box-shadow: inset 0 2px 0 var(--accent); }
+  .status-card { background: var(--panel); border: 1px solid var(--border); border-radius: calc(var(--radius) + 1px); padding: 12px 14px; display: grid; gap: 10px; }
+  .status-card.warn { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 8%, var(--panel)); }
+  .status-card.err { border-color: var(--red); background: color-mix(in srgb, var(--red) 10%, var(--panel)); }
+  .status-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+  .view-wrap { padding: 14px 18px; max-width: 1440px; margin: 0 auto; display: grid; gap: 14px; }
+  .dash-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; align-items: start; }
+  .tuning-grid { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 1020px) { .dash-grid, .tuning-grid { grid-template-columns: 1fr; } }
+  .engine-kpi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 820px) { .engine-kpi { grid-template-columns: 1fr; } }
+  .kpi-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+  .kpi-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
+  .kpi-val { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  body.logs-window header .nav-tabs, body.logs-window #status-bar, body.logs-window #view-dashboard, body.logs-window #view-tuning, body.logs-window #btn-popout-logs, body.logs-window #btn-stop-backend { display: none !important; }
+  body.logs-window #logs-popout-root { display: flex !important; flex-direction: column; height: calc(100vh - 54px); padding: 12px 16px; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: calc(var(--radius) + 1px); padding: 12px; }
   .card h3 { margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -72,82 +89,115 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="/logo.svg" alt=""><span>LLM Control Center <small style="color:var(--muted);font-weight:400">(Web)</small></span><span id="hdr-status" style="margin-left:14px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--radius);font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--panel-2);color:var(--muted)"><span class="dot st-starting"></span>Connecting…</span></div>
+  <div class="brand">
+    <img src="/logo.svg" alt="">
+    <span>LLM Control Center</span>
+    <nav class="nav-tabs" aria-label="Primary views">
+      <button type="button" class="nav-tab active" data-view="dashboard" onclick="switchView('dashboard')">Dashboard</button>
+      <button type="button" class="nav-tab" data-view="tuning" onclick="switchView('tuning')">Models &amp; Tuning</button>
+    </nav>
+  </div>
   <div class="toolbar">
-    <button onclick="openOptionsModal()">Options…</button><button onclick="openConfigModal()">Edit config.toml…</button>
+    <button id="btn-popout-logs" onclick="openLogsWindow()" title="Open detached Live Logs window">Logs ↗</button>
+    <button onclick="openOptionsModal()">Options…</button>
+    <button onclick="openConfigModal()">Edit config.toml…</button>
     <button id="btn-logout" style="display:none" onclick="doLogout()">Lock / Logout</button>
-    <button class="danger" onclick="shutdownServerPrompt()" title="Stop the llm-cc background service">Stop Backend</button>
+    <button id="btn-stop-backend" class="danger" onclick="shutdownServerPrompt()" title="Stop the llm-cc background service">Stop Backend</button>
   </div>
 </header>
-<div id="warn-banner" class="banner" style="display:none">
-  <span>⚠ <b>Security notice:</b> <code>llm-cc</code> is exposed on a non-loopback interface without an access token.</span>
-  <button class="primary" onclick="generateToken()">Generate &amp; Enable Token</button>
-</div>
-<main class="main">
-  <div class="col">
-    <div class="card">
-      <h3><span>Models</span><div style="position:relative">
-  <button id="btn-model-menu" onclick="toggleModelMenu(event)" title="Model actions" style="padding:3px 9px;font-weight:700;letter-spacing:1px">⋮</button>
-  <div id="model-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);min-width:225px;background:var(--panel);color:var(--text);text-transform:none;letter-spacing:normal;font-weight:500;border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 28px rgba(0,0,0,.32);z-index:100;padding:5px">
-    <div class="m-act" onclick="closeModelMenu();openDownloadModal()">Download from Hugging Face…</div>
-    <div class="m-act" onclick="closeModelMenu();openImportModal()">Import from Local Folder…</div>
-    <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
-    <div class="m-act m-need-sel" onclick="closeModelMenu();autoTuneModel()">Auto-Tune Preset</div>
-    <div class="m-act m-need-sel" id="m-act-unload" onclick="closeModelMenu();unloadRouterModel(selectedModel)">Unload from Router</div>
-    <div class="m-act m-need-sel" onclick="closeModelMenu();renameModel()">Rename Model…</div>
-    <div class="m-act m-need-sel" onclick="closeModelMenu();cloneModel()">Duplicate Profile…</div>
-    <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
-    <div class="m-act m-need-sel" style="color:var(--red)" onclick="closeModelMenu();deleteModel()">Delete Model…</div>
-  </div>
-</div></h3>
-      <table><thead><tr><th>Model</th><th>Description</th><th>Ctx</th><th>Size</th><th>Status</th></tr></thead><tbody id="models-body"></tbody></table>
-      <details style="margin-top:10px">
-        <summary style="cursor:pointer;color:var(--muted)">Per-Model Configuration (<code>model.conf</code>)</summary>
-        <div id="c-meta-bar" style="font-size:11.5px;color:var(--muted);margin:6px 0 2px;display:flex;gap:12px;flex-wrap:wrap"></div>
-        <div class="form-grid" style="grid-template-columns:105px 1fr 105px 1fr">
-          <label>Description</label><input id="c-desc" style="grid-column:2/-1" title="Friendly label shown in the model table">
-          <label>Context Size</label><input id="c-ctx" type="number" step="1024" title="Context window size in tokens (-c)">
-          <label>Cache Reuse</label><input id="c-reuse" type="number" step="64" title="Minimum chunk size for prompt cache reuse (--cache-reuse, 0 disables)">
-          <label>Temperature</label><input id="c-temp" type="number" step="0.05" title="Sampling temperature (--temp)">
-          <label>Top-P</label><input id="c-topp" type="number" step="0.05" title="Nucleus sampling probability threshold (--top-p)">
-          <label>Top-K</label><input id="c-topk" type="number" title="Top-k token cutoff (--top-k, 0 disables)">
-          <label>Min-P</label><input id="c-minp" type="number" step="0.01" title="Minimum relative token probability threshold (--min-p)">
-          <label>Extra Args</label><div style="grid-column:2/-1;display:flex;gap:8px"><input id="c-extra" placeholder="--reasoning-budget 0" title="Additional model-specific llama-server CLI flags"><button class="primary" style="white-space:nowrap" onclick="saveModelConf()">Save Config</button></div>
-        </div>
-      </details>
-    </div>
-    <div class="card">
-      <h3><span>Llama-Server Control</span><span id="llama-badge">Stopped</span></h3>
+<main id="view-dashboard" class="view-wrap">
+  <section id="status-card" class="status-card">
+    <div class="status-head">
+      <span id="status-bar-msg"><span class="dot st-ready"></span><b>All systems nominal</b> · No warnings detected.</span>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button id="btn-start-router" onclick="startRouter()">Start Router</button>
-        <button id="btn-start-single" onclick="startSingle()">Start Model</button>
-        <button class="danger" id="btn-stop-llm" style="margin-left:auto" disabled onclick="stopLlm()">Stop Server</button>
+        <div id="status-bar-actions" style="display:flex;gap:8px;align-items:center"></div>
+        <span id="hdr-status" style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--radius);font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--panel-2);color:var(--muted)"><span class="dot st-starting"></span>Connecting…</span>
       </div>
     </div>
-    <div class="card">
-      <h3><span>Companion Services</span></h3>
-      <div id="services-list"></div>
+    <div class="engine-kpi">
+      <div class="kpi-box"><div class="kpi-lbl">Mode &amp; Active Model</div><div class="kpi-val" id="dash-eng-model">Idle</div></div>
+      <div class="kpi-box"><div class="kpi-lbl">Loaded / Slots</div><div class="kpi-val" id="dash-eng-slots">—</div></div>
+      <div class="kpi-box"><div class="kpi-lbl">Memory &amp; VRAM</div><div class="kpi-val" id="hdr-mem-pill">—</div></div>
     </div>
-    <div class="card" style="display:grid;gap:10px">
-      <div>
-        <h3><span>System Memory</span><label style="font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chk-free-swap" style="width:auto" onchange="toggleFreeSwap(this.checked)">Include free Swap</label></h3>
+  </section>
+  <div class="dash-grid">
+    <div class="col">
+      <div class="card">
+        <h3><span>Engine Control &amp; Context</span><span id="llama-badge">Stopped</span></h3>
+        <div style="font-size:11.5px;color:var(--muted);margin:0 0 6px">Start multi-model router, or select a model to tune and launch:</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+          <button id="btn-start-router" onclick="startRouter()">Start Router</button>
+          <span style="color:var(--border)">|</span>
+          <select id="dash-model-select" onchange="selectModelByName(this.value)" style="width:auto;min-width:190px;max-width:260px" title="Choose model to tune or launch"></select>
+          <button id="btn-tune-dash" onclick="tuneSelectedModel()">Tune</button>
+          <button id="btn-start-single" onclick="startSingle()">Start Model</button>
+          <button class="danger" id="btn-stop-llm" style="margin-left:auto" disabled onclick="stopLlm()">Stop Server</button>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:10px">
+          <h3 style="margin-bottom:6px"><span>Model &amp; KV Context</span><span id="ctx-count" style="font-size:11px;font-weight:400;text-transform:none;letter-spacing:0"></span></h3>
+          <div id="ctx-list" style="display:grid;gap:8px"><div class="legend"><span>No model loaded</span></div></div>
+        </div>
+      </div>
+      <div class="card" style="display:grid;gap:8px">
+        <h3 style="margin-bottom:2px"><span>System Memory</span><label style="font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chk-free-swap" style="width:auto" onchange="toggleFreeSwap(this.checked)">Include free Swap</label></h3>
         <div id="mem-track" class="bar-track"></div>
         <div id="mem-legend" class="legend"></div>
       </div>
-      <div>
-        <h3 style="margin-bottom:6px"><span>Model &amp; KV Context</span><span id="ctx-count" style="font-size:11px;font-weight:400;text-transform:none;letter-spacing:0"></span></h3>
-        <div id="ctx-list" style="display:grid;gap:8px"><div class="legend"><span>No model loaded</span></div></div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3><span>Companion Services</span></h3>
+        <div id="services-list"></div>
       </div>
     </div>
   </div>
-  <div class="col" style="display:flex;flex-direction:column">
-    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
-      <h3><span>Live Logs</span><div style="display:flex;gap:6px"><button onclick="clearCurrentLog()">Clear</button><button onclick="jumpLogBottom()">Jump to Bottom</button></div></h3>
-      <div id="log-tabs" class="log-tabs"></div>
-      <pre id="log-box"></pre>
+</main>
+<main id="view-tuning" class="view-wrap" style="display:none">
+  <div class="tuning-grid">
+    <div class="card">
+      <h3><span>Models</span><div style="position:relative">
+        <button id="btn-model-menu" onclick="toggleModelMenu(event)" title="Model actions" style="padding:3px 9px;font-weight:700;letter-spacing:1px">⋮</button>
+        <div id="model-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);min-width:225px;background:var(--panel);color:var(--text);text-transform:none;letter-spacing:normal;font-weight:500;border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 28px rgba(0,0,0,.32);z-index:100;padding:5px">
+          <div class="m-act" onclick="closeModelMenu();openDownloadModal()">Download from Hugging Face…</div>
+          <div class="m-act" onclick="closeModelMenu();openImportModal()">Import from Local Folder…</div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+          <div class="m-act m-need-sel" onclick="closeModelMenu();autoTuneModel()">Auto-Tune Preset</div>
+          <div class="m-act m-need-sel" id="m-act-unload" onclick="closeModelMenu();unloadRouterModel(selectedModel)">Unload from Router</div>
+          <div class="m-act m-need-sel" onclick="closeModelMenu();renameModel()">Rename Model…</div>
+          <div class="m-act m-need-sel" onclick="closeModelMenu();cloneModel()">Duplicate Profile…</div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+          <div class="m-act m-need-sel" style="color:var(--red)" onclick="closeModelMenu();deleteModel()">Delete Model…</div>
+        </div>
+      </div></h3>
+      <table><thead><tr><th>Model</th><th>Description</th><th>Ctx</th><th>Size</th><th>Status</th></tr></thead><tbody id="models-body"></tbody></table>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+        <button id="btn-start-single-tune" onclick="startSingle()">Start Selected Model</button>
+        <button id="btn-start-router-tune" onclick="startRouter()">Start Router</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3><span>Per-Model Configuration (<code>model.conf</code>)</span><button class="m-need-sel" onclick="autoTuneModel()">Auto-Tune Preview…</button></h3>
+      <div id="c-meta-bar" style="font-size:11.5px;color:var(--muted);margin:6px 0 6px;display:flex;gap:12px;flex-wrap:wrap"></div>
+      <div class="form-grid" style="grid-template-columns:125px 1fr 125px 1fr">
+        <label>Description</label><input id="c-desc" style="grid-column:2/-1" title="Friendly label shown in the model table">
+        <label>Context Size</label><input id="c-ctx" type="number" step="1024" title="Context window size in tokens (-c)">
+        <label>Cache Reuse</label><input id="c-reuse" type="number" step="64" title="Minimum chunk size for prompt cache reuse (--cache-reuse, 0 disables)">
+        <label>Temperature</label><input id="c-temp" type="number" step="0.05" title="Sampling temperature (--temp)">
+        <label>Top-P</label><input id="c-topp" type="number" step="0.05" title="Nucleus sampling probability threshold (--top-p)">
+        <label>Top-K</label><input id="c-topk" type="number" title="Top-k token cutoff (--top-k, 0 disables)">
+        <label>Min-P</label><input id="c-minp" type="number" step="0.01" title="Minimum relative token probability threshold (--min-p)">
+        <label>Extra Args</label><div style="grid-column:2/-1;display:flex;gap:8px"><input id="c-extra" placeholder="--reasoning-budget 0" title="Additional model-specific llama-server CLI flags"><button class="primary" style="white-space:nowrap" onclick="saveModelConf()">Save Config</button></div>
+      </div>
     </div>
   </div>
 </main>
+<div id="logs-popout-root" style="display:none">
+  <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <h3><span>Live Logs</span><div style="display:flex;gap:6px"><button onclick="clearCurrentLog()">Clear</button><button onclick="jumpLogBottom()">Jump to Bottom</button></div></h3>
+    <div id="log-tabs" class="log-tabs"></div>
+    <pre id="log-box"></pre>
+  </div>
+</div>
 <div id="login-modal" class="modal-bg">
   <div class="modal" style="max-width:400px">
     <h3 style="margin-top:0">Authentication Required</h3>
@@ -601,6 +651,11 @@ function renderMemory(st) {
     + (m.swap_total > 0 ? `<span><i class="dot" style="background:${swCol}"></i>Swap: <b>${fmtB(m.swap_used)}</b> / ${fmtB(m.swap_total)}</span>` : '')
     + (freeSwap > 0 ? `<span><i class="dot" style="background:#10b981"></i>Free Swap: <b>${fmtB(freeSwap)}</b></span>` : '');
 
+  const pill = document.getElementById('hdr-mem-pill');
+  if (pill) {
+    const gpuLbl = m.has_gpu ? ' · ' + (m.is_uma ? 'VRAM/GTT' : 'VRAM') + ': ' + String.fromCharCode(60) + 'b>' + fmtB(m.gpu_used) + String.fromCharCode(60) + '/b> / ' + fmtB(m.gpu_total) : '';
+    pill.innerHTML = 'RAM: ' + String.fromCharCode(60) + 'b>' + fmtB(m.sys_ram_used) + String.fromCharCode(60) + '/b>' + gpuLbl;
+  }
   const cList = document.getElementById('ctx-list'), cCnt = document.getElementById('ctx-count');
   const mods = (st.llama.loaded_models && st.llama.loaded_models.length) ? st.llama.loaded_models : (st.llama.ctx_info ? [st.llama.ctx_info] : []);
   const activeMod = st.llama.loaded_model || (!st.llama.is_router ? st.llama.active_name : '');
@@ -647,6 +702,13 @@ function selectModel(m) {
 function renderModels(st) {
   const tb = document.getElementById('models-body');
   if (!selectedModel && st.models.length) selectModel(st.models[0]);
+  const dSel = document.getElementById('dash-model-select');
+  if (dSel) {
+    const opts = st.models.map(m => String.fromCharCode(60) + 'option value="' + esc(m.name) + '">' + esc(m.name) + String.fromCharCode(60) + '/option>').join('');
+    dSel.innerHTML = opts || (String.fromCharCode(60) + 'option value="">No models installed' + String.fromCharCode(60) + '/option>');
+    if (selectedModel) dSel.value = selectedModel;
+    dSel.disabled = !st.models.length;
+  }
   tb.innerHTML = st.models.map(m => {
     let badge = '';
     if (st.llama.pid && st.llama.is_router) badge = esc(st.llama.router_models[m.name] || 'available');
@@ -654,7 +716,7 @@ function renderModels(st) {
     const descTxt = (m.conf.DESCRIPTION && m.conf.DESCRIPTION !== m.name) ? m.conf.DESCRIPTION : (m.conf.DESCRIPTION || '—');
     return `<tr class="model-row ${m.name===selectedModel?'selected':''}" onclick="selectModelByName('${esc(m.name)}')">
       <td><b>${esc(m.name)}</b> ${m.vision?'<small style="color:var(--accent)">[Vision]</small>':''}</td>
-      <td style="color:var(--muted);max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(descTxt)}">${esc(descTxt)}</td>
+      <td style="color:var(--muted)" title="${esc(descTxt)}">${esc(descTxt)}</td>
       <td>${esc(m.conf.CTX_SIZE)}</td><td>${esc(m.size_human)}</td><td>${badge}</td></tr>`;
   }).join('') || '<tr><td colspan="5" style="color:var(--muted)">No models found in models_dir</td></tr>';
 }
@@ -689,7 +751,15 @@ async function startSingleAsIs() {
   document.getElementById('tune-modal').style.display = 'none';
   if (selectedModel) { await api('/api/llama/start-single', { model: selectedModel }); poll(); }
 }
-async function startRouter() { await api('/api/llama/start-router', {}); poll(); }
+function dismissPendingRouterPreset() {
+  pendingRouterPresetModel = '';
+  poll();
+}
+async function applyPendingRouterPreset() {
+  pendingRouterPresetModel = '';
+  await startRouter();
+}
+async function startRouter() { pendingRouterPresetModel = ''; await api('/api/llama/start-router', {}); poll(); }
 async function stopLlm() { await api('/api/llama/stop', {}); poll(); }
 async function unloadRouterModel(name, btn = null) {
   if (!name) return;
@@ -704,12 +774,38 @@ async function unloadRouterModel(name, btn = null) {
 }
 async function saveModelConf() {
   if (!selectedModel) return;
-  await api('/api/models/config', { model: selectedModel, conf: {
+  const target = selectedModel;
+  await api('/api/models/config', { model: target, conf: {
     DESCRIPTION: document.getElementById('c-desc').value, CTX_SIZE: +document.getElementById('c-ctx').value,
     CACHE_REUSE: +document.getElementById('c-reuse').value, TEMP: +document.getElementById('c-temp').value,
     TOP_P: +document.getElementById('c-topp').value, TOP_K: +document.getElementById('c-topk').value,
     MIN_P: +document.getElementById('c-minp').value, EXTRA_ARGS: document.getElementById('c-extra').value
-  }}); poll();
+  }});
+  await poll();
+  const ll = lastStatus?.llama;
+  if (ll?.pid && ll.is_router) {
+    pendingRouterPresetModel = target;
+    await poll();
+    const activeNames = (ll.loaded_models || []).map(x => x.model).filter(Boolean);
+    const evictNote = activeNames.length
+      ? 'Warning: Restarting the router will immediately unload all currently loaded models from memory (' + activeNames.join(', ') + ').'
+      : 'Note: Restarting the router unloads all models currently held in router memory.';
+    const ok = await uiConfirm(
+      'Router Preset Updated — Restart Required',
+      'Configuration for ' + target + ' was saved, but the running router still caches the previous parameters (such as the old context size) in memory.\n\nLoading ' + target + ' without restarting the router would use the old parameters and may trigger an Out-Of-Memory (OOM) crash.\n\n' + evictNote,
+      { okText: 'Restart Router Now', cancelText: 'Keep Running Router' }
+    );
+    if (ok) {
+      await applyPendingRouterPreset();
+    }
+  } else if (ll?.pid && ll.active_name === target) {
+    const ok = await uiConfirm(
+      'Restart llama-server?',
+      'Configuration for ' + target + ' was saved.\n\nRestart llama-server now to apply the new settings?',
+      { okText: 'Restart Now', cancelText: 'Later' }
+    );
+    if (ok) await startSingleAsIs();
+  }
 }
 function toggleModelMenu(ev) {
   ev.stopPropagation();
@@ -1068,7 +1164,7 @@ async function poll() {
     const st = r.data; lastStatus = st;
     const uiCfg = st.cfg && (st.cfg.ui || st.cfg.web); if (uiCfg && document.getElementById('opt-modal').style.display !== 'flex') applyWebTheme(uiCfg.theme || 'system', uiCfg.custom_theme || {});
     const isLocal = ['127.0.0.1','localhost','::1'].includes(location.hostname);
-    document.getElementById('warn-banner').style.display = (!isLocal && !(st.ui || st.web || {}).token_protected) ? 'flex' : 'none';
+    const unauthRemote = (!isLocal && !(st.ui || st.web || {}).token_protected);
     document.getElementById('btn-logout').style.display = (st.ui || st.web || {}).token_protected ? 'inline-block' : 'none';
     const hdrEl = document.getElementById('hdr-status'), lMods = st.llama.loaded_models || [];
     const lRunning = Boolean(st.llama.pid || st.llama.state !== 'stopped');
@@ -1082,6 +1178,42 @@ async function poll() {
     stopBtn.disabled = !st.llama.pid;
     stopBtn.textContent = !st.llama.pid ? 'Stop Server' : (st.llama.is_router ? 'Stop Router' : 'Stop Model');
     document.getElementById('btn-start-single').disabled = !selectedModel;
+    const tuneStartBtn = document.getElementById('btn-start-single-tune');
+    if (tuneStartBtn) tuneStartBtn.disabled = !selectedModel;
+    const engModelEl = document.getElementById('dash-eng-model');
+    if (engModelEl) {
+      engModelEl.textContent = !lRunning ? 'Idle (Stopped)' : (st.llama.is_router ? (st.llama.loaded_model ? 'Router · ' + st.llama.loaded_model : 'Router Mode') : (st.llama.active_name || 'Single Model'));
+      const totCtx = lMods.reduce((acc, x) => acc + (x.total_ctx || 0), 0);
+      const usedCtx = lMods.reduce((acc, x) => acc + (x.used_ctx || 0), 0);
+      document.getElementById('dash-eng-slots').textContent = lMods.length ? (lMods.length + ' loaded · ' + usedCtx.toLocaleString() + ' / ' + totCtx.toLocaleString() + ' tok') : (lRunning ? 'Waiting for model…' : '0 loaded');
+      const tbBtn = document.getElementById('btn-tune-dash'); if (tbBtn) tbBtn.disabled = !selectedModel;
+    }
+    const sb = document.getElementById('status-card'), sbMsg = document.getElementById('status-bar-msg'), sbAct = document.getElementById('status-bar-actions');
+    if (sb && sbMsg && sbAct) {
+      const errSvcs = (st.services || []).filter(s => s.enabled && s.status === 'error');
+      const swPct = st.memory && st.memory.swap_total > 0 ? (st.memory.swap_used / st.memory.swap_total) * 100 : 0;
+      sb.className = 'status-card';
+      sbAct.innerHTML = '';
+      if (unauthRemote) {
+        sb.classList.add('warn');
+        sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-loading">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>Security notice:' + String.fromCharCode(60) + '/b> ' + String.fromCharCode(60) + 'code>llm-cc' + String.fromCharCode(60) + '/code> is exposed on a non-loopback interface without an access token.';
+        sbAct.innerHTML = String.fromCharCode(60) + 'button class="primary" onclick="generateToken()">Generate &amp; Enable Token' + String.fromCharCode(60) + '/button>';
+      } else if (st.llama.state === 'error' || errSvcs.length) {
+        sb.classList.add('err');
+        const badNames = [st.llama.state === 'error' ? 'llama-server' : '', ...errSvcs.map(s => s.label)].filter(Boolean).join(', ');
+        sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-error">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>Attention needed:' + String.fromCharCode(60) + '/b> Service error detected (' + esc(badNames) + ').';
+        sbAct.innerHTML = String.fromCharCode(60) + 'button onclick="openLogsWindow()">Inspect Logs ↗' + String.fromCharCode(60) + '/button>';
+      } else if (pendingRouterPresetModel && st.llama.pid && st.llama.is_router) {
+        sb.classList.add('warn');
+        sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-loading">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>Preset updated (' + esc(pendingRouterPresetModel) + '):' + String.fromCharCode(60) + '/b> Running router still uses cached startup preset.';
+        sbAct.innerHTML = String.fromCharCode(60) + 'button class="primary" onclick="applyPendingRouterPreset()">Restart Router' + String.fromCharCode(60) + '/button>' + String.fromCharCode(60) + 'button onclick="dismissPendingRouterPreset()">Dismiss' + String.fromCharCode(60) + '/button>';
+      } else if (swPct >= (st.swap_warn_percent || 50)) {
+        sb.classList.add('warn');
+        sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-loading">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>Memory pressure:' + String.fromCharCode(60) + '/b> Swap usage is at ' + swPct.toFixed(0) + '%.';
+      } else {
+        sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-ready">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>All systems nominal' + String.fromCharCode(60) + '/b> · No warnings detected.';
+      }
+    }
     const uAct = document.getElementById('m-act-unload');
     if (uAct) uAct.classList.toggle('dis', !(st.llama.is_router && selectedModel && st.llama.router_models?.[selectedModel] === 'loaded'));
     const dl = st.download;
@@ -1338,11 +1470,50 @@ async function saveOptionsModal() {
   else { document.getElementById('opt-modal').style.display = 'none'; poll(); }
 }
 
+const IS_LOGS_WINDOW = new URLSearchParams(location.search).get('view') === 'logs';
+let logsWinRef = null;
+let pendingRouterPresetModel = '';
+
+function switchView(name) {
+  document.getElementById('view-dashboard').style.display = name === 'dashboard' ? 'grid' : 'none';
+  document.getElementById('view-tuning').style.display = name === 'tuning' ? 'grid' : 'none';
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+}
+
+function tuneSelectedModel() {
+  const pick = document.getElementById('dash-model-select')?.value || selectedModel;
+  if (pick) selectModelByName(pick);
+  switchView('tuning');
+}
+
+function openLogsWindow() {
+  const url = new URL(location.href);
+  url.searchParams.set('view', 'logs');
+  const w = window.open(url.toString(), 'llm_cc_logs', 'width=920,height=640,resizable=yes,scrollbars=yes');
+  if (w) {
+    logsWinRef = w;
+    w.focus();
+  } else {
+    document.body.classList.add('logs-window');
+    pollLog();
+  }
+}
+
 (async () => {
+  if (IS_LOGS_WINDOW) {
+    document.body.classList.add('logs-window');
+    document.title = 'LLM Control Center — Live Logs';
+  }
   const a = await fetch('/api/auth/state').then(r => r.json()).catch(() => ({}));
   if (a.token_required && !a.authenticated) document.getElementById('login-modal').style.display = 'flex';
-  else { await poll(); await pollLog(); }
-  setInterval(() => { poll(); pollLog(); }, 1000);
+  else {
+    await poll();
+    if (IS_LOGS_WINDOW) await pollLog();
+  }
+  setInterval(() => {
+    poll();
+    if (IS_LOGS_WINDOW || document.body.classList.contains('logs-window')) pollLog();
+  }, 1000);
 })();
 </script>
 </body>
