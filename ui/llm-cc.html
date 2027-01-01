@@ -368,6 +368,7 @@
   </div>
 </div>
 
+<div id="sys-modal" class="modal-bg" style="z-index:250" onclick="if(event.target===this)resolveSysModal(null)"><div class="modal" style="width:min(480px,100%)"><h3 id="sys-title" style="margin:0 0 8px"></h3><p id="sys-msg" style="margin:0 0 12px;font-size:13px;line-height:1.45;white-space:pre-line"></p><input id="sys-input" style="display:none;margin-bottom:12px" onkeydown="if(event.key==='Enter')resolveSysModal(this.value)"><label id="sys-chk-row" style="display:none;align-items:flex-start;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer"><input type="checkbox" id="sys-chk" style="width:auto;margin-top:2px"><span id="sys-chk-lbl"></span></label><div style="display:flex;justify-content:flex-end;gap:8px"><button id="sys-cancel" onclick="resolveSysModal(null)">Cancel</button><button id="sys-ok" class="primary" onclick="resolveSysModal(true)">OK</button></div></div></div>
 <script>
 const WEB_THEMES = {
   'catppuccin-latte': {'--bg':'#eff1f5','--panel':'#ffffff','--panel-2':'#e6e9ef','--border':'#ccd0da','--text':'#4c4f69','--muted':'#6c6f85','--accent':'#1e66f5','--input-bg':'#ffffff','--log-bg':'#e6e9ef'},
@@ -526,7 +527,7 @@ function renderAutostartBox(as) {
   bLinger.style.display = (as.backend === 'systemd' && as.can_linger && !as.linger) ? 'inline-block' : 'none';
 }
 async function runAutostartAction(act) {
-  if (act === 'remove' && !confirm('Remove the llm-cc background service?\n\nThis will close this Web UI connection. Any running llama-server, companion services, or custom services will keep running untouched and will be automatically re-detected the next time you open llm-cc or llm-cc.')) return;
+  if (act === 'remove' && !(await uiConfirm('Remove Background Service', 'Remove the llm-cc background service?\n\nThis will close this Web UI connection. Any running llama-server, companion services, or custom services will keep running untouched and will be automatically re-detected the next time you launch llm-cc.', { okText: 'Remove Service', danger: true }))) return;
   const msg = document.getElementById('o-as-msg');
   msg.textContent = 'Working…';
   const r = await api('/api/autostart/' + act, {});
@@ -537,6 +538,32 @@ async function runAutostartAction(act) {
 let selectedModel = null, activeLog = 'llama', logOffsets = {}, logBuffers = {}, lastStatus = null, instKey = '', instTimer = null, uninstKey = '';
 const fmtB = b => { for (const u of ['B','KB','MB','GB','TB']) { if (b < 1024) return b.toFixed(1)+' '+u; b /= 1024; } return b.toFixed(1)+' PB'; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let _sysResolve = null;
+function resolveSysModal(val) {
+  const m = document.getElementById('sys-modal');
+  if (!m || m.style.display === 'none') return;
+  const inp = document.getElementById('sys-input'), chk = document.getElementById('sys-chk');
+  const out = (val === null) ? null : (inp.style.display !== 'none' ? inp.value : { ok: true, checked: chk.checked });
+  m.style.display = 'none';
+  if (_sysResolve) { const fn = _sysResolve; _sysResolve = null; fn(out); }
+}
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('sys-modal')?.style.display === 'flex') resolveSysModal(null); });
+function _openSysModal({ title, msg, okText = 'OK', danger = false, showCancel = false, inputVal = null, readonlyInput = false, chkLabel = '' }) {
+  return new Promise(res => {
+    _sysResolve = res;
+    const tEl = document.getElementById('sys-title'), inp = document.getElementById('sys-input'), cRow = document.getElementById('sys-chk-row'), cBox = document.getElementById('sys-chk'), bCan = document.getElementById('sys-cancel'), bOk = document.getElementById('sys-ok');
+    tEl.textContent = title; tEl.style.color = danger ? 'var(--red)' : '';
+    document.getElementById('sys-msg').textContent = msg;
+    if (inputVal !== null) { inp.style.display = 'block'; inp.value = inputVal; inp.readOnly = readonlyInput; } else { inp.style.display = 'none'; inp.readOnly = false; }
+    if (chkLabel) { cRow.style.display = 'flex'; cBox.checked = false; document.getElementById('sys-chk-lbl').textContent = chkLabel; } else { cRow.style.display = 'none'; }
+    bCan.style.display = showCancel ? '' : 'none'; bOk.textContent = okText; bOk.className = danger ? 'danger' : 'primary';
+    document.getElementById('sys-modal').style.display = 'flex';
+    if (inputVal !== null) { inp.focus(); inp.select(); } else bOk.focus();
+  });
+}
+const uiAlert = (title, msg, opts = {}) => _openSysModal({ title, msg, okText: 'OK', showCancel: false, ...opts });
+const uiConfirm = (title, msg, opts = {}) => _openSysModal({ title, msg, okText: 'Confirm', showCancel: true, ...opts });
+const uiPrompt = (title, msg, inputVal = '', opts = {}) => _openSysModal({ title, msg, okText: 'Save', showCancel: true, inputVal, ...opts });
 
 async function api(path, body = null) {
   const opts = body !== null ? { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) } : {};
@@ -554,8 +581,8 @@ async function doLogin() {
 async function doLogout() { await api('/api/auth/logout', {}); document.getElementById('login-modal').style.display = 'flex'; }
 async function generateToken() {
   const r = await api('/api/auth/generate-token', {});
-  if (r.ok) alert('New access token saved to config.toml:\n\n' + r.data.token + '\n\nCopy and store this token safely!');
-  else alert(r.data.error || 'Failed');
+  if (r.ok) await uiAlert('Access Token Generated', 'New access token saved to config.toml. Copy and store this token safely:', { inputVal: r.data.token, readonlyInput: true });
+  else await uiAlert('Token Error', r.data.error || 'Failed', { danger: true });
 }
 
 function renderMemory(st) {
@@ -695,7 +722,7 @@ async function autoTuneModel(startAfter = false) {
   tuneStartAfter = Boolean(startAfter);
   if (!selectedModel) return;
   const r = await api('/api/models/preset', { model: selectedModel, save: false });
-  if (!r.ok) { alert(r.data.error || 'Auto-tune failed'); return; }
+  if (!r.ok) { await uiAlert('Auto-Tune Failed', r.data.error || 'Auto-tune failed', { danger: true }); return; }
   const cur = r.data.current || {}, nxt = r.data.conf || {}, hw = nxt._hw_note || {};
   pendingTuneConf = nxt;
   if (hw.budget_bytes) {
@@ -741,17 +768,17 @@ async function applyAutoTune() {
 }
 async function renameModel() {
   if (!selectedModel) return;
-  const nn = prompt(`Rename model "${selectedModel}" to:`, selectedModel);
+  const nn = await uiPrompt('Rename Model', `Enter a new folder name for "${selectedModel}":`, selectedModel, { okText: 'Rename' });
   if (!nn || nn.trim() === selectedModel) return;
   const r = await api('/api/models/rename', { model: selectedModel, new_name: nn.trim() });
-  if (!r.ok) alert(r.data.error || 'Rename failed'); else { selectedModel = r.data.name; poll(); }
+  if (!r.ok) await uiAlert('Rename Failed', r.data.error || 'Rename failed', { danger: true }); else { selectedModel = r.data.name; poll(); }
 }
 async function cloneModel() {
   if (!selectedModel) return;
-  const nn = prompt(`Duplicate profile "${selectedModel}" as (0 B symlink):`, selectedModel + '-profile');
+  const nn = await uiPrompt('Duplicate Profile', `Create a zero-copy symlink profile for "${selectedModel}" as:`, selectedModel + '-profile', { okText: 'Duplicate' });
   if (!nn) return;
   const r = await api('/api/models/clone', { model: selectedModel, new_name: nn.trim() });
-  if (!r.ok) alert(r.data.error || 'Duplicate failed'); else { selectedModel = r.data.name; poll(); }
+  if (!r.ok) await uiAlert('Duplicate Failed', r.data.error || 'Duplicate failed', { danger: true }); else { selectedModel = r.data.name; poll(); }
 }
 let impItems = [];
 function openImportModal() { document.getElementById('imp-modal').style.display = 'flex'; }
@@ -777,7 +804,7 @@ async function runLocalImport(idx) {
   const folder = document.getElementById(`imp-slug-${idx}`).value.trim(), mode = document.getElementById('imp-mode').value, btn = document.getElementById(`btn-imp-go-${idx}`);
   btn.disabled = true; btn.textContent = 'Importing…';
   const r = await api('/api/models/import', { folder, files: it.files, mode });
-  if (!r.ok) { alert(r.data.error || 'Import failed'); btn.disabled = false; btn.textContent = 'Import'; }
+  if (!r.ok) { await uiAlert('Import Failed', r.data.error || 'Import failed', { danger: true }); btn.disabled = false; btn.textContent = 'Import'; }
   else { btn.textContent = 'Imported'; selectedModel = r.data.name; poll(); }
 }
 function deleteModel() {
@@ -792,7 +819,7 @@ async function confirmDeleteModel() {
   const r = await api('/api/models/delete', { model: selectedModel });
   btn.disabled = false;
   document.getElementById('del-model-modal').style.display = 'none';
-  if (!r.ok) alert(r.data.error || 'Delete failed');
+  if (!r.ok) await uiAlert('Delete Failed', r.data.error || 'Delete failed', { danger: true });
   else { selectedModel = null; document.getElementById('c-meta-bar').innerHTML = ''; document.querySelectorAll('.m-need-sel').forEach(el => el.classList.add('dis')); poll(); }
 }
 async function toggleSvc(key, enabled) { await api('/api/services/toggle', { key, enabled }); poll(); }
@@ -915,7 +942,7 @@ async function runInstall() {
   const wm = document.getElementById('inst-wh-model'), tq = document.getElementById('inst-tts-q'), tl = document.getElementById('inst-tts-lang');
   const useUv = instMeta?.has_uv ? true : Boolean(document.querySelector('input[name="inst-env"]:checked')?.value === 'uv');
   const r = await api('/api/install/start', { key: instKey, use_uv: useUv, auto_start: document.getElementById('inst-autostart').checked, whisper_model: wm ? wm.value : 'large-v3-turbo', quality: tq ? tq.value : 'medium', default_lang: tl ? tl.value : 'de', voices });
-  if (!r.ok) { alert(r.data.error || r.data.message); return; }
+  if (!r.ok) { await uiAlert('Installation Error', r.data.error || r.data.message || 'Failed', { danger: true }); return; }
   document.getElementById('btn-inst-start').disabled = true; document.getElementById('btn-inst-cancel').disabled = false;
   instTimer = setInterval(async () => {
     const s = await api('/api/install/status');
@@ -966,7 +993,7 @@ async function cancelHfDl() { await api('/api/hf/cancel', {}); document.getEleme
 async function startHfDl(repo_id, total_bytes = 0) {
   const files = [...hfSelected], folder = document.getElementById('hf-folder').value.trim(), description = document.getElementById('hf-desc').value.trim();
   const r = await api('/api/hf/download', { repo_id, folder, description, files, total_bytes });
-  if (!r.ok) { alert(r.data.error || r.data.message || 'Failed'); return; }
+  if (!r.ok) { await uiAlert('Uninstall Error', r.data.error || r.data.message || 'Failed', { danger: true }); return; }
   document.getElementById('hf-prog-wrap').style.display = 'block';
   document.getElementById('btn-hf-cancel').style.display = 'inline-block';
   document.getElementById('btn-hf-dl').disabled = true; document.getElementById('btn-hf-fetch').disabled = true;
@@ -1153,21 +1180,22 @@ window.addEventListener("beforeunload", saveWindowGeometry);
 setInterval(saveWindowGeometry, 3000);
 
 async function shutdownServerPrompt() {
-  const ok = confirm("Stop the llm-cc background server?\n\nRunning AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG) stay active unless you stop them in the next step.");
-  if (!ok) return;
-  const stopAll = confirm("Also stop all currently running AI backends?\n\nOK = Stop All & Exit\nCancel = Keep AI Backends Running & Stop llm-cc");
+  const res = await uiConfirm('Stop llm-cc Server', 'Stop the llm-cc background server?\n\nRunning AI services stay active in the background unless you check the option below.', { okText: 'Stop Server', danger: true, chkLabel: 'Also stop all currently running AI backends (llama-server, Open WebUI, Whisper, Piper, SearXNG)' });
+  if (!res) return;
+  const stopAll = Boolean(res.checked);
   const r = await api("/api/server/shutdown", { stop_services: stopAll });
   if (r.ok) {
-    document.body.innerHTML = "<div style=\"max-width:520px;margin:14vh auto;padding:24px;border:1px solid var(--border);border-radius:12px;background:var(--panel)\"><h2 style=\"margin-top:0\">llm-cc Server Stopped</h2><p>" + (stopAll ? "All AI services and the llm-cc background server have been stopped." : "The llm-cc background server has been stopped. Any active AI services continue running in the background.") + "</p><p style=\"color:var(--muted);font-size:13px\">Run <code>llm-cc --app</code> or <code>llm-cc --open</code> anytime to reopen.</p></div>";
+    const sub = stopAll ? 'All AI services and the llm-cc background server have been stopped.' : 'The llm-cc background server has been stopped. Any active AI services continue running in the background.';
+    document.body.innerHTML = `<div style="max-width:520px;margin:14vh auto;padding:24px;border:1px solid var(--border);border-radius:12px;background:var(--panel)"><h2 style="margin-top:0">llm-cc Server Stopped</h2><p>${sub}</p><p style="color:var(--muted);font-size:13px">Run <code>llm-cc --app</code> or <code>llm-cc --open</code> anytime to reopen.</p></div>`;
   } else {
-    alert("Failed to stop server: " + (r.data.error || r.status));
+    await uiAlert('Stop Failed', 'Failed to stop server: ' + (r.data.error || r.status), { danger: true });
   }
 }
 
 async function openOptionsModal() {
   try {
   if (!lastStatus || !lastStatus.cfg) await poll();
-  if (!lastStatus || !lastStatus.cfg) { alert('Status not loaded yet.'); return; }
+  if (!lastStatus || !lastStatus.cfg) { await uiAlert('Not Ready', 'Status not loaded yet.'); return; }
   const c = lastStatus.cfg, g = c.general || {}, l = c.llama || {}, w = c.ui || {}, sv = c.services || {};
   document.getElementById('o-models-dir').value = g.models_dir || '~/ai/models/llm-cc';
   document.getElementById('o-state-dir').value = g.state_dir || '~/.local/state/llm-cc';
@@ -1211,7 +1239,7 @@ async function openOptionsModal() {
   document.getElementById('opt-err').textContent = '';
   bindOptionHelp();
   document.getElementById('opt-modal').style.display = 'flex';
-  } catch (err) { alert('Options error: ' + err); }
+  } catch (err) { await uiAlert('Options Error', String(err), { danger: true }); }
 }
 
 
