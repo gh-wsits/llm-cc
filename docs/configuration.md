@@ -82,3 +82,13 @@ Shell-compatible variables placed inside each model folder (`<models_dir>/<model
 
 > [!NOTE]
 > **Vision Projectors:** Any `*mmproj*.gguf` file found in the model folder is automatically passed via `--mmproj` in both single-model and router modes.
+
+#### GGUF Inspection & Manual Hardware Auto-Tune (`⋮` Menu)
+
+Selecting any model displays its parsed GGUF metadata (**Architecture**, **Quantization**, **Layers**, **Training Max Context**, and **Estimated Memory + KV Cache**) above the `model.conf` fields. Via the **Models (`⋮`)** menu, you can run **Auto-Tune Preset** to optimize the selected model specifically for your current machine's hardware (detected RAM, Unified Memory, or dedicated GPU VRAM budget) and GGUF architecture—calculating tailored values (`CTX_SIZE`, `-ctk`/`-ctv` KV quantization, `-fa`, `-ngl 99`, `--jinja`, and reasoning/coding sampling thresholds) with a side-by-side **Current → Recommended** diff before applying.
+
+> [!TIP]
+> **Why Auto-Tune Uses a Confirmation Preview (and Only Prompts in Single-Model Mode When Enabled):**
+> * **Optional Single-Model Start Prompt (`auto_tune_on_start`):** You can enable **Auto-tune model settings before starting in Single-Model mode** under **Options… → Llama Server** to automatically review and apply hardware-tuned settings before launching a standalone model (**Apply & Start** or **Start As-Is**).
+* **Unpredictable Router Combinations:** In dynamic **Router Mode** (`llm-router` with `router_models_max > 1`), `llama-server` loads models on demand based on incoming API requests. Because it cannot be known in advance which combination of models will reside in memory simultaneously, a single automatic cap would either under-utilize single-model capacity or guess wrong for multi-model pairings.
+> * **Full User Control & Non-Destructive Overrides:** Showing a diff preview before writing `model.conf` ensures hand-tuned context sizes, custom sampling parameters, or experimental flags are never silently overwritten when switching models.

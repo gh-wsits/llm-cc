@@ -9,7 +9,8 @@
 | Binary / Module | Role & Responsibilities |
 | :--- | :--- |
 | `bin/llm-cc` | Built-in Python `ThreadingHTTPServer`, REST API, static asset server (`ui/llm-cc.html`), and `--app` / `--open` desktop launcher |
-| `bin/llm-cc-backend.py` | Headless backend logic for model discovery, detached process supervision, Hugging Face downloads, and status aggregation |
+| `bin/llm-cc-backend.py` | Headless backend logic for detached process supervision, companion services, and status aggregation |
+| `bin/llm-models.py` | Zero-dependency GGUF header parser, KV/VRAM footprint estimator, local/Ollama GGUF importer, Hugging Face downloader, and `model.conf` management |
 | `bin/llm-sysinfo.py` | Headless memory/VRAM accounting (DRM sysfs for AMD/Intel + `nvidia-smi` fallback for NVIDIA) and `model.conf` parser |
 | `bin/llm-config` | Shared TOML loader (`~/.config/llm-cc/config.toml`), `[services.<function>.<technology>]` resolver, and `--export-env` shell exporter |
 | `bin/llm-run` & `bin/llm-router` | Wrappers around `llama-server` for single-model mode and dynamic `--models-preset` multi-model routing |

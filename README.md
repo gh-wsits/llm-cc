@@ -41,7 +41,8 @@
 
 - **Single-Model & Multi-Model Router Mode:** Launch individual GGUF models (`llm-run`) or dynamic on-demand routing (`llm-router` with `router_models_max` and `router_memory_margin_mib`), plus per-model `model.conf` tuning.
 - **Segmented Memory & KV Context Bars:** Tracks System RAM, VRAM/GTT (without double-counting UMA), Free memory, OS Reserve, Swap warnings, and per-model Weights / Active KV Tokens / Free KV Cache.
-- **Built-in Hugging Face GGUF Downloader:** Sortable file table, automatic split-shard grouping, Vision `mmproj` pairing, three-tier free RAM/VRAM fit check, and automatic `model.conf` creation.
+- **Full Local Model Management (`⋮` Menu):** Native zero-dependency GGUF header inspection (architecture, quantization, layer count, max context, and estimated VRAM + KV footprint), local folder & Ollama blob/manifest importer (symlink, hardlink, or copy), zero-copy symlink profile duplication, safe rename/delete, and hardware-tailored **Auto-Tune Preset** (optimizing context size, KV-cache quantization, and sampling flags for your machine's detected RAM/VRAM) with a diff preview.
+- **Built-in Hugging Face GGUF Downloader:** Sortable file table, automatic split-shard grouping, Vision `mmproj` pairing, three-tier free RAM/VRAM fit check, and hardware-tuned `model.conf` creation.
 - **Companion & Custom Services:** One-click `uv`/`venv` installer and dry-run uninstaller for **Open WebUI**, **Whisper STT**, **Piper TTS** (multilingual), and **SearXNG**, plus one-click presets for **ComfyUI**, **Automatic1111**, **InvokeAI**, **LiteLLM**, and **MCP Proxy**.
 - **Themes, Security & Live Logs:** 13 built-in themes (including **Muted Light/Dark Subtle**), live WYSIWYG `[ui.custom_theme]` editor (colors, corner radius, button style), LAN token auth, live-validated `config.toml` editor, and incremental folder-style log tabs.
 

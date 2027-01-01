@@ -286,7 +286,7 @@ def _hf_search(repo_id: str) -> tuple[bool, dict]:
 
 def _start_hf_download(cfg: dict, repo_id: str, folder: str, filenames: list[str], description: str = "", known_total: int = 0) -> tuple[bool, str]:
     gen, llama = cfg.get("general", {}), cfg.get("llama", {})
-    return _models_mod.start_hf_download(Path(expand_cmd(gen.get("models_dir", "~/ai/models/llm-cc"))), llama, repo_id, folder, filenames, description, known_total)
+    return _models_mod.start_hf_download(Path(expand_cmd(gen.get("models_dir", "~/ai/models/llm-cc"))), llama, repo_id, folder, filenames, description, known_total, read_memory_stats(), bool(gen.get("include_free_swap", False)))
 
 def _collect_status(req_host: str) -> dict:
     cfg = llm_config.load_config()

@@ -292,6 +292,32 @@ class LLMControlHandler(BaseHTTPRequestHandler):
             active_name = (state_dir / "active.txt").read_text(encoding="utf-8").strip() if (state_dir / "active.txt").exists() else ""
             code, res = _models_mod.delete_model(models_dir, model, is_pid_running(state_dir / "llama.pid") is not None, active_name)
             self._send_json(code, res); return
+        if path == "/api/models/rename":
+            active_name = (state_dir / "active.txt").read_text(encoding="utf-8").strip() if (state_dir / "active.txt").exists() else ""
+            code, res = _models_mod.rename_model(models_dir, str(body.get("model", "")).strip(), str(body.get("new_name", "")).strip(), is_pid_running(state_dir / "llama.pid") is not None, active_name)
+            self._send_json(code, res); return
+        if path == "/api/models/clone":
+            code, res = _models_mod.clone_model(models_dir, str(body.get("model", "")).strip(), str(body.get("new_name", "")).strip(), str(body.get("description", "")))
+            self._send_json(code, res); return
+        if path == "/api/models/preset":
+            model = str(body.get("model", "")).strip()
+            m_dir = models_dir / model
+            ggufs = sorted(f for f in m_dir.glob("*.gguf") if "mmproj" not in f.name.lower()) if m_dir.is_dir() else []
+            if not ggufs:
+                self._send_json(400, {"ok": False, "error": "Model GGUF not found"}); return
+            mms = sorted(f for f in m_dir.glob("*.gguf") if "mmproj" in f.name.lower())
+            cur = _models_mod.parse_model_conf(m_dir / "model.conf", cfg.get("llama", {}))
+            tot_sz = sum(f.stat().st_size for f in m_dir.glob("*.gguf") if f.is_file())
+            inc_sw = bool(cfg.get("general", {}).get("include_free_swap", False))
+            conf = _models_mod.build_preset_conf(model, _models_mod.inspect_gguf(ggufs[0]), cfg.get("llama", {}), m_dir, mms[0].name if mms else "", cur.get("DESCRIPTION", ""), tot_sz, read_memory_stats(), inc_sw, cur.get("EXTRA_ARGS", ""))
+            if bool(body.get("save", False)):
+                _models_mod.write_model_conf(m_dir / "model.conf", conf, cfg.get("llama", {}))
+            self._send_json(200, {"ok": True, "current": cur, "conf": conf}); return
+        if path == "/api/models/scan":
+            self._send_json(200, _models_mod.scan_import_sources(str(body.get("dir", "")), format_bytes)); return
+        if path == "/api/models/import":
+            code, res = _models_mod.import_local_model(models_dir, cfg.get("llama", {}), str(body.get("folder", "")), body.get("files") or [], str(body.get("mode", "symlink")), str(body.get("description", "")), read_memory_stats(), bool(cfg.get("general", {}).get("include_free_swap", False)))
+            self._send_json(code, res); return
         if path == "/api/services/toggle":
             key = str(body.get("key", "")).strip()
             ok, msg = _start_service(cfg, key) if body.get("enabled", False) else (_stop_service(cfg, key) or True, "Stopped")

@@ -21,10 +21,10 @@
   button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 12px; cursor: pointer; font-size: 12.5px; font-weight: 500; line-height: 1.25; transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease, transform 0.06s ease; }
   button:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
   button:active:not(:disabled) { transform: translateY(1px); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }
-  :root[data-btn-style="subtle"] button.primary { background: color-mix(in srgb, var(--accent) 18%, var(--panel-2)); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--text); font-weight: 600; }
-  :root[data-btn-style="subtle"] button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, var(--panel-2)); border-color: var(--accent); filter: none; }
+  button:not(.danger), button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:not(.danger):hover:not(:disabled), button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }
+  :root[data-btn-style="subtle"] button:not(.danger), :root[data-btn-style="subtle"] button.primary { background: color-mix(in srgb, var(--accent) 18%, var(--panel-2)); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--text); font-weight: 600; }
+  :root[data-btn-style="subtle"] button:not(.danger):hover:not(:disabled), :root[data-btn-style="subtle"] button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, var(--panel-2)); border-color: var(--accent); filter: none; }
   button.danger { background: rgba(239,68,68,0.10); border-color: rgba(239,68,68,0.65); color: var(--red); font-weight: 500; }
   button.danger:hover:not(:disabled) { background: rgba(239,68,68,0.20); border-color: var(--red); }
   :root[data-btn-style="subtle"] { --red-muted: color-mix(in srgb, var(--red) 62%, var(--muted)); }
@@ -67,6 +67,7 @@
   .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
   .modal { background: var(--panel); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); padding: 18px; width: min(640px, 100%); max-height: 88vh; overflow-y: auto; }
   .opt-pane-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 10px; }
+.m-act{padding:7px 11px;font-size:13px;line-height:1.3;border-radius:5px;cursor:pointer;white-space:nowrap;color:var(--text)}.m-act:hover{background:var(--panel-2)}.m-act.dis{opacity:.42;pointer-events:none}
 </style>
 </head>
 <body>
@@ -85,10 +86,23 @@
 <main class="main">
   <div class="col">
     <div class="card">
-      <h3><span>Models</span><div style="display:flex;gap:8px"><button onclick="openDownloadModal()">Download Model…</button><button class="danger" id="btn-del-model" disabled onclick="deleteModel()">Delete</button></div></h3>
+      <h3><span>Models</span><div style="position:relative">
+  <button id="btn-model-menu" onclick="toggleModelMenu(event)" title="Model actions" style="padding:3px 9px;font-weight:700;letter-spacing:1px">⋮</button>
+  <div id="model-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);min-width:225px;background:var(--panel);color:var(--text);text-transform:none;letter-spacing:normal;font-weight:500;border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 28px rgba(0,0,0,.32);z-index:100;padding:5px">
+    <div class="m-act" onclick="closeModelMenu();openDownloadModal()">Download from Hugging Face…</div>
+    <div class="m-act" onclick="closeModelMenu();openImportModal()">Import from Local Folder…</div>
+    <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+    <div class="m-act m-need-sel" onclick="closeModelMenu();autoTuneModel()">Auto-Tune Preset</div>
+    <div class="m-act m-need-sel" onclick="closeModelMenu();renameModel()">Rename Model…</div>
+    <div class="m-act m-need-sel" onclick="closeModelMenu();cloneModel()">Duplicate Profile…</div>
+    <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+    <div class="m-act m-need-sel" style="color:var(--red)" onclick="closeModelMenu();deleteModel()">Delete Model…</div>
+  </div>
+</div></h3>
       <table><thead><tr><th>Model</th><th>Description</th><th>Ctx</th><th>Size</th><th>Status</th></tr></thead><tbody id="models-body"></tbody></table>
       <details style="margin-top:10px">
         <summary style="cursor:pointer;color:var(--muted)">Per-Model Configuration (<code>model.conf</code>)</summary>
+        <div id="c-meta-bar" style="font-size:11.5px;color:var(--muted);margin:6px 0 2px;display:flex;gap:12px;flex-wrap:wrap"></div>
         <div class="form-grid" style="grid-template-columns:105px 1fr 105px 1fr">
           <label>Description</label><input id="c-desc" style="grid-column:2/-1" title="Friendly label shown in the model table">
           <label>Context Size</label><input id="c-ctx" type="number" step="1024" title="Context window size in tokens (-c)">
@@ -104,7 +118,7 @@
     <div class="card">
       <h3><span>Llama-Server Control</span><span id="llama-badge">Stopped</span></h3>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button class="primary" id="btn-start-router" onclick="startRouter()">Start Router</button>
+        <button id="btn-start-router" onclick="startRouter()">Start Router</button>
         <button id="btn-start-single" onclick="startSingle()">Start Model</button>
         <button class="danger" id="btn-stop-llm" style="margin-left:auto" disabled onclick="stopLlm()">Stop Server</button>
       </div>
@@ -160,6 +174,45 @@
     <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
       <button id="btn-hf-cancel" class="danger" style="display:none" onclick="cancelHfDl()">Cancel Download</button>
       <button id="btn-hf-close" onclick="closeDownloadModal()">Close</button>
+    </div>
+  </div>
+</div>
+<div id="imp-modal" class="modal-bg" onclick="if(event.target===this)closeImportModal()">
+  <div class="modal" style="width:min(760px,100%);max-height:90vh;overflow:auto">
+    <h3 style="margin:0 0 8px">Import Models from Local Folder</h3>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="imp-dir" placeholder="Path to folder (e.g. ~/Downloads or Ollama models dir)" style="flex:1;min-width:220px" onkeydown="if(event.key==='Enter')scanLocalImport()">
+      <select id="imp-mode" style="width:auto" title="How files are placed into models_dir">
+        <option value="symlink">Symlink (0 B copy)</option>
+        <option value="hardlink">Hardlink (same disk)</option>
+        <option value="copy">Copy files</option>
+      </select>
+      <button class="primary" id="btn-imp-scan" onclick="scanLocalImport()">Scan Folder</button>
+    </div>
+    <div id="imp-results" style="margin-top:10px;font-size:12.5px;color:var(--muted)">Enter a directory path and click Scan Folder.</div>
+    <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px"><button onclick="closeImportModal()">Close</button></div>
+  </div>
+</div>
+<div id="del-model-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal" style="width:min(440px,100%)">
+    <h3 style="margin:0 0 8px;color:var(--red)">Delete Model</h3>
+    <p id="del-model-msg" style="margin:0 0 14px;font-size:13px;line-height:1.45"></p>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button onclick="document.getElementById('del-model-modal').style.display='none'">Cancel</button>
+      <button class="danger" id="btn-del-confirm" onclick="confirmDeleteModel()">Delete Permanently</button>
+    </div>
+  </div>
+</div>
+<div id="tune-modal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal" style="width:min(540px,100%)">
+    <h3 style="margin:0 0 8px">Auto-Tune Preset Preview</h3>
+    <p id="tune-note" style="margin:0 0 10px;font-size:12.5px;color:var(--muted)">Recommended settings detected from GGUF architecture and system memory:</p>
+    <div id="tune-diff" style="max-height:55vh;overflow:auto;margin-bottom:12px"></div>
+    <div id="tune-mmproj-note" style="display:none;margin:-4px 0 10px;font-size:12px;color:var(--muted)"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button onclick="document.getElementById('tune-modal').style.display='none'">Cancel</button>
+      <button id="btn-tune-asis" style="display:none" onclick="startSingleAsIs()">Start As-Is</button>
+      <button id="btn-tune-apply" class="primary" onclick="applyAutoTune()">Apply Preset</button>
     </div>
   </div>
 </div>
@@ -239,6 +292,7 @@
       <label>Default Top-P</label><input id="o-l-topp" type="number" min="0" max="1" step="0.05" data-help="Default Top-P: Fallback nucleus sampling probability threshold (--top-p, default: 0.90).">
       <label>Default Top-K</label><input id="o-l-topk" type="number" min="0" max="500" data-help="Default Top-K: Fallback top-k token cutoff (--top-k, default: 40; 0 disables).">
       <label>Default Min-P</label><input id="o-l-minp" type="number" min="0" max="1" step="0.01" data-help="Default Min-P: Fallback minimum relative token probability threshold (--min-p, default: 0.05).">
+      <label style="grid-column:1/-1;display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:4px" data-help="Auto-Tune Before Single-Model Start: When enabled, clicking Start Model opens the hardware-aware Auto-Tune preview so you can apply recommended settings before launching (Router Mode is unaffected)."><input id="o-l-autotune" type="checkbox" style="width:auto">Auto-tune model settings before starting in Single-Model mode (with confirmation preview)</label>
     </div>
     <div id="opt-web" class="opt-pane opt-pane-box form-grid" style="display:none">
       <label>Bind Host</label><input id="o-w-host" data-help="Bind Host: Interface for the headless Web UI (127.0.0.1 = local only, 0.0.0.0 = LAN/VPN — set an access token when exposing!)." placeholder="127.0.0.1 or 0.0.0.0">
@@ -549,9 +603,18 @@ function renderMemory(st) {
   }
 }
 
+function selectModelByName(name) { const m = (lastStatus?.models || []).find(x => x.name === name); if (m) selectModel(m); }
 function selectModel(m) {
   selectedModel = m.name;
-  document.getElementById('btn-del-model').disabled = false;
+  document.querySelectorAll('.m-need-sel').forEach(el => el.classList.remove('dis'));
+  const mt = m.meta || {}, vr = m.vram || {};
+  const parts = [];
+  if (mt.arch) parts.push(`Arch: <b>${esc(mt.arch)}</b>`);
+  if (mt.quant) parts.push(`Quant: <b>${esc(mt.quant)}</b>`);
+  if (mt.layers) parts.push(`Layers: <b>${mt.layers}</b>`);
+  if (mt.ctx_train) parts.push(`Max Ctx: <b>${Number(mt.ctx_train).toLocaleString()}</b>`);
+  if (vr.total_human) parts.push(`Est. Memory: <b>${esc(vr.total_human)}</b> (KV ${esc(vr.kv_human)})`);
+  document.getElementById('c-meta-bar').innerHTML = parts.join(' • ');
   document.getElementById('c-desc').value = m.conf.DESCRIPTION || '';
   document.getElementById('c-ctx').value = m.conf.CTX_SIZE || 32768;
   document.getElementById('c-reuse').value = m.conf.CACHE_REUSE || 256;
@@ -571,7 +634,7 @@ function renderModels(st) {
     if (st.llama.pid && st.llama.is_router) badge = esc(st.llama.router_models[m.name] || 'available');
     else if (st.llama.pid && st.llama.active_name === m.name) badge = `<b>${esc(st.llama.state)}</b>`;
     const descTxt = (m.conf.DESCRIPTION && m.conf.DESCRIPTION !== m.name) ? m.conf.DESCRIPTION : (m.conf.DESCRIPTION || '—');
-    return `<tr class="model-row ${m.name===selectedModel?'selected':''}" onclick='selectModel(${JSON.stringify(m).replace(/'/g,"&#39;")})'>
+    return `<tr class="model-row ${m.name===selectedModel?'selected':''}" onclick="selectModelByName('${esc(m.name)}')">
       <td><b>${esc(m.name)}</b> ${m.vision?'<small style="color:var(--accent)">[Vision]</small>':''}</td>
       <td style="color:var(--muted);max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(descTxt)}">${esc(descTxt)}</td>
       <td>${esc(m.conf.CTX_SIZE)}</td><td>${esc(m.size_human)}</td><td>${badge}</td></tr>`;
@@ -599,7 +662,15 @@ function renderServices(st) {
 }
 async function toggleFreeSwap(val) { await api('/api/general/include-free-swap', { value: val }); poll(); }
 
-async function startSingle() { if (selectedModel) { await api('/api/llama/start-single', { model: selectedModel }); poll(); } }
+async function startSingle() {
+  if (!selectedModel) return;
+  if (lastStatus?.cfg?.llama?.auto_tune_on_start) { await autoTuneModel(true); return; }
+  await startSingleAsIs();
+}
+async function startSingleAsIs() {
+  document.getElementById('tune-modal').style.display = 'none';
+  if (selectedModel) { await api('/api/llama/start-single', { model: selectedModel }); poll(); }
+}
 async function startRouter() { await api('/api/llama/start-router', {}); poll(); }
 async function stopLlm() { await api('/api/llama/stop', {}); poll(); }
 async function saveModelConf() {
@@ -611,10 +682,118 @@ async function saveModelConf() {
     MIN_P: +document.getElementById('c-minp').value, EXTRA_ARGS: document.getElementById('c-extra').value
   }}); poll();
 }
-async function deleteModel() {
-  if (!selectedModel || !confirm(`Delete model "${selectedModel}" permanently?`)) return;
+function toggleModelMenu(ev) {
+  ev.stopPropagation();
+  const m = document.getElementById('model-menu');
+  document.querySelectorAll('.m-need-sel').forEach(el => el.classList.toggle('dis', !selectedModel));
+  m.style.display = m.style.display === 'block' ? 'none' : 'block';
+}
+function closeModelMenu() { const m = document.getElementById('model-menu'); if (m) m.style.display = 'none'; }
+document.addEventListener('click', closeModelMenu);
+let pendingTuneConf = null, tuneStartAfter = false;
+async function autoTuneModel(startAfter = false) {
+  tuneStartAfter = Boolean(startAfter);
+  if (!selectedModel) return;
+  const r = await api('/api/models/preset', { model: selectedModel, save: false });
+  if (!r.ok) { alert(r.data.error || 'Auto-tune failed'); return; }
+  const cur = r.data.current || {}, nxt = r.data.conf || {}, hw = nxt._hw_note || {};
+  pendingTuneConf = nxt;
+  if (hw.budget_bytes) {
+    const modeLbl = hw.is_uma ? 'Unified Memory' : (hw.has_gpu ? 'Dedicated VRAM' : 'System RAM');
+    const fitsCap = !hw.est_bytes || hw.est_bytes <= hw.budget_bytes;
+    const fitsNow = !hw.est_bytes || hw.est_bytes <= (hw.free_now || 0);
+    const capWarn = (hw.has_gpu && !hw.is_uma) ? 'Exceeds VRAM capacity (will partially offload to RAM)' : 'Exceeds system memory capacity';
+    const liveWarn = (fitsCap && !fitsNow) ? ` • <span style="color:var(--amber)">Only ${fmtB(hw.free_now)} free right now (fits when loaded standalone)</span>` : (!fitsCap ? ` • <span style="color:${(hw.has_gpu && !hw.is_uma) ? 'var(--amber)' : 'var(--red)'}">${capWarn}</span>` : '');
+    document.getElementById('tune-note').innerHTML = `${modeLbl} capacity: <b>${fmtB(hw.budget_bytes)}</b>${hw.est_bytes ? ` • Est. footprint: <b>${fmtB(hw.est_bytes)}</b> (KV ${fmtB(hw.kv_bytes)})` : ''}${liveWarn}`;
+  }
+  const keys = ['CTX_SIZE', 'CACHE_REUSE', 'TEMP', 'TOP_P', 'TOP_K', 'MIN_P', 'EXTRA_ARGS'];
+  const rows = keys.map(k => {
+    const a = String(cur[k] ?? ''), b = String(nxt[k] ?? ''), chg = a !== b;
+    return `<tr style="${chg ? 'color:var(--text);font-weight:600' : 'color:var(--muted)'}"><td>${k}</td><td>${esc(a || '—')}</td><td>${chg ? '→ ' : ''}${esc(b || '—')}</td></tr>`;
+  }).join('');
+  const mmNote = document.getElementById('tune-mmproj-note');
+  if (mmNote) {
+    mmNote.style.display = hw.has_mmproj ? 'block' : 'none';
+    mmNote.innerHTML = hw.has_mmproj ? `<b>Vision projector detected:</b> <code>--mmproj</code> is passed automatically at launch (no need to add it to <code>EXTRA_ARGS</code>).` : '';
+  }
+  document.getElementById('tune-diff').innerHTML = `<table><thead><tr><th>Parameter</th><th>Current</th><th>Recommended</th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('btn-tune-asis').style.display = tuneStartAfter ? '' : 'none';
+  document.getElementById('btn-tune-apply').textContent = tuneStartAfter ? 'Apply & Start' : 'Apply Preset';
+  document.getElementById('tune-modal').style.display = 'flex';
+}
+async function applyAutoTune() {
+  if (!selectedModel || !pendingTuneConf) return;
+  const c = pendingTuneConf;
+  await api('/api/models/config', { model: selectedModel, conf: c });
+  document.getElementById('tune-modal').style.display = 'none';
+  document.getElementById('c-desc').value = c.DESCRIPTION || '';
+  document.getElementById('c-ctx').value = c.CTX_SIZE ?? 32768;
+  document.getElementById('c-reuse').value = c.CACHE_REUSE ?? 256;
+  document.getElementById('c-temp').value = c.TEMP ?? 0.7;
+  document.getElementById('c-topp').value = c.TOP_P ?? 0.9;
+  document.getElementById('c-topk').value = c.TOP_K ?? 40;
+  document.getElementById('c-minp').value = c.MIN_P ?? 0.05;
+  document.getElementById('c-extra').value = c.EXTRA_ARGS || '';
+  const det = document.getElementById('c-meta-bar')?.closest('details');
+  if (det) det.open = true;
+  if (tuneStartAfter) { await startSingleAsIs(); return; }
+  poll();
+}
+async function renameModel() {
+  if (!selectedModel) return;
+  const nn = prompt(`Rename model "${selectedModel}" to:`, selectedModel);
+  if (!nn || nn.trim() === selectedModel) return;
+  const r = await api('/api/models/rename', { model: selectedModel, new_name: nn.trim() });
+  if (!r.ok) alert(r.data.error || 'Rename failed'); else { selectedModel = r.data.name; poll(); }
+}
+async function cloneModel() {
+  if (!selectedModel) return;
+  const nn = prompt(`Duplicate profile "${selectedModel}" as (0 B symlink):`, selectedModel + '-profile');
+  if (!nn) return;
+  const r = await api('/api/models/clone', { model: selectedModel, new_name: nn.trim() });
+  if (!r.ok) alert(r.data.error || 'Duplicate failed'); else { selectedModel = r.data.name; poll(); }
+}
+let impItems = [];
+function openImportModal() { document.getElementById('imp-modal').style.display = 'flex'; }
+function closeImportModal() { document.getElementById('imp-modal').style.display = 'none'; }
+async function scanLocalImport() {
+  const dir = document.getElementById('imp-dir').value.trim(), box = document.getElementById('imp-results'), btn = document.getElementById('btn-imp-scan');
+  btn.disabled = true; box.textContent = 'Scanning…';
+  const r = await api('/api/models/scan', { dir });
+  btn.disabled = false;
+  if (!r.ok) { box.innerHTML = `<span style="color:var(--red)">${esc(r.data.error || 'Scan failed')}</span>`; return; }
+  impItems = r.data.items || [];
+  if (!impItems.length) { box.textContent = `No GGUF models found in ${r.data.scan_dir}.`; return; }
+  box.innerHTML = `<table><thead><tr><th>Source File</th><th>Target Folder</th><th>Info</th><th>Size</th><th></th></tr></thead><tbody>` + impItems.map((it, idx) =>
+    `<tr><td title="${esc(it.label)}">${esc(it.label)} ${it.vision ? '[Vision]' : ''}</td>` +
+    `<td><input id="imp-slug-${idx}" value="${esc(it.suggested_name)}" style="padding:3px 6px;font-size:12px"></td>` +
+    `<td style="color:var(--muted)">${esc(it.meta?.arch || '')} ${esc(it.meta?.quant || '')}</td>` +
+    `<td>${esc(it.size_human)}</td>` +
+    `<td><button class="primary" id="btn-imp-go-${idx}" onclick="runLocalImport(${idx})">Import</button></td></tr>`
+  ).join('') + `</tbody></table>`;
+}
+async function runLocalImport(idx) {
+  const it = impItems[idx]; if (!it) return;
+  const folder = document.getElementById(`imp-slug-${idx}`).value.trim(), mode = document.getElementById('imp-mode').value, btn = document.getElementById(`btn-imp-go-${idx}`);
+  btn.disabled = true; btn.textContent = 'Importing…';
+  const r = await api('/api/models/import', { folder, files: it.files, mode });
+  if (!r.ok) { alert(r.data.error || 'Import failed'); btn.disabled = false; btn.textContent = 'Import'; }
+  else { btn.textContent = 'Imported'; selectedModel = r.data.name; poll(); }
+}
+function deleteModel() {
+  if (!selectedModel) return;
+  document.getElementById('del-model-msg').innerHTML = `Permanently delete model <b>${esc(selectedModel)}</b> and all GGUF files inside its folder? This cannot be undone.`;
+  document.getElementById('del-model-modal').style.display = 'flex';
+}
+async function confirmDeleteModel() {
+  if (!selectedModel) return;
+  const btn = document.getElementById('btn-del-confirm');
+  btn.disabled = true;
   const r = await api('/api/models/delete', { model: selectedModel });
-  if (!r.ok) alert(r.data.error || 'Delete failed'); else { selectedModel = null; poll(); }
+  btn.disabled = false;
+  document.getElementById('del-model-modal').style.display = 'none';
+  if (!r.ok) alert(r.data.error || 'Delete failed');
+  else { selectedModel = null; document.getElementById('c-meta-bar').innerHTML = ''; document.querySelectorAll('.m-need-sel').forEach(el => el.classList.add('dis')); poll(); }
 }
 async function toggleSvc(key, enabled) { await api('/api/services/toggle', { key, enabled }); poll(); }
 let hfData = null, hfSortCol = 'name', hfSortAsc = true, hfSelected = new Set(), hfTimer = null;
@@ -865,7 +1044,9 @@ async function poll() {
     hdrEl.style.color = hdrCol; hdrEl.style.borderColor = hdrCol; hdrEl.style.background = hdrBg;
     hdrEl.innerHTML = `<span class="dot st-${esc(lRunning ? st.llama.state : 'stopped')}"></span>${esc(hdrLabel)}`;
     document.getElementById('llama-badge').innerHTML = `<span class="dot st-${esc(st.llama.state)}"></span>${esc(st.llama.state)}`;
-    document.getElementById('btn-stop-llm').disabled = !st.llama.pid;
+    const stopBtn = document.getElementById('btn-stop-llm');
+    stopBtn.disabled = !st.llama.pid;
+    stopBtn.textContent = !st.llama.pid ? 'Stop Server' : (st.llama.is_router ? 'Stop Router' : 'Stop Model');
     document.getElementById('btn-start-single').disabled = !selectedModel;
     const dl = st.download;
     document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
@@ -1010,6 +1191,7 @@ async function openOptionsModal() {
   document.getElementById('o-l-args').value = l.global_extra_args || '';
   document.getElementById('o-l-rmax').value = l.router_models_max ?? 1;
   document.getElementById('o-l-rmem').value = l.router_memory_margin_mib ?? 0;
+  document.getElementById('o-l-autotune').checked = Boolean(l.auto_tune_on_start);
   document.getElementById('o-w-host').value = w.host || '127.0.0.1';
   document.getElementById('o-w-port').value = w.port ?? 8099;
   document.getElementById('o-w-tok').value = w.token || '';
@@ -1069,6 +1251,7 @@ async function saveOptionsModal() {
     `global_extra_args = ${q(document.getElementById('o-l-args').value.trim())}`,
     `router_models_max = ${+document.getElementById('o-l-rmax').value || 1}`,
     `router_memory_margin_mib = ${+document.getElementById('o-l-rmem').value || 0}`,
+    `auto_tune_on_start = ${document.getElementById('o-l-autotune').checked ? 'true' : 'false'}`, 
     '', '[services.ui.open-webui]',
     `enabled = ${document.getElementById('os-webui-en').checked ? 'true' : 'false'}`,
     `label = ${q(ui.label || 'Open WebUI')}`,
