@@ -50,8 +50,25 @@ PY
     git pull --ff-only origin main
     grep -E "pkgver|sha256sums" packaging/arch/PKGBUILD packaging/arch/.SRCINFO
     ;;
+  aur)
+    AUR_DIR="${AUR_DIR:-$HOME/Projects/aur-llm-cc}"
+    if [[ ! -d "$AUR_DIR/.git" ]]; then
+      git clone ssh://aur@aur.archlinux.org/llm-cc.git "$AUR_DIR"
+    fi
+    git -C "$AUR_DIR" pull --ff-only || true
+    cp packaging/arch/PKGBUILD packaging/arch/.SRCINFO "$AUR_DIR/"
+    ver_cur="$(grep '^pkgver=' packaging/arch/PKGBUILD | cut -d= -f2)"
+    git -C "$AUR_DIR" add PKGBUILD .SRCINFO
+    if ! git -C "$AUR_DIR" diff --cached --quiet; then
+      git -C "$AUR_DIR" commit -m "Update to v${ver_cur}"
+      git -C "$AUR_DIR" push origin master
+      echo "OK: Published v${ver_cur} to AUR"
+    else
+      echo "OK: AUR already up to date (v${ver_cur})"
+    fi
+    ;;
   *)
-    echo "Usage: $0 {bump <X.Y.Z> | tag <X.Y.Z> | sync}"
+    echo "Usage: $0 {bump <X.Y.Z> | tag <X.Y.Z> | sync | aur}"
     exit 1
     ;;
 esac
