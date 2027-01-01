@@ -31,7 +31,7 @@
 
 ## Documentation
 
-- **[Visual UI Tour](docs/gui-tour.md)** — Full gallery of all 12 screenshots (dashboard, Hugging Face GGUF downloader, service installer/uninstaller, themes, custom services, and live TOML editor).
+- **[Visual UI Tour](docs/gui-tour.md)** — Full gallery of all 14 screenshots (dashboard, Hugging Face GGUF downloader, service installer/uninstaller, themes, custom services, and live TOML editor).
 - **[System Architecture](docs/architecture.md)** — Process groups, `~/.local/state/llm-cc/` coordination, AMD UMA/GTT accounting, and Open WebUI auto-wiring.
 - **[Configuration Reference](docs/configuration.md)** — Complete reference for `[general]`, `[ui]`, `[ui.custom_theme]`, `[llama]`, `[services.*]`, and per-model `model.conf`.
 - **[Companion Services & Installer](docs/services-and-installer.md)** — `uv`/`venv` environments, OpenAI-compatible STT/TTS proxies, SearXNG, and dry-run uninstall safeguards.

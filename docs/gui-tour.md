@@ -19,9 +19,21 @@ A complete visual walkthrough of **LLM Control Center (`llm-cc` v2.6.0)** and it
 
 ---
 
-## 2. Built-in Hugging Face GGUF Downloader
+## 2. Local Model Management (`⋮` Menu) & Hardware Auto-Tune
 
-![Hugging Face GGUF Model Downloader](Download_Model.png)
+| Model Action Menu & GGUF Metadata | Hardware-Aware Auto-Tune Preview |
+| :---: | :---: |
+| ![Model Action Menu and GGUF Metadata](model_menu.png) | ![Auto-Tune Preset Preview](auto_tune_preview.png) |
+
+* **Unified Action Menu (`⋮`):** Download from Hugging Face, import from any local folder or Ollama `manifests`/`blobs` directory (via symlink, hardlink, or copy), duplicate profiles as 0-byte GGUF symlinks, rename, or delete with confirmation.
+* **Native GGUF Header Inspection:** Displays parsed architecture, quantization, layer count, training max context, and estimated memory + KV cache footprint directly above `model.conf`.
+* **Hardware-Tailored Auto-Tune:** Calculates optimal context length, KV-cache quantization (`-ctk`/`-ctv`), `--jinja`, and sampling thresholds for your machine's detected RAM/Unified Memory/VRAM—showing a side-by-side diff preview before applying (and optionally prompting before Single-Model launches).
+
+---
+
+## 4. Built-in Hugging Face GGUF Downloader
+
+![Hugging Face GGUF Model Downloader](download_model.png)
 
 * **Repository Lookup & Sortable Table:** Query any Hugging Face repository ID, sort `.gguf` files by selection, filename, or size, and see active HF token status.
 * **Split-Shard Grouping & Vision Support:** Multi-part GGUF shards (`-00001-of-00002.gguf`) are auto-grouped together with optional `mmproj` Vision projectors.
@@ -29,7 +41,7 @@ A complete visual walkthrough of **LLM Control Center (`llm-cc` v2.6.0)** and it
 
 ---
 
-## 3. In-App Companion Service Installer & Dry-Run Uninstaller
+## 4. In-App Companion Service Installer & Dry-Run Uninstaller
 
 ![Companion Service Installer Dialog](service_installer.png)
 
@@ -42,7 +54,7 @@ A complete visual walkthrough of **LLM Control Center (`llm-cc` v2.6.0)** and it
 
 ---
 
-## 4. UI & Auth, Autostart, Themes & Custom Palette Editor
+## 5. UI & Auth, Autostart, Themes & Custom Palette Editor
 
 ![Options — UI & Auth and Autostart](options_ui_autostart.png)
 
@@ -58,7 +70,7 @@ A complete visual walkthrough of **LLM Control Center (`llm-cc` v2.6.0)** and it
 
 ---
 
-## 5. Llama Server Defaults, Custom Services & Raw TOML Editor
+## 6. Llama Server Defaults, Custom Services & Raw TOML Editor
 
 | Llama Server Defaults & Router Settings | One-Click Custom Service Presets |
 | :---: | :---: |
