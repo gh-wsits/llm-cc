@@ -6,7 +6,15 @@ arch=('any')
 url="https://github.com/gh-wsits/llm-cc"
 license=('AGPL-3.0-or-later')
 depends=('python')
-optdepends=('llama.cpp: local GGUF inference server' 'ffmpeg: audio transcoding for Whisper STT')
+optdepends=(
+  'llama.cpp-vulkan: Vulkan GPU inference backend (AMD / Intel / NVIDIA)'
+  'llama.cpp-rocm: AMD ROCm GPU inference backend'
+  'llama.cpp-cuda: NVIDIA CUDA GPU inference backend'
+  'llama.cpp: CPU-only llama-server binary'
+  'uv: fast virtual environments for companion services'
+  'ffmpeg: audio transcoding for Whisper STT'
+  'python-pywebview: native chromeless --app desktop window'
+)
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/gh-wsits/llm-cc/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('6444f873c79b6c1b6f9cb5e6948579a6d7c7ead71ec7537e067fca844c15bcad')
 
