@@ -45,7 +45,7 @@ Reads `/proc/meminfo` along with GPU VRAM counters from `/sys/class/drm/card*/de
 * **Unified Memory (AMD UMA / Strix Halo):** Subtracts dynamic GTT allocations from System RAM so shared memory is never counted twice, and displays hardware/OS-reserved RAM (`MemTotal - GTT limit`) in dark grey.
 * **Discrete & Multi-GPU Systems (NVIDIA / AMD / Intel Arc):** Aggregates VRAM across all detected GPUs and renders a split bar with System RAM + Swap on the left and total dedicated GPU VRAM on the right.
 * **Swap & Free Swap:** Shifts from amber to warning orange (`swap_warn_percent`) and critical red (`swap_crit_percent`) as an early OOM warning. Enabling **Include free Swap** extends the scale to `MemTotal + SwapTotal`.
-* **Model & KV Context Bar:** Permanent secondary telemetry section below the system memory bar displaying each loaded model's VRAM breakdown (**Model Weights**, **Active KV Context Tokens** via `/slots`, and **Pre-allocated Free KV Cache**). In Router Mode, every currently loaded model (`/models` → `loaded`) renders as its own stacked bar (`Bar -> Legend`) so multi-model and agent workloads remain transparent.
+* **Model & KV Context Bar:** Permanent secondary telemetry section below the system memory bar displaying each loaded model's VRAM breakdown (**Model Weights**, **Active KV Context Tokens** via `/slots`, and **Pre-allocated Free KV Cache**). In Router Mode, every currently loaded model (`/models` → `loaded`) renders as its own stacked bar (`Bar -> Legend`) with a direct **Unload** button (`POST /models/unload` via `/api/llama/unload-model`) so individual models can be evicted without stopping the router.
 
 ---
 

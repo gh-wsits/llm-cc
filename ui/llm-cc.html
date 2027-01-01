@@ -93,6 +93,7 @@
     <div class="m-act" onclick="closeModelMenu();openImportModal()">Import from Local Folder…</div>
     <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
     <div class="m-act m-need-sel" onclick="closeModelMenu();autoTuneModel()">Auto-Tune Preset</div>
+    <div class="m-act m-need-sel" id="m-act-unload" onclick="closeModelMenu();unloadRouterModel(selectedModel)">Unload from Router</div>
     <div class="m-act m-need-sel" onclick="closeModelMenu();renameModel()">Rename Model…</div>
     <div class="m-act m-need-sel" onclick="closeModelMenu();cloneModel()">Duplicate Profile…</div>
     <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
@@ -623,7 +624,8 @@ function renderMemory(st) {
         ? [[wB, '#8e24aa'], [kvU, '#00897b'], [kvF, 'rgba(145,64,171,0.35)']].filter(x => x[0] > 0).map(([v, c]) => `<div class="bar-seg" style="width:${(v/totV*100).toFixed(2)}%;background:${c}"></div>`).join('')
         : `<div class="bar-seg" style="width:${pct.toFixed(2)}%;background:#00897b"></div>`;
       const mName = ci.model || activeMod;
-      return `<div><div class="bar-track" style="height:10px">${segs}</div><div class="legend">${mName ? `<span><b>${esc(mName)}</b> •</span>` : ''}<span><i class="dot" style="background:#8e24aa"></i>Weights: <b>${fmtB(wB)}</b></span><span><i class="dot" style="background:#00897b"></i>Context: <b>${(ci.used_ctx||0).toLocaleString()}</b> / ${(ci.total_ctx||0).toLocaleString()} tok (${pct.toFixed(1)}%)</span><span><i class="dot" style="background:rgba(145,64,171,0.55)"></i>Free KV: <b>${fmtB(kvF)}</b></span></div></div>`;
+      const unlBtn = (st.llama.is_router && mName) ? `<button class="danger" style="margin-left:auto;padding:1px 8px;font-size:11px;line-height:1.4" onclick="unloadRouterModel('${esc(mName)}', this)" title="Unload model from router memory">Unload</button>` : '';
+      return `<div><div class="bar-track" style="height:10px">${segs}</div><div class="legend" style="align-items:center">${mName ? `<span><b>${esc(mName)}</b> •</span>` : ''}<span><i class="dot" style="background:#8e24aa"></i>Weights: <b>${fmtB(wB)}</b></span><span><i class="dot" style="background:#00897b"></i>Context: <b>${(ci.used_ctx||0).toLocaleString()}</b> / ${(ci.total_ctx||0).toLocaleString()} tok (${pct.toFixed(1)}%)</span><span><i class="dot" style="background:rgba(145,64,171,0.55)"></i>Free KV: <b>${fmtB(kvF)}</b></span>${unlBtn}</div></div>`;
     }).join('');
   } else {
     cList.innerHTML = `<div class="legend"><span>${st.llama.is_router && activeMod ? `<b>${esc(activeMod)}</b> (loading slots…)` : 'No model loaded'}</span></div>`;
@@ -700,6 +702,17 @@ async function startSingleAsIs() {
 }
 async function startRouter() { await api('/api/llama/start-router', {}); poll(); }
 async function stopLlm() { await api('/api/llama/stop', {}); poll(); }
+async function unloadRouterModel(name, btn = null) {
+  if (!name) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Unloading…'; }
+  const r = await api('/api/llama/unload-model', { model: name });
+  if (!r.ok) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Unload'; }
+    await uiAlert('Unload Failed', r.data.error || 'Could not unload model from router', { danger: true });
+    return;
+  }
+  poll();
+}
 async function saveModelConf() {
   if (!selectedModel) return;
   await api('/api/models/config', { model: selectedModel, conf: {
@@ -713,7 +726,12 @@ function toggleModelMenu(ev) {
   ev.stopPropagation();
   const m = document.getElementById('model-menu');
   document.querySelectorAll('.m-need-sel').forEach(el => el.classList.toggle('dis', !selectedModel));
-  m.style.display = m.style.display === 'block' ? 'none' : 'block';
+  const open = m.style.display !== 'block';
+  if (open) {
+    const uAct = document.getElementById('m-act-unload');
+    if (uAct) uAct.classList.toggle('dis', !(lastStatus?.llama?.is_router && selectedModel && lastStatus?.llama?.router_models?.[selectedModel] === 'loaded'));
+  }
+  m.style.display = open ? 'block' : 'none';
 }
 function closeModelMenu() { const m = document.getElementById('model-menu'); if (m) m.style.display = 'none'; }
 document.addEventListener('click', closeModelMenu);
@@ -1075,6 +1093,8 @@ async function poll() {
     stopBtn.disabled = !st.llama.pid;
     stopBtn.textContent = !st.llama.pid ? 'Stop Server' : (st.llama.is_router ? 'Stop Router' : 'Stop Model');
     document.getElementById('btn-start-single').disabled = !selectedModel;
+    const uAct = document.getElementById('m-act-unload');
+    if (uAct) uAct.classList.toggle('dis', !(st.llama.is_router && selectedModel && st.llama.router_models?.[selectedModel] === 'loaded'));
     const dl = st.download;
     document.getElementById('hf-prog').textContent = dl.active ? `Downloading ${dl.current_file}: ${fmtB(dl.done_bytes)} / ${fmtB(dl.total_bytes)}` : (dl.status === 'error' ? 'Error: ' + dl.error : (dl.status === 'done' ? 'Download complete!' : ''));
     document.getElementById('chk-free-swap').checked = !!st.include_free_swap; renderMemory(st); renderModels(st); renderServices(st); renderLogTabs(st);

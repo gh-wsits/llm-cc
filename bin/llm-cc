@@ -280,6 +280,32 @@ class LLMControlHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             return
 
+        if path == "/api/llama/unload-model":
+            model = str(body.get("model", "")).strip()
+            if not model:
+                self._send_json(400, {"ok": False, "error": "Missing model name"}); return
+            lport = int(cfg.get("llama", {}).get("port", 8080))
+            hdrs = {"Content-Type": "application/json"}
+            g_args = str(cfg.get("llama", {}).get("global_extra_args") or "")
+            m_key = re.search(r"--api-key(?:=|\s+)(\S+)", g_args)
+            if m_key:
+                hdrs["Authorization"] = f"Bearer {m_key.group(1)}"
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{lport}/models/unload",
+                data=json.dumps({"model": model}).encode("utf-8"),
+                headers=hdrs,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    raw = resp.read().decode("utf-8", errors="replace")
+                self._send_json(200, {"ok": True, "response": raw}); return
+            except urllib.error.HTTPError as exc:
+                err_txt = exc.read().decode("utf-8", errors="replace") if exc.fp else str(exc)
+                self._send_json(exc.code, {"ok": False, "error": err_txt or f"HTTP {exc.code}"}); return
+            except Exception as exc:
+                self._send_json(502, {"ok": False, "error": f"Router unload failed: {exc}"}); return
+
         if path == "/api/models/config":
             model = str(body.get("model", "")).strip()
             m_dir = models_dir / model
