@@ -108,8 +108,27 @@ def get_custom_services(cfg: dict) -> dict[str, dict]:
             "url": str(raw.get("url", "") or "").strip(),
             "command": cmd_str,
             "enabled": bool(raw.get("enabled", True)),
+            "arbitrate_vram": bool(raw.get("arbitrate_vram", False)),
+            "arbitration_preset": str(raw.get("arbitration_preset", "comfyui") or "comfyui").strip().lower(),
+            "internal_port": int(raw.get("internal_port", 0) or 0),
+            "trigger_method": str(raw.get("trigger_method", "") or "").strip(),
+            "trigger_path": str(raw.get("trigger_path", "") or "").strip(),
+            "cleanup_method": str(raw.get("cleanup_method", "") or "").strip(),
+            "cleanup_path": str(raw.get("cleanup_path", "") or "").strip(),
+            "cleanup_body": str(raw.get("cleanup_body", "") or "").strip(),
         }
     return out
+
+def get_arbitration_cfg(cfg: dict) -> dict:
+    raw = cfg.get("vram_arbitration", {})
+    if not isinstance(raw, dict):
+        raw = {}
+    return {
+        "enabled": bool(raw.get("enabled", False)),
+        "min_free_vram_gb": float(raw.get("min_free_vram_gb", 6.0) or 6.0),
+        "evict_timeout_sec": float(raw.get("evict_timeout_sec", 10.0) or 10.0),
+        "reclaim_from_companions": bool(raw.get("reclaim_from_companions", True)),
+    }
 
 SHARE_DIR = Path.home() / ".local/share/llm-cc"
 

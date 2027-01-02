@@ -52,6 +52,7 @@ _sysinfo_mod = llm_config.load_share_module("llm_sysinfo", "llm-sysinfo.py")
 format_bytes = _sysinfo_mod.format_bytes
 read_memory_stats = _sysinfo_mod.read_memory_stats
 _models_mod = llm_config.load_share_module("llm_models", "llm-models.py")
+_arb_mod = llm_config.load_share_module("llm_arbitrate", "llm-arbitrate.py")
 _parse_model_conf = _models_mod.parse_model_conf
 DOWNLOAD_LOCK = _models_mod.DOWNLOAD_LOCK
 DOWNLOAD_STATE = _models_mod.DOWNLOAD_STATE
@@ -276,12 +277,77 @@ def _service_descriptors(cfg: dict) -> list[dict]:
         port = int(scfg.get("port", def_port) or def_port)
         url = ("http:" + S + S + "127.0.0.1" + f":{port}") if key == "webui" else ""
         out.append({"key": key, "label": str(scfg.get("label") or def_lbl), "enabled": bool(scfg.get("enabled", True)), "port": port, "pid_name": pid_name, "log_name": log_name, "url": url, "custom": False})
-    for cid, ccfg in llm_config.get_custom_services(cfg).items():
-        key = f"custom_{cid}"
+    for key, ccfg in llm_config.get_custom_services(cfg).items():
         port = int(ccfg.get("port", 0) or 0)
         url = str(ccfg.get("url", "") or "").strip() or (("http:" + S + S + "127.0.0.1" + f":{port}") if port > 0 else "")
         out.append({"key": key, "label": str(ccfg.get("label") or cid), "enabled": bool(ccfg.get("enabled", True)), "port": port, "pid_name": f"{key}.pid", "log_name": f"{key}.log", "url": url, "custom": True})
     return out
+
+
+def _is_service_arbitrated(cfg: dict, key: str) -> bool:
+    if not key.startswith("custom_"):
+        return False
+    arb = llm_config.get_arbitration_cfg(cfg)
+    if not arb.get("enabled"):
+        return False
+    scfg = llm_config.get_service_cfg(cfg, key)
+    return bool(scfg.get("arbitrate_vram")) and int(scfg.get("port", 0) or 0) > 0
+
+
+def _make_evict_callback() -> callable:
+    def _on_trigger(_svc_key: str, svc_label: str) -> None:
+        cfg_now = llm_config.load_config()
+        arb = llm_config.get_arbitration_cfg(cfg_now)
+        if not arb.get("enabled"):
+            return
+        llama = cfg_now.get("llama", {})
+        lport = int(llama.get("port", 8080) or 8080)
+        g_args = str(llama.get("global_extra_args") or "")
+        m_key = re.search(r"--api-key(?:=|\s+)(\S+)", g_args)
+        api_key = m_key.group(1) if m_key else ""
+        state_dir = Path(expand_cmd(cfg_now.get("general", {}).get("state_dir", "~/.local/state/llm-cc")))
+        llm_pid = is_pid_running(state_dir / "llama.pid")
+        active_name = (state_dir / "active.txt").read_text(encoding="utf-8").strip() if (state_dir / "active.txt").exists() else ""
+        is_router = (llm_pid is not None or is_port_in_use(lport)) and (active_name in ("ROUTER", "Router Mode"))
+        loaded: list[str] = []
+        if is_router:
+            mdata = _fetch_json_local(lport, "/models")
+            if isinstance(mdata, dict):
+                for item in mdata.get("data", []):
+                    st_v = (item.get("status") or {}).get("value", "") if isinstance(item.get("status"), dict) else ""
+                    if st_v == "loaded" and item.get("id"):
+                        loaded.append(str(item["id"]))
+        elif llm_pid is not None and active_name:
+            loaded = [active_name]
+        _arb_mod.evict_llm_for_companion(
+            service_label=svc_label,
+            llama_port=lport,
+            llama_api_key=api_key,
+            is_router=is_router,
+            loaded_models=loaded,
+            mark_unloaded_cb=mark_model_unloaded,
+            stop_single_cb=lambda: _stop_detached(state_dir / "llama.pid"),
+            read_mem_cb=read_memory_stats,
+            min_free_gb=float(arb.get("min_free_vram_gb", 6.0)),
+            timeout_sec=float(arb.get("evict_timeout_sec", 10.0)),
+        )
+    return _on_trigger
+
+
+def _reclaim_from_active_companions(cfg: dict) -> None:
+    arb = llm_config.get_arbitration_cfg(cfg)
+    if not arb.get("enabled") or not arb.get("reclaim_from_companions", True):
+        return
+    state_dir = Path(expand_cmd(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc")))
+    for key, ccfg in llm_config.get_custom_services(cfg).items():
+        if not ccfg.get("enabled") or not ccfg.get("arbitrate_vram"):
+            continue
+        pub_port = int(ccfg.get("port", 0) or 0)
+        if pub_port <= 0:
+            continue
+        int_port = _arb_mod.compute_internal_port(pub_port, int(ccfg.get("internal_port", 0) or 0))
+        if is_pid_running(state_dir / f"{key}.pid") is not None or is_port_in_use(int_port):
+            _arb_mod.run_cleanup_hook(int_port, ccfg, str(ccfg.get("label") or key))
 
 
 def _start_service(cfg: dict, key: str) -> tuple[bool, str]:
@@ -293,15 +359,24 @@ def _start_service(cfg: dict, key: str) -> tuple[bool, str]:
     if key in run_map:
         return _spawn_detached([_resolve_bin(run_map[key])], state_dir / f"{key}.pid", state_dir / f"{key}.log")
     if key.startswith("custom_"):
-        cmd_str = str(llm_config.get_service_cfg(cfg, key).get("command", "")).strip()
+        scfg = llm_config.get_service_cfg(cfg, key)
+        cmd_str = str(scfg.get("command", "")).strip()
         if not cmd_str:
             return False, f"No command configured for {key}"
-        return _spawn_detached(shlex.split(expand_cmd(cmd_str)), state_dir / f"{key}.pid", state_dir / f"{key}.log")
+        tokens = shlex.split(expand_cmd(cmd_str))
+        if _is_service_arbitrated(cfg, key):
+            pub_port = int(scfg.get("port", 0) or 0)
+            int_port = _arb_mod.compute_internal_port(pub_port, int(scfg.get("internal_port", 0) or 0))
+            if not _arb_mod.ensure_proxy(key, str(scfg.get("label") or key), pub_port, int_port, scfg, _make_evict_callback()):
+                return False, f"Could not bind VRAM arbitration proxy on port {pub_port}"
+            tokens = _arb_mod.rewrite_command_port(tokens, pub_port, int_port)
+        return _spawn_detached(tokens, state_dir / f"{key}.pid", state_dir / f"{key}.log")
     return False, f"Unknown service: {key}"
 
 
 def _stop_service(cfg: dict, key: str):
     state_dir = Path(expand_cmd(cfg.get("general", {}).get("state_dir", "~/.local/state/llm-cc")))
+    _arb_mod.stop_proxy(key)
     _stop_detached(state_dir / f"{key}.pid")
 
 
@@ -420,12 +495,23 @@ def _collect_status(req_host: str) -> dict:
     svcs = []
     for sd in _service_descriptors(cfg):
         pid = is_pid_running(state_dir / sd["pid_name"])
-        reachable = is_port_in_use(sd["port"]) if sd["port"] > 0 else False
+        arb_on = _is_service_arbitrated(cfg, sd["key"])
+        check_port = sd["port"]
+        if arb_on and sd["port"] > 0:
+            scfg = llm_config.get_service_cfg(cfg, sd["key"])
+            check_port = _arb_mod.compute_internal_port(sd["port"], int(scfg.get("internal_port", 0) or 0))
+            if pid is not None or is_port_in_use(check_port):
+                _arb_mod.ensure_proxy(sd["key"], sd["label"], sd["port"], check_port, scfg, _make_evict_callback())
+            else:
+                _arb_mod.stop_proxy(sd["key"])
+        else:
+            _arb_mod.stop_proxy(sd["key"])
+        reachable = is_port_in_use(check_port) if check_port > 0 else False
         st = ("ready" if (reachable or sd["port"] <= 0) else "starting") if pid is not None else ("ready" if reachable else "stopped")
         lurl = sd["url"]
         if lurl and hostname not in ("127.0.0.1", "localhost"):
             lurl = lurl.replace("127.0.0.1", hostname).replace("localhost", hostname)
-        svcs.append({"key": sd["key"], "label": sd["label"], "enabled": sd["enabled"], "installed": llm_config.is_service_installed(cfg, sd["key"]), "port": sd["port"], "pid": pid, "status": st, "url": lurl, "custom": sd["custom"]})
+        svcs.append({"key": sd["key"], "label": sd["label"], "enabled": sd["enabled"], "installed": llm_config.is_service_installed(cfg, sd["key"]), "port": sd["port"], "pid": pid, "status": st, "url": lurl, "custom": sd["custom"], "arbitrated": arb_on})
 
     with DOWNLOAD_LOCK:
         dl = dict(DOWNLOAD_STATE)
@@ -438,6 +524,7 @@ def _collect_status(req_host: str) -> dict:
         "models": _list_models(cfg),
         "services": svcs,
         "download": dl,
+        "arbitration_event": _arb_mod.get_last_event(20.0),
         "web": {"host": web_cfg["host"], "port": web_cfg["port"], "token_protected": bool(_active_token(cfg)), "autostart": (_autostart_mod.get_autostart_status() if _autostart_mod else None)},
         "cfg": cfg,
         "config_error": llm_config.LAST_ERROR or "",

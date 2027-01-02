@@ -92,3 +92,16 @@ Selecting any model displays its parsed GGUF metadata (**Architecture**, **Quant
 > * **Optional Single-Model Start Prompt (`auto_tune_on_start`):** You can enable **Auto-tune model settings before starting in Single-Model mode** under **Options… → Llama Server** to automatically review and apply hardware-tuned settings before launching a standalone model (**Apply & Start** or **Start As-Is**).
 * **Unpredictable Router Combinations:** In dynamic **Router Mode** (`llm-router` with `router_models_max > 1`), `llama-server` loads models on demand based on incoming API requests. Because it cannot be known in advance which combination of models will reside in memory simultaneously, a single automatic cap would either under-utilize single-model capacity or guess wrong for multi-model pairings.
 > * **Full User Control & Non-Destructive Overrides:** Showing a diff preview before writing `model.conf` ensures hand-tuned context sizes, custom sampling parameters, or experimental flags are never silently overwritten when switching models.
+
+### `[vram_arbitration]` & Per-Service Arbitration Keys
+
+Optional top-level settings for transparent reverse-proxy VRAM arbitration between `llama-server` and custom companion services (see [Companion Services & Installer](services-and-installer.md#4-dynamic-vram-arbitration--transparent-proxy-orchestration)):
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `enabled` | `false` | Master toggle for transparent VRAM arbitration proxies (`true` when enabled via **Options… → Custom Services**). |
+| `min_free_vram_gb` | `6.0` | Minimum free GPU/unified memory (in GiB) required before forwarding a companion inference trigger request. |
+| `evict_timeout_sec` | `10.0` | Maximum seconds to wait for GPU memory to drop below the threshold after unloading active LLM models. |
+| `reclaim_from_companions` | `true` | Sends the companion preset's cleanup hook (e.g. ComfyUI `POST /free`) before starting `llama-server`. |
+
+Per-service keys inside `[services.custom.<id>]`: `arbitrate_vram` (`bool`), `arbitration_preset` (`"comfyui"`, `"a1111"`, `"invokeai"`, `"generic"`), `internal_port` (`int`, defaults to `port + 10000`), and optional overrides `trigger_method`, `trigger_path`, `cleanup_method`, `cleanup_path`, `cleanup_body`.

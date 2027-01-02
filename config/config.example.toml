@@ -78,6 +78,14 @@ secret_key = "change-me-to-a-random-secret-key"
 # port = 8188
 # url = "http://127.0.0.1:8188"
 # command = "~/ai/ComfyUI/.venv/bin/python ~/ai/ComfyUI/main.py --listen 127.0.0.1 --port 8188"
+# arbitrate_vram = true
+# arbitration_preset = "comfyui" # "comfyui", "a1111", "invokeai", or "generic"
+
+[vram_arbitration]
+enabled = false
+min_free_vram_gb = 6.0
+evict_timeout_sec = 10.0
+reclaim_from_companions = true
 
 [ui]
 host = "127.0.0.1"

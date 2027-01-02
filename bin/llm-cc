@@ -252,12 +252,14 @@ class LLMControlHandler(BaseHTTPRequestHandler):
             if not model or not (models_dir / model).is_dir():
                 self._send_json(400, {"ok": False, "error": "Model directory not found"})
                 return
+            _reclaim_from_active_companions(cfg)
             _stop_detached(state_dir / "llama.pid")
             (state_dir / "active.txt").write_text(f"{model}\n", encoding="utf-8")
             ok, msg = _spawn_detached([_resolve_bin("llm-run"), model], state_dir / "llama.pid", state_dir / "llama.log")
             self._send_json(200 if ok else 500, {"ok": ok, "message": msg})
             return
         if path == "/api/llama/start-router":
+            _reclaim_from_active_companions(cfg)
             _stop_detached(state_dir / "llama.pid")
             (state_dir / "active.txt").write_text("ROUTER\n", encoding="utf-8")
             ok, msg = _spawn_detached([_resolve_bin("llm-router")], state_dir / "llama.pid", state_dir / "llama.log")
@@ -383,6 +385,7 @@ class LLMControlHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             return
         if path == "/api/server/shutdown":
+            _arb_mod.stop_all_proxies()
             if bool(body.get("stop_services", False)):
                 _stop_detached(state_dir / "llama.pid")
                 (state_dir / "active.txt").unlink(missing_ok=True)

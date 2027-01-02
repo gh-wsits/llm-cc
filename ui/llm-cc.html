@@ -67,6 +67,7 @@
   .svc-table td, .svc-table th { padding: 5px 8px; vertical-align: middle; }
   .svc-table tr.svc-item:hover { background: rgba(255,255,255,0.03); }
   .svc-subhdr td { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding-top: 18px; padding-bottom: 6px; background: transparent; }
+  .arb-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 10.5px; font-weight: 600; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); color: var(--text); vertical-align: 1px; }
   .svc-actions { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
   .svc-btn-launch { width: 76px; padding: 4px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
   .svc-btn-main { width: 72px; padding: 4px 8px; }
@@ -733,7 +734,7 @@ function renderServices(st) {
     const mainHtml = canInstall ? `${lt}button class="primary svc-btn-main" onclick="openInstallModal('${esc(s.key)}','${esc(s.label)}')">Install${lt}/button>` : `${lt}button class="${s.pid ? "danger" : "primary"} svc-btn-main" ${!s.enabled ? "disabled" : ""} onclick="toggleSvc('${esc(s.key)}', ${!s.pid})">${s.pid ? "Stop" : "Start"}${lt}/button>`;
     const delTitle = s.custom ? `Remove ${esc(s.label)}` : `Uninstall ${esc(s.label)}`;
     const delHtml = `${lt}button class="danger svc-btn-del" ${canDelete ? "" : "disabled"} title="${delTitle}" onclick="openUninstallModal('${esc(s.key)}','${esc(s.label)}')">${lt}svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">${lt}path d="M6 1v1H2v2h12V2h-4V1H6zm-3 4v9c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V5H3zm3 2h1v6H6V7zm3 0h1v6H9V7z"/>${lt}/svg>${lt}/button>`;
-    return `${lt}tr class="svc-item">${lt}td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.label)}">${lt}span class="dot st-${esc(s.status)}">${lt}/span>${lt}b>${esc(s.label)}${lt}/b>${lt}/td>${lt}td style="color:var(--muted);width:68px">${s.port || "—"}${lt}/td>${lt}td style="text-align:right;white-space:nowrap">${lt}div class="svc-actions">${launchHtml}${mainHtml}${delHtml}${lt}/div>${lt}/td>${lt}/tr>`;
+    return `${lt}tr class="svc-item">${lt}td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.label)}">${lt}span class="dot st-${esc(s.status)}">${lt}/span>${lt}b>${esc(s.label)}${lt}/b>${s.arbitrated ? `${lt}span class="arb-badge" title="VRAM Arbitration active: auto-unloads LLM before heavy inference">Arbitrated${lt}/span>` : ""}${lt}/td>${lt}td style="color:var(--muted);width:68px">${s.port || "—"}${lt}/td>${lt}td style="text-align:right;white-space:nowrap">${lt}div class="svc-actions">${launchHtml}${mainHtml}${delHtml}${lt}/div>${lt}/td>${lt}/tr>`;
   };
   if (!visibleBuiltins.length && !customSvcs.length) { document.getElementById("services-list").innerHTML = `${lt}div style="color:var(--muted);font-size:13px">No active companion services enabled${lt}/div>`; return; }
   let rows = visibleBuiltins.map(renderRow).join("");
@@ -1210,6 +1211,8 @@ async function poll() {
       } else if (swPct >= (st.swap_warn_percent || 50)) {
         sb.classList.add('warn');
         sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-loading">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>Memory pressure:' + String.fromCharCode(60) + '/b> Swap usage is at ' + swPct.toFixed(0) + '%.';
+      } else if (st.arbitration_event && st.arbitration_event.detail) {
+        sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-ready">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>VRAM Arbitration:' + String.fromCharCode(60) + '/b> ' + esc(st.arbitration_event.detail);
       } else {
         sbMsg.innerHTML = String.fromCharCode(60) + 'span class="dot st-ready">' + String.fromCharCode(60) + '/span>' + String.fromCharCode(60) + 'b>All systems nominal' + String.fromCharCode(60) + '/b> · No warnings detected.';
       }
@@ -1252,9 +1255,10 @@ function validateOptionsModal(quietOk = false) {
   errEl.style.color = 'var(--green)'; errEl.textContent = quietOk ? '' : 'All settings passed plausibility checks.';
   return true;
 }
-function addCustomPreset(id, label, port, cmd, url = null, enabled = true) {
+function addCustomPreset(id, label, port, cmd, url = null, enabled = true, arbitrate = false, preset = 'comfyui') {
   const pNum = Number(port) || 0;
   if (url === null) url = pNum > 0 ? `http://127.0.0.1:${pNum}` : '';
+  const defPreset = ['comfyui','a1111','invokeai','generic'].includes(preset) ? preset : (['comfyui','a1111','invokeai'].includes(id) ? id : 'comfyui');
   const row = document.createElement('div');
   row.className = 'custom-opt-row';
   row.style.cssText = 'border:1px solid var(--border);border-radius:6px;padding:8px;display:grid;gap:6px';
@@ -1265,7 +1269,16 @@ function addCustomPreset(id, label, port, cmd, url = null, enabled = true) {
       <input class="co-port" type="number" min="0" max="65535" placeholder="Port" value="${esc(port)}" style="max-width:90px" data-help="Service Port: TCP port for socket health checks (1–65535), or 0 for background workers without a TCP port.">
       <button type="button" class="danger" onclick="this.closest('.custom-opt-row').remove()">Remove</button>
     </div>
-    <input class="co-url" placeholder="Optional Launch URL (e.g. http://127.0.0.1:8188)" value="${esc(url)}" data-help="Launch URL: Optional web UI URL; if set, a Launch button appears next to the service switch.">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input class="co-url" style="flex:1;min-width:200px" placeholder="Optional Launch URL (e.g. http://127.0.0.1:8188)" value="${esc(url)}" data-help="Launch URL: Optional web UI URL; if set, a Launch button appears next to the service switch.">
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;cursor:pointer" data-help="Dynamic VRAM Arbitration: Transparently proxies this service port and automatically unloads active LLMs before heavy inference requests."><input type="checkbox" class="co-arb" ${arbitrate?'checked':''} style="width:auto">Arbitrate VRAM</label>
+      <select class="co-preset" style="width:auto;max-width:175px" data-help="Arbitration Preset: Built-in HTTP trigger & VRAM cleanup hooks (ComfyUI /prompt & /free, A1111 txt2img, InvokeAI enqueue_batch, or Generic).">
+        <option value="comfyui" ${defPreset==='comfyui'?'selected':''}>ComfyUI Hooks</option>
+        <option value="a1111" ${defPreset==='a1111'?'selected':''}>A1111 / Forge Hooks</option>
+        <option value="invokeai" ${defPreset==='invokeai'?'selected':''}>InvokeAI Hooks</option>
+        <option value="generic" ${defPreset==='generic'?'selected':''}>Generic Hook</option>
+      </select>
+    </div>
     <input class="co-cmd" placeholder="Command" value="${esc(cmd)}" data-help="Start Command: Shell command executed when starting this custom service (supports ~ and environment variables).">`;
   const portEl = row.querySelector('.co-port');
   const urlEl = row.querySelector('.co-url');
@@ -1376,7 +1389,7 @@ async function openOptionsModal() {
     <div style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="os-${k}-en" ${sc.enabled!==false?'checked':''} style="width:auto" data-help="${esc(htEn)}" title="${esc(htEn)}"><b>${lbl}</b><input id="os-${k}-port" type="number" min="1" max="65535" value="${sc.port??dp}" style="max-width:90px;margin-left:auto" data-help="${esc(lbl)} Port: TCP port monitored by the socket health indicator (default: ${dp})." title="${esc(lbl)} Port (default: ${dp})"></div>
     <input id="os-${k}-extra" value="${esc(fv)}" data-fkey="${fk}" data-help="${esc(htEx)}" title="${esc(htEx)}"></div>`).join('');
   document.getElementById('opt-custom-list').innerHTML = '';
-  Object.entries(sv.custom || {}).forEach(([cid, cc]) => addCustomPreset(cid, cc.label||cid, cc.port||8090, cc.command||'', cc.url||'', cc.enabled!==false));
+  Object.entries(sv.custom || {}).forEach(([cid, cc]) => addCustomPreset(cid, cc.label||cid, cc.port||8090, cc.command||'', cc.url||'', cc.enabled!==false, Boolean(cc.arbitrate_vram), cc.arbitration_preset||cid));
   document.getElementById('opt-err').textContent = '';
   bindOptionHelp();
   document.getElementById('opt-modal').style.display = 'flex';
@@ -1454,17 +1467,30 @@ async function saveOptionsModal() {
     `settings_path = ${q(sx.settings_path || '~/ai/searxng/settings.yml')}`,
     `secret_key = ${q(sx.secret_key || 'change-me-to-a-random-secret-key')}`,
   ];
+  let anyArb = false;
+  const customLines = [];
   document.querySelectorAll('.custom-opt-row').forEach(row => {
     const cid = row.querySelector('.co-id').value.trim().replace(/[^A-Za-z0-9_-]/g,'');
     if (!cid) return;
     const url = row.querySelector('.co-url').value.trim();
-    lines.push('', `[services.custom.${cid}]`,
+    const arbOn = Boolean(row.querySelector('.co-arb')?.checked);
+    const presetVal = row.querySelector('.co-preset')?.value || 'comfyui';
+    if (arbOn) anyArb = true;
+    customLines.push('', `[services.custom.${cid}]`,
       `enabled = ${row.querySelector('.co-en').checked ? 'true' : 'false'}`,
       `label = ${q(row.querySelector('.co-lbl').value.trim() || cid)}`,
       `port = ${+row.querySelector('.co-port').value || 0}`,
       ...(url ? [`url = ${q(url)}`] : []),
-      `command = ${q(row.querySelector('.co-cmd').value.trim())}`);
+      `command = ${q(row.querySelector('.co-cmd').value.trim())}`,
+      ...(arbOn ? [`arbitrate_vram = true`, `arbitration_preset = ${q(presetVal)}`] : []));
   });
+  const arbCfg = c.vram_arbitration || {};
+  lines.push('', '[vram_arbitration]',
+    `enabled = ${(anyArb || arbCfg.enabled) ? 'true' : 'false'}`,
+    `min_free_vram_gb = ${Number(arbCfg.min_free_vram_gb ?? 6.0)}`,
+    `evict_timeout_sec = ${Number(arbCfg.evict_timeout_sec ?? 10.0)}`,
+    `reclaim_from_companions = ${arbCfg.reclaim_from_companions === false ? 'false' : 'true'}`);
+  lines.push(...customLines);
   const r = await api('/api/config', { content: lines.join('\n') + '\n' });
   if (!r.ok) document.getElementById('opt-err').textContent = r.data.error || 'Invalid config';
   else { document.getElementById('opt-modal').style.display = 'none'; poll(); }
